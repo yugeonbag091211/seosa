@@ -139,7 +139,7 @@ async function startFixtureServer() {
     if (url.pathname === '/fixture-product-no-history') return response(res, 200, 'text/html; charset=utf-8', rendererHtmlNoHistory);
     if (url.pathname === '/_vercel/insights/script.js') return response(res, 200, 'application/javascript', '');
     if (url.pathname === '/' || url.pathname === '/index.html') {
-      let html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+      let html = require('./_frontend-source').frontendSource();
       html = html.replace(/<script\b[^>]*src=["']https?:\/\/[^"']+["'][^>]*>\s*<\/script>/gi, '');
       if (baselineCapture) html = html.replace(
         'margin-inline:calc(var(--rail-bleed,16px) * -1);padding:0 var(--rail-bleed,16px) 10px;scroll-snap-type:x proximity;scroll-padding-inline:var(--rail-bleed,16px);',

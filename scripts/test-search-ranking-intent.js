@@ -185,7 +185,7 @@ check(tie[0].productId === 'cheap', 'same relevance/trust exact products use low
 
 console.log('\nFrontend consumes server ranking without rebuilding default order');
 function loadFrontend() {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const src = require('./_frontend-source').frontendSource();
   const fm = src.match(/\nvar Filters = \{[\s\S]*?\n\};/);
   const vm = src.match(/ {2}viewList: function\(\) \{[\s\S]*?\n {2}\},/);
   if (!fm || !vm) throw new Error('Cannot extract actual Filters/viewList from public/index.html');

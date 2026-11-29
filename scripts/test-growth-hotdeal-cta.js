@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+const html = require('./_frontend-source').frontendSource();
 const live = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 // 홈 첫 배너는 직접 구매 관심이 높은 핫딜로 이어져야 한다.

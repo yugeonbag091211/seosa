@@ -72,7 +72,7 @@ function opts(db, extra = {}) {
 }
 
 function loadCardComponent() {
-  const source = fs.readFileSync(require.resolve('../public/index.html'), 'utf8');
+  const source = require('./_frontend-source').frontendSource();
   const start = source.indexOf('var Card = {');
   const imageFallback = source.indexOf('/** 이미지 로드 실패', start);
   const marker = source.lastIndexOf('\n};', imageFallback);

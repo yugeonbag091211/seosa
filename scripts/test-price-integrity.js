@@ -220,7 +220,7 @@ async function case3() {
   section('CASE 3. 가격 종류(정가/쿠폰가/회원가)를 추측하지 않는다');
 
   const src = fs.readFileSync(path.join(__dirname, '..', 'api', '_product-page.js'), 'utf8');
-  const front = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const front = require('./_frontend-source').frontendSource();
 
   /*
    * 확인할 수 없는 단정이 화면 문구로 돌아오면 깨진다.
@@ -457,7 +457,7 @@ function case8() {
     '옵션 분리 규칙의 구현은 _price.js 한 곳뿐이다');
 
   // 프론트 배지와 서버 문턱이 같은 값이어야 한다.
-  const front = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const front = require('./_frontend-source').frontendSource();
   const m = front.match(/LOW_CONFIRM_DAYS:\s*(\d+)/);
   check(!!m && Number(m[1]) === LOW_CONFIRM_DAYS,
     '프론트 LOW_CONFIRM_DAYS 가 서버와 같다',
@@ -481,7 +481,7 @@ function case9() {
 
   const facets = fs.readFileSync(path.join(__dirname, '..', 'api', '_facets.js'), 'utf8');
   const init = fs.readFileSync(path.join(__dirname, '..', 'api', 'init.js'), 'utf8');
-  const front = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const front = require('./_frontend-source').frontendSource();
   // "없어야 한다" 는 실행되는 코드에서만 본다 (stripComments 주석 참고).
   const facetsCode = stripComments(facets);
   const initCode = stripComments(init);

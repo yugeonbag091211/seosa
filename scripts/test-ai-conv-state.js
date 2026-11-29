@@ -421,7 +421,7 @@ const LONG = [
   /* ================================================================== */
   section('F. 웹·앱 — 보내고, 바꾸고, 지운다');
   {
-    const html = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const html = require('./_frontend-source').frontendSource();
     // askAI 분기에는 v3 세션 id 준비(#233)가 앞에 붙어 길어졌다 — 분기 안에서만 찾는다(2026-11-14).
     ok(/fnName === 'askAI'\)\s*\{[\s\S]{0,2000}?convState:\s*args\[7\]\s*\|\|\s*''/.test(html), '웹 Api.call askAI 본문에 convState 를 싣는다');
     ok(/Api\.call\('askAI',\s*\[[^\]]*AppState\.convState\s*\|\|\s*''\]/.test(html), '웹 Chat.send 가 AppState.convState 를 넘긴다');

@@ -508,7 +508,7 @@ function isAboutA(r) {
     ok(!/is-top/.test(app.Chat.miniCard(cards[1], 1)), 'miniCard 두 번째 인자는 정확히 true 일 때만 강조');
 
     // CSS — 라이트/다크 토큰 · 모바일 · 네온 금지
-    const html = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const html = require('./_frontend-source').frontendSource();
     const rule = (html.match(/\.mini\.is-top,\.mini\.is-top:hover\{[^}]*\}/) || [''])[0];
     ok(/border-color:var\(--down\)/.test(rule) && /box-shadow:0 0 0 \.5px var\(--down\)/.test(rule) && !/\d+px\s+\d+px\s+\d+px/.test(rule.replace('0 0 0 .5px', '')),
       '테두리: 의미색 --down 1px + 0.5px 링 = 1.5px, 번지는 그림자 없음', rule);

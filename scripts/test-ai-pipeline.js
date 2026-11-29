@@ -1436,7 +1436,7 @@ function reset() {
   // 카탈로그 확인은 DB 읽기다 — 공급자(쿠팡·ADPICK) 호출을 쓰지 않는다.
   ok(detailExternalDelta.coupang === 0 && detailExternalDelta.adpick === 0,
     '상세 페이지 첫 질문은 공급자 호출 없이 SEOSA 카탈로그로 확인한다', JSON.stringify(detailExternalDelta));
-  const frontendSource = require('fs').readFileSync(require.resolve('../public/index.html'), 'utf8');
+  const frontendSource = require('./_frontend-source').frontendSource();
   ok(frontendSource.includes("vendorItemId: String(it.vendorItemId || '')")
       && frontendSource.includes("mallId: String(it.mall || '')")
       && frontendSource.includes("prevTopRef: args[6] || ''")

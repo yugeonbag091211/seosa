@@ -109,13 +109,18 @@ process.env.COUPANG_CHANNEL_SUBID = 'SEOSA2026';
     'admin report queries sub_id field');
 
   const root=path.resolve(__dirname,'..');
-  const html=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
-  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
-  const trackingScript=scripts.find(s=>s.includes('affiliate: function(it, src)'));
-  check(!!trackingScript && trackingScript.includes('sid=SEOSA2026'),
+  /*
+   * 앱 JS 는 2026-11-29 에 public/app.js 로 분리됐다. 예전에는 index.html 의
+   * <script> 블록을 정규식으로 긁어 그중 추적 코드가 든 블록을 골랐는데,
+   * 이제는 그 파일을 바로 읽는다 — 더 정확하고, 문법 검사 범위도
+   * 「해당 블록」에서 「앱 JS 전체」로 넓어진다.
+   */
+  const trackingScript=require('./_frontend-source').appSource();
+  check(trackingScript.includes('affiliate: function(it, src)')
+    && trackingScript.includes('sid=SEOSA2026'),
     'home/search frontend submits channel evidence only on tagged links');
-  new vm.Script(trackingScript, {filename:'public/index.html:inline.js'});
-  check(true,'home/search inline JavaScript syntax valid');
+  new vm.Script(trackingScript, {filename:'public/app.js'});
+  check(true,'home/search frontend JavaScript syntax valid');
   const product=fs.readFileSync(path.join(root,'api/_product-page.js'),'utf8');
   check(product.includes("if(name==='affiliate_click'&&affiliate)")
     && product.includes("'&sid=SEOSA2026'"),

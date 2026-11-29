@@ -192,7 +192,7 @@ check(!detectCondition(null, null).isUsed,    'null 입력에도 터지지 않�
 /* ------------------------------------------------------------------ */
 section('6. 프론트가 뱃지를 실제로 그린다');
 
-const frontSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+const frontSrc = require('./_frontend-source').frontendSource();
 check(/conditionHTML:\s*function/.test(frontSrc), 'Card.conditionHTML 이 존재한다');
 check(/\+ Card\.conditionHTML\(it\)/.test(frontSrc), '카드 렌더에서 conditionHTML 을 부른다');
 check(/\.cond-tag\s*\{/.test(frontSrc), '.cond-tag 스타일이 정의되어 있다');
