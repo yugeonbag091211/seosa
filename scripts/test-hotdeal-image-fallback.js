@@ -29,7 +29,7 @@ function check(name, cond, detail = '') {
 }
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
+const html = require('./_frontend-source').frontendSource();
 
 /* ================================================================== *
  *  A — 이미지 error 처리기 (가짜 DOM)

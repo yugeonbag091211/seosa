@@ -30,7 +30,7 @@ function ok(cond, name, detail) {
 }
 function section(t) { console.log(`\n── ${t} ──`); }
 
-const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+const html = require('./_frontend-source').frontendSource();
 const radarHtml = fs.readFileSync(path.join(ROOT, 'public', 'radar.html'), 'utf8');
 const radarCss = fs.readFileSync(path.join(ROOT, 'public', 'radar.css'), 'utf8');
 

@@ -220,7 +220,7 @@ for (const [name, url, allow] of FORMS) {
   ok(!bad.length, `★ ${allow ? '통과' : '차단'} — ${name} (검색·모달·핫딜·AI·찜·외부핫딜·비교)`, bad);
 }
 {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const src = require('./_frontend-source').frontendSource();
   ok(/class="cmp-go" href="' \+ Fmt\.esc\(Fmt\.buyUrl\(it\.link, it\)\)/.test(src), '(보조) 비교 패널 «구매» 앵커도 같은 관문을 쓴다');
   ok(/var url  = book \? Fmt\.buyUrl\(book\.coupangUrl\) : '';/.test(src), '(보조) 히어로 책등 링크도 같은 관문을 쓴다');
 }

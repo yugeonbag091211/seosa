@@ -597,7 +597,7 @@ section('6-2) 노출 수 — 홈은 5개로 시작해 10개씩 펼친다');
 }
 {
   const fs = require('fs');
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const html = require('./_frontend-source').frontendSource();
   ok(html.includes('INITIAL: 5') && html.includes('STEP: 10'),
     '케이스11: 기본 5개 · 더보기 10개씩 (기존 패턴 재사용)');
   ok(html.includes("queryUrl = url + '?view=today-drop&limit=60'"),

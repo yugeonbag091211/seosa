@@ -50,7 +50,7 @@ function section(name) { console.log(`\n${name}`); }
 
 /* ── 프론트의 Compare 객체를 파일에서 꺼내 온다 ─────────────────── */
 function loadCompare() {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const src = require('./_frontend-source').frontendSource();
   const m = src.match(/\nvar Compare = \{[\s\S]*?\n\};/);
   if (!m) throw new Error('public/index.html 에서 var Compare 를 찾지 못했습니다');
 

@@ -346,7 +346,7 @@ group('A — 방문자 집계');
   /* ══════════════════════════════════════════════════════════ */
   group('G — 프론트 계측 코드');
   const fs = require('fs');
-  const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
+  const html = require('./_frontend-source').frontendSource();
 
   ok(/var Track = \{/.test(html), 'Track 객체가 있다');
   ok(/Track\.visit\(\)/.test(html), '진입 시 방문을 보낸다');

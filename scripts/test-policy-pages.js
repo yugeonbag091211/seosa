@@ -122,7 +122,9 @@ check(/GDELT/.test(privacy) && /쿠팡 파트너스/.test(privacy) && /ADPICK/.t
 const { TOKEN_TTL_MS, CODE_TTL_MS } = require('../api/_auth');
 check(TOKEN_TTL_MS === 30 * 864e5 && /최대 30일/.test(privacy), '토큰 30일 (api/_auth.js TOKEN_TTL_MS)', String(TOKEN_TTL_MS));
 check(CODE_TTL_MS === 10 * 60e3 && /최대 10분/.test(privacy), '인증 코드 10분 (api/_auth.js CODE_TTL_MS)', String(CODE_TTL_MS));
-check(/30분/.test(privacy) && /CHAT_TTL_MS:\s*30 \* 60 \* 1000/.test(read('public/index.html')), '웹 AI 대화 30분 보관 (index.html CHAT_TTL_MS)');
+// CHAT_TTL_MS 는 앱 JS 에 있다 — 2026-11-29 에 public/app.js 로 분리됐으므로
+// 마크업·CSS·JS 를 합친 프론트 소스에서 찾는다.
+check(/30분/.test(privacy) && /CHAT_TTL_MS:\s*30 \* 60 \* 1000/.test(require('./_frontend-source').frontendSource()), '웹 AI 대화 30분 보관 (app.js CHAT_TTL_MS)');
 
 // ── 5. 계정 삭제 = api/_account.js ───────────────────────────────────
 const account = require('../api/_account');
@@ -156,7 +158,8 @@ check(/ImprovMX \(프랑스·미국\) · Google\(Gmail, 미국\)/.test(privacy),
 // ── 9. 만 14세 미만: 문서의 약속 = 코드의 강제 ───────────────────────────
 //   문서만 «받지 않는다» 고 적고 코드가 그대로 받으면 거짓이다. 서버와 웹 양쪽을 읽는다.
 const authSrc = read('api/auth.js');
-const indexHtml = read('public/index.html');
+// 마크업(id="authAge")과 앱 JS(body.ageConfirmed) 둘 다 보므로 합친 소스를 쓴다.
+const indexHtml = require('./_frontend-source').frontendSource();
 const childrenSection = (privacyHtml.match(/<h3 id="children">[\s\S]*?<\/p>/) || [''])[0];
 check(/만 14세 미만/.test(childrenSection) && /로그인/.test(childrenSection) && /이메일 주소도 저장하지 않습니다/.test(childrenSection),
   '방침: 만 14세 미만은 로그인(계정)을 받지 않고, 확인 없으면 이메일도 저장하지 않는다');

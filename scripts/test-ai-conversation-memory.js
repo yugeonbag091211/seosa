@@ -479,7 +479,7 @@ const NOT_FOUND = /찾지 못했|결과가 없었|검색했지만/;
       '9. 터치·좁은 화면에서는 끌어도·키를 눌러도 너비가 바뀌지 않는다');
 
     // 9. CSS — 데스크톱 조건 안에서만 --chat-w 를 쓰고, 모바일 규칙은 그대로
-    const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const html = require('./_frontend-source').frontendSource();
     const deskBlock = (html.match(/@media \(min-width:768px\) and \(hover:hover\) and \(pointer:fine\)\{[\s\S]*?\n\}/) || [''])[0];
     ok(/#panel\{width:var\(--chat-w,420px\);max-width:calc\(100vw - 16px\)\}/.test(deskBlock) && /\.chat-resize\{display:block/.test(deskBlock),
       '9. 너비 변수·손잡이는 데스크톱(정밀 포인터·768px 이상) 조건 안에서만 켜진다');

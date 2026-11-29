@@ -23,7 +23,9 @@ const root=path.join(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 // 주석 속 설명(«예전에는 …였다»)이 단언을 흔들지 않게 주석을 걷어 낸 «사용자가 받는 코드»
 const code=s=>s.replace(/<!--[\s\S]*?-->/g,'').replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
-const html=read('public/index.html'), live=code(html), radar=code(read('public/radar.html'));
+// 앱 JS 는 2026-11-29 에 public/app.js 로 분리됐다 — 마크업·CSS·JS 를 합친
+// 프론트 소스를 쓴다(분리 전 index.html 과 내용이 같다).
+const html=require('./_frontend-source').frontendSource(), live=code(html), radar=code(read('public/radar.html'));
 
 /* ── 1) 옛 Hot Deal UI 는 없다 ─────────────────────────────────────── */
 for(const f of ['hotdeals.html','hotdeals.js','hotdeals.css','hot-view.js','hot-cards.css'])

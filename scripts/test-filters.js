@@ -34,7 +34,7 @@ function section(name) { console.log(`\n${name}`); }
  *  프론트의 Filters 객체와 viewList 정렬부를 실제 파일에서 꺼내 온다
  * ------------------------------------------------------------------ */
 function loadFrontend() {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const src = require('./_frontend-source').frontendSource();
 
   const fm = src.match(/\nvar Filters = \{[\s\S]*?\n\};/);
   if (!fm) throw new Error('public/index.html 에서 var Filters 를 찾지 못했습니다');

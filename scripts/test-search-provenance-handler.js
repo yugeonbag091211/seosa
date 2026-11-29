@@ -44,7 +44,7 @@ const cases=[
   assert.ok(headers['Access-Control-Expose-Headers'].includes('X-Seosa-Partial-Stale'));
   pass++;
  }
- const front=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','public','index.html'),'utf8');
+ const front=require('./_frontend-source').frontendSource();
  assert.ok(front.includes("meta.partialStale = r.headers.get('X-Seosa-Partial-Stale') === '1'"));pass++;
  assert.ok(front.includes('일부 쇼핑몰의 최신 가격을 확인하지 못했어요'));pass++;
  assert.ok(front.includes("meta.partialResults = r.headers.get('X-Seosa-Partial-Results') === '1'"));pass++;

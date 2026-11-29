@@ -3,7 +3,7 @@
 const fs = require('fs');
 const assert = require('assert');
 
-const html = fs.readFileSync('public/index.html', 'utf8');
+const html = require('./_frontend-source').frontendSource();
 const ai = fs.readFileSync('api/ai.js', 'utf8');
 const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
 

@@ -5,7 +5,9 @@ const path=require('node:path');
 const f=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 const screen=f('apps/mobile/app/(tabs)/search.tsx');
 const query=f('apps/mobile/lib/queries.ts');
-const web=f('public/index.html');
+// 앱 JS 는 2026-11-29 에 public/app.js 로 분리됐다 — 마크업·CSS·JS 를 합친
+// 프론트 소스를 쓴다(분리 전 index.html 과 내용이 같다).
+const web=require('./_frontend-source').frontendSource();
 let n=0;
 for(const [label,cond] of [
  ['mobile displays partial supplier status',screen.includes("search.data.partialResults || search.data.blocked")],

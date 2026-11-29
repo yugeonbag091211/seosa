@@ -100,11 +100,17 @@ function elFromHtml(html) {
 
 function loadApp(opts) {
   const o = opts || {};
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  const main = scripts.reduce((a, b) => (b.length > a.length ? b : a), '');
+  /*
+   * 앱 JS 를 읽는다.
+   *
+   * 예전에는 index.html 의 inline <script> 중 «가장 긴 것» 을 골라냈다.
+   * 2026-11-29 에 앱 JS 를 public/app.js 로 분리했으므로 그 파일을 바로 읽는다 —
+   * 정규식으로 HTML 에서 긁어내는 것보다 정확하고, 다른 inline 스크립트가
+   * 길어졌을 때 엉뚱한 것을 집을 위험도 없어진다.
+   */
+  const main = require('./_frontend-source').appSource();
   const code = main.replace(/\n\s*Init\.run\(\);\s*$/, '\n');
-  if (code === main) throw new Error('Init.run() 을 찾지 못했다 — 스크립트 끝이 바뀌었다');
+  if (code === main) throw new Error('Init.run() 을 찾지 못했다 — app.js 끝이 바뀌었다');
 
   const byId = new Map();
   const bySel = new Map();
