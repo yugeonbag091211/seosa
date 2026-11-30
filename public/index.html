@@ -988,19 +988,19 @@
     <div class="values">
       <div class="val">
         <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6 4.6 1.9-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><circle cx="18.5" cy="17.5" r="2.2"/></svg>
-        <div class="val-tx"><h4>AI가 찾아주는 최적의 상품</h4><p>데이터 기반 맞춤 추천</p></div>
+        <div class="val-tx"><h3>AI가 찾아주는 최적의 상품</h3><p>데이터 기반 맞춤 추천</p></div>
       </div>
       <div class="val">
         <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><line x1="3.5" y1="9" x2="20.5" y2="9"/><line x1="8" y1="2.8" x2="8" y2="6"/><line x1="16" y1="2.8" x2="16" y2="6"/></svg>
-        <div class="val-tx"><h4>실시간 가격 비교</h4><p>최저가와 가격 변동을 한눈에</p></div>
+        <div class="val-tx"><h3>실시간 가격 비교</h3><p>최저가와 가격 변동을 한눈에</p></div>
       </div>
       <div class="val" data-act="open-profile" role="button" tabindex="0">
         <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9 6.7 19.7l1.1-5.9L3.5 9.7l5.9-.8z"/></svg>
-        <div class="val-tx"><h4>믿을 수 있는 정보</h4><p>내 취향을 설정하면 더 정확해져요</p></div>
+        <div class="val-tx"><h3>믿을 수 있는 정보</h3><p>내 취향을 설정하면 더 정확해져요</p></div>
       </div>
       <div class="val" data-act="open-myalerts" role="button" tabindex="0">
         <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l7.3 3v5.4c0 4.4-3 8-7.3 9.2-4.3-1.2-7.3-4.8-7.3-9.2V6.2z"/><path d="M9.3 12.1l1.9 1.9 3.5-3.6"/></svg>
-        <div class="val-tx"><h4>안전한 쇼핑</h4><p>가격이 내려가면 알려드려요</p></div>
+        <div class="val-tx"><h3>안전한 쇼핑</h3><p>가격이 내려가면 알려드려요</p></div>
       </div>
     </div>
   </section>
@@ -1452,7 +1452,7 @@
     <div>
       <div class="profile-section-label">닉네임</div>
       <div class="profile-desc">AI 서사가 이름으로 불러드려요 (선택)</div>
-      <input id="profileNickname" class="profile-input" type="text" placeholder="예: 홍길동" maxlength="10" autocomplete="off">
+      <input id="profileNickname" aria-label="닉네임" class="profile-input" type="text" placeholder="예: 홍길동" maxlength="10" autocomplete="off">
     </div>
 
     <div>
@@ -1490,7 +1490,7 @@
     <div style="border-top:1px solid var(--line);padding-top:18px">
       <div class="profile-section-label">이메일 (선택)</div>
       <div class="profile-desc">입력하면 저장 시 다른 기기에서도 불러올 수 있어요</div>
-      <input id="profileEmail" class="profile-input" type="email" placeholder="이메일 주소 (선택)" autocomplete="off">
+      <input id="profileEmail" aria-label="이메일 (선택)" class="profile-input" type="email" placeholder="이메일 주소 (선택)" autocomplete="off">
     </div>
 
   </div>
@@ -1512,7 +1512,7 @@
   <div class="sync-box">
     <div class="sync-title">☁️ 다른 기기와 동기화</div>
     <div class="sync-desc">이메일을 입력하면 찜·최근 본 상품을 저장하고, 다른 기기에서 같은 이메일로 불러올 수 있어요.</div>
-    <input id="syncEmail" class="sync-input" type="email" placeholder="이메일 주소" autocomplete="off">
+    <input id="syncEmail" aria-label="동기화할 이메일 주소" class="sync-input" type="email" placeholder="이메일 주소" autocomplete="off">
     <div class="sync-btns">
       <button class="sync-btn save" data-act="cloud-save">저장</button>
       <button class="sync-btn load" data-act="cloud-load">불러오기</button>
@@ -1538,7 +1538,7 @@
   </div>
   <div class="chat-suggest" id="chatSuggest"></div>
   <div class="chat-input">
-    <input id="chatInput" placeholder="무엇을 찾으시나요?">
+    <input id="chatInput" aria-label="찾으시는 상품 또는 질문" placeholder="무엇을 찾으시나요?">
     <button id="chatSendBtn" data-act="chat-send">보내기</button>
   </div>
 </div>
@@ -1610,7 +1610,7 @@
         <div class="alert-price-cell"><span>목표가 미리보기</span><b id="alertTargetPreview">-</b></div>
       </div>
       <span class="alert-label">목표 가격 (이 가격 이하가 되면 메일로 알려드려요)</span>
-      <input class="alert-input" id="alertTargetPrice" type="number" placeholder="예: 150000">
+      <input class="alert-input" id="alertTargetPrice" aria-label="목표 가격" type="number" placeholder="예: 150000">
       <!--
         목표가를 정하려면 적정가를 미리 알아야 한다. 모르니까 알림을 신청하는
         것이므로, 금액 없이도 신청할 수 있는 길을 둔다. 판정은 서버 Deal Engine
@@ -1622,7 +1622,7 @@
           <small>가격 기록·추세·데이터 최신성을 함께 보고 판정합니다. 목표가를 몰라도 됩니다.</small></span>
       </label>
       <span class="alert-label">이메일 주소</span>
-      <input class="alert-input" id="alertEmail" type="email" placeholder="알림 받을 이메일 주소">
+      <input class="alert-input" id="alertEmail" aria-label="알림 받을 이메일 주소" type="email" placeholder="알림 받을 이메일 주소">
       <button class="alert-submit" data-act="alert-submit">가격이 내려가면 알려주세요</button>
       <button class="alert-manage-link" data-act="open-myalerts-from-alert">내가 신청한 알림 보기</button>
     </div>
@@ -1639,7 +1639,7 @@
     <div class="alert-body">
       <div class="alert-label" id="authMsg" style="line-height:1.6"></div>
       <span class="alert-label">이메일 주소</span>
-      <input class="alert-input" id="authEmail" type="email" placeholder="이메일 주소" autocomplete="email">
+      <input class="alert-input" id="authEmail" aria-label="이메일 주소" type="email" placeholder="이메일 주소" autocomplete="email">
       <!-- 만 14세 미만은 로그인(계정)을 쓸 수 없다. 서버(api/auth.js)도 ageConfirmed 없는 코드 발급을 거절한다. -->
       <div id="authAgeWrap">
         <label class="alert-check">
@@ -1650,7 +1650,7 @@
       </div>
       <div id="authCodeWrap" style="display:none">
         <span class="alert-label">메일로 받은 6자리 코드</span>
-        <input class="alert-input" id="authCode" type="text" inputmode="numeric" maxlength="6"
+        <input class="alert-input" id="authCode" aria-label="메일로 받은 6자리 인증 코드" type="text" inputmode="numeric" maxlength="6"
                placeholder="000000" autocomplete="one-time-code"
                style="letter-spacing:.4em;text-align:center;font-family:var(--mono)">
       </div>
@@ -1670,7 +1670,7 @@
     <div class="alert-body">
       <span class="alert-label">알림 신청에 사용한 이메일을 입력하세요</span>
       <div class="myalert-row">
-        <input id="myAlertsEmail" type="email" placeholder="이메일 주소">
+        <input id="myAlertsEmail" aria-label="알림 신청에 사용한 이메일 주소" type="email" placeholder="이메일 주소">
         <button data-act="myalerts-load">조회</button>
       </div>
       <div id="myAlertsList"></div>

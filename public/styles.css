@@ -985,11 +985,11 @@ html[data-theme="dark"] .nav-menu{background:var(--bg)}
 /* 진입점인 두 칸만 눌린다 (data-act 가 붙은 것). */
 .val[data-act]{cursor:pointer}
 .val[data-act]:hover .val-ico{color:var(--ink)}
-.val[data-act]:hover h4{text-decoration:underline;text-underline-offset:3px}
+.val[data-act]:hover h3{text-decoration:underline;text-underline-offset:3px}
 .val-ico{width:22px;height:22px;flex:0 0 auto;color:var(--faint);margin-top:1px;
   transition:color .15s}
 .val-tx{min-width:0}
-.val h4{font-size:.8rem;font-weight:700;letter-spacing:-.01em;margin-bottom:3px;color:var(--ink)}
+.val h3{font-size:.8rem;font-weight:700;letter-spacing:-.01em;margin-bottom:3px;color:var(--ink)}
 .val p{font-size:.74rem;color:var(--soft);line-height:1.45}
 @media(max-width:900px){.values{grid-template-columns:repeat(2,1fr);gap:22px}}
 @media(max-width:520px){.values{grid-template-columns:1fr;gap:18px;margin-top:32px}}
@@ -2621,7 +2621,7 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
 
   /* ── 서비스 설명 3줄 ── */
   .values{margin-top:28px;padding-top:20px;gap:14px}
-  .val h4{font-size:.8rem}.val h4 .vnum{font-size:.58rem}
+  .val h3{font-size:.8rem}.val h3 .vnum{font-size:.58rem}
   .val p{font-size:.74rem;line-height:1.5}
 
   /* ── 섹션 공통 ── */
