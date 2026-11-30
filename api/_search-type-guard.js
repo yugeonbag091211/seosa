@@ -78,12 +78,37 @@
 'use strict';
 
 const AIID = require('./_aiidentity');
-const { productIntentContext } = require('./_search');
+const { productIntentContext, accessoryTerms, analyzeTitle } = require('./_search');
 
 /** «본품이 아닌 부속» 사유가 붙었는가. tier 는 보지 않는다(위 주석 참고). */
 function judgedAccessory(v) {
   return Array.isArray(v && v.reasons)
     && v.reasons.some(r => r && r.kind === 'type' && /부속/.test(String(r.label || '')));
+}
+
+/**
+ * «다른 종류의 상품» 으로 찍혔는가 (_aiidentity 의 category 사유).
+ *
+ * ★ 이 사유 하나만 믿으면 안 된다 — 위 주석의 2026-11-21 대참사가 바로
+ *   이것이다. 검색어의 종류명이 제목에 없으면 붙으므로, 브랜드·모델명으로
+ *   파는 «본품» 도 똑같이 받는다:
+ *     "타이어" → 『금호 마제스티9 225/45R18』  ← 본품인데 category 사유
+ *     "커피"   → 『일리 클래시코 원두 250g』    ← 본품인데 category 사유
+ *   그래서 반드시 titleHasAccessoryTerm 과 «함께» 써야 한다(아래 참고).
+ */
+function categoryMismatch(v) {
+  return Array.isArray(v && v.reasons)
+    && v.reasons.some(r => r && r.kind === 'category' && /다른 종류의 상품/.test(String(r.label || '')));
+}
+
+/** 제목에 사람이 관리하는 부속 낱말이 실제로 들어 있는가. */
+function titleHasAccessoryTerm(title) {
+  try {
+    const info = analyzeTitle(String(title || ''));
+    return accessoryTerms(info.normalized, info.tokens).length > 0;
+  } catch (e) {
+    return false; // 판정이 안 되면 부속이라고 «주장하지 않는다» — 안전한 쪽.
+  }
 }
 
 /**
@@ -139,8 +164,41 @@ function filterByProductType(keyword, items) {
       query: keyword,
       titles: list.map(it => String((it && it.title) || ''))
     });
-    isAccessory = list.map(it =>
-      judgedAccessory(AIID.verdict(contract, it)) && !headIsQuery(it && it.title, keyword));
+    isAccessory = list.map(it => {
+      const title = it && it.title;
+      if (headIsQuery(title, keyword)) return false; // 어순 구제 (위 주석 참고)
+      const v = AIID.verdict(contract, it);
+      if (judgedAccessory(v)) return true;
+      /*
+       * ★ 두루뭉술한 검색어 보강 (2026-11-30).
+       *
+       * 같은 제목인데 검색어에 따라 «사유의 종류» 가 달라진다:
+       *   "로보락 S8 Pro 로봇청소기" → type:본품이 아닌 부속   → 걸러졌다
+       *   "로봇청소기"               → category:다른 종류의 상품 → 통과했다
+       *
+       * type 사유는 _aiidentity 의 isAccessoryListing 게이트를 통과해야
+       * 붙는데, 종류명만 적힌 검색어에서는 그 게이트가 서지 않고 대신
+       * category 사유가 붙는다. 가드가 type 만 보고 있었으므로, 종류명으로
+       * 검색하면 소모품·필터·케이스가 절반 넘게 그대로 올라왔다.
+       *
+       * 실측(scripts/measure-accessory-guard.js, main 299105c):
+       *   구체적 검색어  부속 제거 23/26
+       *   일반 카테고리  부속 제거 11/26   ← 이 구멍
+       *
+       * category 사유«만» 으로 거르면 위의 대참사가 재현된다. 그래서
+       * 「제목에 부속 낱말이 실제로 있다」를 함께 요구한다 — 대참사
+       * 케이스는 부속 낱말이 하나도 없어서 이 조건에서 갈린다:
+       *   『금호 마제스티9 225/45R18』 → []                      안 걸림
+       *   『일리 클래시코 원두 250g』   → []                      안 걸림
+       *   『… 소모품 브러시 필터 먼지봉투』 → [소모품,필터,브러시,봉투] 걸림
+       *
+       * 부속 낱말 목록 자체도 «기기 명사 + 동봉 표지» 문맥을 보므로
+       * (#283, _search.js 의 accessoryTerms) 「에어팟 … 케이스 포함」 같은
+       * 사은품 묶음 본품은 애초에 부속 낱말로 잡히지 않는다.
+       */
+      if (categoryMismatch(v) && titleHasAccessoryTerm(title)) return true;
+      return false;
+    });
   } catch (e) {
     // 판정기 사고로 검색이 망가지면 안 된다. 통과시키고 로그만 남긴다.
     console.warn(`[type-guard:${keyword}] 판정 실패(가드 생략): ${e.message}`);
