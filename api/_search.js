@@ -726,11 +726,24 @@ function accessoryTerms(normalized, tokens = splitTokens(normalized)) {
    * 후보에서 부속 세트를 뺀다" 테스트가 이 경계를 고정한다.
    */
   const hasDeviceNoun = tokens.some(tok => !!deviceTermIn(tok));
+  /*
+   * 2026-12-01: 「애플 에어팟 프로 2세대 USB-C 충전 케이스 포함」 반례.
+   * 기기 범주어가 없어도(에어팟은 브랜드라 DEVICE_NOUNS 에 없다) «포함» 이
+   * 제목의 «끝» 이면 그 앞의 부속은 딸려 오는 구성품이다 — 팔리는 물건은
+   * 그 앞에 적힌 본품이다. «포함» 뒤에 다른 물건이 오면 면제하지 않는다:
+   *   『… 충전 케이스 포함』              → 끝 — 면제 (본품)
+   *   『… 실리콘 케이스 포함 카라비너 세트』 → 뒤에 카라비너 — 부속 묶음 그대로
+   * 끝 판정은 옵션 꼬리(색상·수량)를 건너뛴다: «… 케이스 포함, 화이트, 1개».
+   */
+  const bundleEndsAt = i => BUNDLE_MARK_RE.test(tokens[i + 1] || '')
+    && tokens.slice(i + 2).every(t => BUNDLE_TAIL_RE.test(t));
   return [...ACCESSORY_TIER, ...COMPONENT_TIER, ['토너', 0.55], ['잉크', 0.55], ['기어', 0.45]]
     .filter(([word]) => tokens.some((token, i) => accessoryTermAt(word, tokens, i)
-      && !(hasDeviceNoun && BUNDLE_MARK_RE.test(tokens[i + 1] || ''))))
+      && !(hasDeviceNoun && BUNDLE_MARK_RE.test(tokens[i + 1] || ''))
+      && !bundleEndsAt(i)))
     .map(([word]) => word);
 }
+const BUNDLE_TAIL_RE = /^(\d+|개|개입|화이트|블랙|실버|그레이|스페이스그레이|핑크|블루|레드|그린|퍼플|white|black|silver|gray|grey)$/;
 
 function modelCodesFromTokens(tokens) {
   return tokens
