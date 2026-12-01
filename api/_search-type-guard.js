@@ -119,7 +119,22 @@ function headIsQuery(title, keyword) {
   const words = String(title || '').trim().split(/\s+/);
   const last = words[words.length - 1] || '';
   const core = String(keyword || '').trim().split(/\s+/).pop() || '';
-  return core.length >= 2 && last.includes(core);
+  if (core.length < 2) return false;
+  const at = last.indexOf(core);
+  if (at < 0) return false;
+  /*
+   * 2026-12-01: 「태블릿케이스」 반례 (scripts/measure-accessory-guard.js).
+   * 마지막 낱말이 검색어를 «담고» 있기만 하면 구제했는데, 붙여 쓴 합성어
+   * 에서는 검색어 «뒤» 에 오는 말이 머리다:
+   *   「스탠드선풍기」 → 머리 = 선풍기          → 본품 (구제)
+   *   「태블릿케이스」 → 머리 = 케이스          → 부속 (구제하면 안 됨)
+   *   「모니터스탠드」 → 머리 = 스탠드          → 부속
+   * 그래서 검색어 뒤에 붙은 꼬리에 부속 낱말이 있으면 구제하지 않는다.
+   * 검색어 «앞» 은 보지 않는다 — 「스탠드선풍기」 구제가 그대로 산다.
+   */
+  const tail = last.slice(at + core.length);
+  if (tail && titleHasAccessoryTerm(tail)) return false;
+  return true;
 }
 
 /**

@@ -320,6 +320,53 @@ for (const [kw, mains] of BRAND_MAINS) {
  * 알면서 깨진 테스트를 CI 에 넣지 않기 위해서다.
  */
 
+section('10. 붙여 쓴 합성어의 머리 + 「브러쉬」 표기 (2026-12-01)');
+
+// 마지막 낱말이 검색어를 «담기만» 하면 구제하던 구멍. 검색어 «뒤» 가 머리다.
+const SUFFIX_HEAD = [
+  ['태블릿', '샤오미 레드미 패드2 프로 12.1 태블릿', '레드미 패드2 프로 TPU 젤리 케이스 태블릿케이스'],
+  ['모니터', 'LG 울트라기어 27GR93U 모니터', '듀얼 모니터 받침대 모니터스탠드'],
+];
+for (const [kw, main, acc] of SUFFIX_HEAD) {
+  const kept = keptTitles(filterByProductType(kw, items([main, acc])));
+  check(kept.includes(main), `「${kw}」 본품 유지 — ${main.slice(0, 26)}`, kept);
+  check(!kept.includes(acc), `「${kw}」 «${kw}+부속» 합성어 제거 — ${acc.slice(0, 26)}`, kept);
+}
+// 검색어 «앞» 에 붙은 부속 낱말은 형태를 말한다 — 구제가 그대로 살아야 한다.
+const fan2 = keptTitles(filterByProductType('선풍기',
+  items(['신일 20인치 스탠드선풍기', '선풍기 스탠드 거치대 받침'])));
+check(fan2.includes('신일 20인치 스탠드선풍기'), '「스탠드선풍기」(붙여 씀)는 본품으로 남는다', fan2);
+
+const brush = keptTitles(filterByProductType('로봇청소기', items([
+  '로보락 S8 Pro Ultra 로봇청소기 자동세척',
+  '로보락 S7 Max Ultra S8 Pro Max Ultra 세척 브러쉬 호환, 4개, 세척브러쉬'
+])));
+check(!brush.some(t => /세척브러쉬/.test(t)), '「브러쉬」 표기도 부속으로 빠진다', brush);
+const brushless = keptTitles(filterByProductType('드릴', items([
+  '디월트 DCD777 브러쉬리스 전동', '드릴 비트 세트 교체용 30pcs'
+])));
+check(brushless.some(t => /브러쉬리스/.test(t)), '「브러쉬리스」 본품은 남는다', brushless);
+
+/*
+ * ── 일부러 하지 않은 것: «호환» 한 단어로 거르기 ───────────────────
+ *
+ * 측정에서 남은 미탐 2건은 부속 낱말 없이 「… 호환(용)」 으로만 부속임을
+ * 말한다. 그러나 «호환 + 종류명 없음» 으로 거르면 아래 본품이 같이 죽는다
+ * (2026-12-01 _aiidentity 로 확인, 전부 category:다른 종류의 상품 사유):
+ *   "마우스" → 『로지텍 MX Master 3S 맥 윈도우 호환』
+ *   "키보드" → 『로지텍 MX Keys S 맥 호환 무선』
+ *   "커피"   → 『스타벅스 네스프레소 호환 캡슐 10개입』
+ * 본품 손실이 미탐보다 큰 사고이므로 넣지 않는다.
+ */
+for (const [kw, main] of [
+  ['마우스', '로지텍 MX Master 3S 맥 윈도우 호환'],
+  ['키보드', '로지텍 MX Keys S 맥 호환 무선'],
+  ['커피', '스타벅스 네스프레소 호환 캡슐 10개입'],
+]) {
+  const kept = keptTitles(filterByProductType(kw, items([main, `${kw} 전용 보호 케이스 파우치`])));
+  check(kept.includes(main), `「${kw}」 «호환» 이 들어간 본품이 남는다 — ${main.slice(0, 24)}`, kept);
+}
+
 /* ------------------------------------------------------------------ */
 console.log('\n' + '='.repeat(66));
 console.log(`검색 부속 가드 테스트:  ${pass} PASS / ${fail} FAIL`);
