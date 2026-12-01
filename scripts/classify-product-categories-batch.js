@@ -111,7 +111,21 @@ async function main() {
   console.log(`[category-batch] 대상 ${result.candidates}개, 분류 완료 ${result.classified}개, `
     + `재시도 대상(타임아웃 등) ${result.stillUnknown}개, 라운드 ${result.rounds}회, 소요 ${sec}s`);
 
+  /*
+   * 2026-12-01: 한 개도 못 분류한 실행은 이어 붙이지 않는다. 같은 상품을 같은
+   * 순서로 다시 집어 오므로 다음 실행도 똑같이 실패한다 — 운영에서 0건 진행으로
+   * 사슬 100번 넘게 헛돌았다. 남은 건 다음 예약 칸(내일)에 다시 시도한다.
+   */
+  if (madeNoProgress(result)) {
+    console.log('[category-batch] 이번 실행 진척 0건 — 이어 붙이지 않음(내일 예약 칸에 재시도)');
+    return;
+  }
   await writeContinueMarkerIfNeeded({ supabase });
+}
+
+/** 대상은 있었는데 한 개도 분류하지 못했다 — 이어 붙여 봐야 또 똑같이 실패한다. */
+function madeNoProgress(result) {
+  return !!result && result.candidates > 0 && result.classified === 0;
 }
 
 /**
@@ -145,4 +159,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { runBatchClassification, fetchUncategorized, chunk, writeContinueMarkerIfNeeded };
+module.exports = { runBatchClassification, fetchUncategorized, chunk, writeContinueMarkerIfNeeded, madeNoProgress };

@@ -81,6 +81,24 @@ function check(name, cond, detail) {
     check('카테고리 고정 목록이 13개', CATEGORIES.length === 13, CATEGORIES.length);
   }
 
+  console.log('\n10. 답변 토큰 상한 — 한글 라벨 20개가 잘리지 않아야 한다 (2026-12-01 운영 헛돌기)');
+  {
+    const { maxTokensFor } = require('../api/_category-classifier');
+    // 보수적 상한: 한글 1자 = 1토큰, 따옴표 2 + 쉼표 1, 배열 괄호 2.
+    const longest = Math.max(...CATEGORIES.map(c => c.length));
+    const worst = n => n * (longest + 3) + 2;
+    check(`20개 최악(${worst(20)}) ≤ 상한(${maxTokensFor(20)})`, maxTokensFor(20) >= worst(20));
+    check('1개도 최악보다 크다', maxTokensFor(1) >= worst(1));
+    let seen = 0;
+    await classifyBatch(Array.from({ length: 20 }, (_, i) => `상품${i}`), {
+      chat: async (o) => { seen = o.maxTokens; return { ok: true, text: '[]' }; }
+    });
+    check('classifyBatch 가 그 상한을 실제로 넘긴다', seen === maxTokensFor(20), seen);
+    // 예전 상한(상품당 6)으로 잘린 답이 어떻게 되는지 — 전부 null(재시도 대상)이다.
+    const full = JSON.stringify(Array(20).fill('반려동물용품'));
+    check('잘린 JSON 은 전부 null', parseResponse(full.slice(0, 100), 20).every(v => v === null));
+  }
+
   const passed = checks.filter(c => c.pass).length;
   const failed = checks.length - passed;
   console.log(`\n${'='.repeat(60)}\n상품 카테고리 분류기 테스트: ${passed} PASS / ${failed} FAIL\n${'='.repeat(60)}`);
