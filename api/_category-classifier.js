@@ -38,6 +38,11 @@ const CATEGORIES = [
   '반려동물용품', '도서문구', '여행티켓', '기타'
 ];
 
+/** 한글 라벨 하나 ≈ 4~6토큰 + 따옴표·쉼표 2토큰. 넉넉히 상품당 12토큰. */
+function maxTokensFor(count) {
+  return Math.max(60, count * 12 + 20);
+}
+
 function buildPrompt(titles) {
   const numbered = titles.map((t, i) => `${i + 1}. ${String(t || '').slice(0, 120)}`).join('\n');
   return [
@@ -107,7 +112,15 @@ async function classifyBatch(titles, opts = {}) {
     const r = await chat({
       messages: buildPrompt(list),
       role: 'classify',
-      maxTokens: Math.max(60, list.length * 6),
+      /*
+       * 2026-12-01: 원래 product-kind 분류기에서 그대로 가져온 «상품당 6토큰»
+       * 이었다. 그쪽 라벨은 영어(main/accessory)라 충분하지만 여기 라벨은
+       * 한글(「반려동물용품」「가구인테리어」)이라 따옴표·쉼표까지 상품당
+       * 6토큰을 넘는다. 긴 라벨이 몰린 묶음은 답이 잘려 JSON 배열이 안
+       * 닫히고 → 20개 전부 null → temperature 0 이라 매번 똑같이 실패해서
+       * 운영 배치가 같은 180개에 1시간 넘게 헛돌았다.
+       */
+      maxTokens: maxTokensFor(list.length),
       temperature: 0,
       budgetMs: opts.budgetMs || 8000
     });
@@ -119,4 +132,4 @@ async function classifyBatch(titles, opts = {}) {
   }
 }
 
-module.exports = { classifyBatch, buildPrompt, parseResponse, CATEGORIES, DEFAULT_MAX_BATCH };
+module.exports = { classifyBatch, buildPrompt, parseResponse, maxTokensFor, CATEGORIES, DEFAULT_MAX_BATCH };

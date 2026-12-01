@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { runBatchClassification, chunk, writeContinueMarkerIfNeeded } = require('./classify-product-categories-batch');
+const { runBatchClassification, chunk, writeContinueMarkerIfNeeded, madeNoProgress } = require('./classify-product-categories-batch');
 
 const checks = [];
 function check(name, cond, detail) {
@@ -130,6 +130,18 @@ function check(name, cond, detail) {
       writeFile: () => { throw new Error('호출되면 안 됨'); }
     });
     check('에러 삼키고 false 반환(배치 자체는 성공 처리)', ok === false, ok);
+  }
+
+  console.log('\n11. madeNoProgress — 진척 0건이면 이어 붙이지 않는다 (2026-12-01 운영 헛돌기)');
+  {
+    check('대상 180 · 분류 0 → 멈춤', madeNoProgress({ candidates: 180, classified: 0 }) === true);
+    check('대상 183 · 분류 23 → 계속', madeNoProgress({ candidates: 183, classified: 23 }) === false);
+    check('대상 0 → «진척 없음» 아님(남은 게 없는 것)', madeNoProgress({ candidates: 0, classified: 0 }) === false);
+    const r = await runBatchClassification({
+      fetchUncategorized: async () => [{ productId: 'a', title: 'x' }, { productId: 'b', title: 'y' }],
+      sync: async () => new Map()
+    });
+    check('전부 실패한 실행 결과는 멈춤으로 판정', madeNoProgress(r) === true, r);
   }
 
   const passed = checks.filter(c => c.pass).length;
