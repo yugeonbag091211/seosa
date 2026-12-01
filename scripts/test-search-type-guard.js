@@ -300,8 +300,27 @@ for (const [kw, mains] of BRAND_MAINS) {
   }
 }
 
+section('9-3. 「… 케이스 포함」 으로 끝나는 브랜드명 본품 (2026-12-01, 아래 미해결 건 해결)');
+
+for (const [kw, main, other] of [
+  ['에어팟', '애플 에어팟 프로 2세대 USB-C 충전 케이스 포함', '애플 에어팟 4세대'],
+  ['에어팟', '애플 에어팟 프로 2세대 충전 케이스 포함, 화이트, 1개', '애플 에어팟 4세대'],
+]) {
+  const kept = keptTitles(filterByProductType(kw, items([main, other])));
+  check(kept.includes(main), `「${kw}」 «… 케이스 포함» 으로 끝나는 본품이 남는다 — ${main.slice(0, 28)}`, kept);
+}
+// «포함» 뒤에 다른 물건이 오거나, 부속 낱말이 따로 또 있으면 여전히 부속이다.
+for (const [kw, main, acc] of [
+  ['에어팟 프로', '애플 에어팟 프로 2', '애플 에어팟 프로 2 실리콘 케이스 포함 카라비너 세트'],
+  ['아이폰', '애플 아이폰 16 128GB 자급제', '아이폰 16 강화유리 필름 케이스 포함'],
+  ['갤럭시 버즈', '삼성 갤럭시 버즈3 프로', '갤럭시 버즈3 프로 이어팁 케이스 포함'],
+]) {
+  const kept = keptTitles(filterByProductType(kw, items([main, acc])));
+  check(!kept.includes(acc), `「${kw}」 부속 묶음은 여전히 빠진다 — ${acc.slice(0, 28)}`, kept);
+}
+
 /*
- * ── 알려진 미해결 건 (이 PR 범위 밖, 2026-11-30) ──────────────────
+ * ── (해결됨 → §9-3) 알려진 미해결 건 (2026-11-30 기록) ──────────────
  *
  * 재현:
  *   filterByProductType('에어팟',
