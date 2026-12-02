@@ -10,7 +10,7 @@
 |---|---|---|---|
 | DB 접근 | api 29개 + scripts 12개(운영 경로)가 모두 `api/_supabase.js` 프록시를 거쳐 `.from()/.rpc()` 사용 | 프록시 한 곳에서 Neon 호환 계층(`api/_neonpg.js`)으로 교체(스위치) | 낮음: 한 곳만 바뀜 |
 | supabase-js 직접 사용 | `api/_global-circuit.js`(AI 공급자 회로) | 같은 스위치로 Neon 클라이언트 사용(수정 완료) | 낮음 |
-| Supabase Storage | `api/_imagecache.js`(ADPICK 사진 캐시, 이미 비활성·버킷 미적용) | Neon 모드에서 `storage`가 없어 스스로 꺼짐(동작 동일) | 없음 |
+| Supabase Storage | `api/_imagecache.js`(제휴몰(2026-12-02 중단) 사진 캐시, 이미 비활성·버킷 미적용) | Neon 모드에서 `storage`가 없어 스스로 꺼짐(동작 동일) | 없음 |
 | Supabase Auth | **사용 안 함**. 자체 `auth_codes` + HMAC 토큰 | 변경 불필요 | 없음 |
 | Realtime/Edge Functions | 사용 안 함 | — | 없음 |
 | RLS/역할 | 45개 표 모두 RLS 켜짐, 정책 0개(서버가 service_role로 우회하던 구조) | Neon `neondb_owner`가 표 소유자이며 BYPASSRLS → 같은 동작 | 낮음 |
@@ -35,7 +35,7 @@
 | 파일 | 표 | RPC | 쓰기 |
 |---|---|---|---|
 | api/_account.js | subscriptions (+ 동적: 계정 삭제 대상 표들) | | 1 |
-| api/_adpick.js | adpick_api_calls, adpick_search_cache | adpick_acquire(`_adpicklimit` 경유) | 2 |
+| (삭제된 제휴 모듈) | (삭제된 제휴 항목), (삭제된 제휴 항목) | (삭제된 제휴 항목)(`_(삭제된 제휴 항목)` 경유) | 2 |
 | api/_aicontext.js | products | | 6 |
 | api/_analytics.js | ai_usage, daily_metrics (+ 동적 count) | bump_metric, track_visit | 0 |
 | api/_auth.js | auth_codes | auth_code_attempt | 9 |
@@ -65,7 +65,7 @@
 | api/search.js | products, search_stats | | 0 |
 | api/stats.js | search_stats | increment_search_stat | 2 |
 | api/sync.js | profiles, user_data(jsonb) | | 2 |
-| scripts/collect-all-prices.js | price_history, products, price_job_state, coupang/adpick_api_calls·search_cache, collector_eligible_cache | collector_target_page/products/products_batch, collector_eligible_products, collector_refresh_eligible, search_cache_hints(신규) | 14 |
+| scripts/collect-all-prices.js | price_history, products, price_job_state, coupang/(삭제된 제휴 항목)·search_cache, collector_eligible_cache | collector_target_page/products/products_batch, collector_eligible_products, collector_refresh_eligible, search_cache_hints(신규) | 14 |
 | scripts/collect-hotdeals.js | hotdeals, hotdeal_job_state, price_history, products | collector_eligible_products | 5 |
 | scripts/collect-external-hotdeals.js | external_hotdeals, price_history, products | | 1 |
 | scripts/check-alerts.js | alerts, price_history | | 2 |

@@ -486,10 +486,10 @@ function probeChild(envLines) {
      * 회수 패스 하위 상한.
      *
      * "시간이 먼저 걸린다" 는 관계를 소스에서 직접 계산해 고정한다. 시간
-     * 배분(ADPICK_RESERVE_MS)이 바뀌면 timeCap 도 같이 움직이므로, 상수만
+     * 배분(제휴몰 설정값)이 바뀌면 timeCap 도 같이 움직이므로, 상수만
      * 손대고 이 관계를 깨뜨리면 여기서 잡힌다.
      *
-     *   쿠팡 몫 = RUN_TIME_BUDGET_MS - ADPICK_RESERVE_MS  (최소 절반 보장)
+     *   쿠팡 몫 = RUN_TIME_BUDGET_MS - 제휴몰 설정값  (최소 절반 보장)
      *   timeCap = 쿠팡 몫 ÷ COUPANG_MIN_GAP_MS
      */
     const cap    = constNum('SECOND_PASS_MAX_CALLS');

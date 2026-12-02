@@ -9,11 +9,11 @@
  *   node scripts/backfill-external-hotdeal-images.js --dry-run  # choose rows only, no calls, no writes
  *     --hours N (window, default 72)  --rows N (max cards this run)  --force (ignore the 12h cooldown)
  *
- * Uses the exact same official Coupang/ADPICK search, provider rate limiters,
+ * Uses the exact same official Coupang/제휴몰 search, provider rate limiters,
  * model/variant/capacity guards and reference-image labeling as the live Radar collector.
  * Does not scrape community sites, invent photos or mark deals price-verified.
  *
- * 2026-09-26: a stored photo counts only if it actually loads. ADPICK's
+ * 2026-09-26: a stored photo counts only if it actually loads. 제휴몰's
  * cloudfront search_img.php photos answer 404 (63 of 143 stored card photos), and the
  * card then showed an empty box with a «참고 이미지» label. Those rows are now
  * re-searched; if no live photo is found the dead URL is cleared (kept in
@@ -98,18 +98,18 @@ async function probeStored(rows, probe) {
   const live = new Map();
   for (const r of rows) {
     const url = safeImageUrl(r.image_url);
-    // ADPICK search_img.php 는 임시 토큰 — 지금 열려도 몇 시간 뒤 404 (collect-external-hotdeals 주석).
-    if (url) live.set(r.id, isEphemeralImageUrl(url) ? { ok: false, status: 0, reason: 'ephemeral-adpick' } : await probe(url));
+    // 제휴몰 search_img.php 는 임시 토큰 — 지금 열려도 몇 시간 뒤 404 (collect-external-hotdeals 주석).
+    if (url) live.set(r.id, isEphemeralImageUrl(url) ? { ok: false, status: 0, reason: 'ephemeral-affiliate' } : await probe(url));
   }
   return live;
 }
 
-/** 네트워크 없이 내릴 수 있는 판정만 — ADPICK 임시 토큰은 주소만 보고 죽은 사진이다. */
+/** 네트워크 없이 내릴 수 있는 판정만 — 제휴몰 임시 토큰은 주소만 보고 죽은 사진이다. */
 function staticVerdicts(rows) {
   const live = new Map();
   for (const r of rows) {
     const url = safeImageUrl(r.image_url);
-    if (url && isEphemeralImageUrl(url)) live.set(r.id, { ok: false, status: 0, reason: 'ephemeral-adpick' });
+    if (url && isEphemeralImageUrl(url)) live.set(r.id, { ok: false, status: 0, reason: 'ephemeral-affiliate' });
   }
   return live;
 }
@@ -172,7 +172,7 @@ async function main(opts = {}) {
     return out;
   }
 
-  // dry-run 은 외부로 아무것도 부르지 않는다 — ADPICK 임시 토큰만 주소 모양으로 가린다.
+  // dry-run 은 외부로 아무것도 부르지 않는다 — 제휴몰 임시 토큰만 주소 모양으로 가린다.
   const live = dryRun ? staticVerdicts(rows) : await probeStored(rows, probe);
   const before = audit(rows, live);
   if (auditOnly) {
@@ -210,7 +210,7 @@ async function main(opts = {}) {
       metadata: original.metadata || {}
     };
     try {
-      // 한 카드에 검색어 세 개까지(전체 제목 → 앞 5단어 → 앞 3단어). ADPICK 은 첫 검색어만.
+      // 한 카드에 검색어 세 개까지(전체 제목 → 앞 5단어 → 앞 3단어). 제휴몰 은 첫 검색어만.
       // 백필은 서두를 일이 없다 — 리미터가 분당 창을 기다리라고 하면 기다린다(건너뛰지 않는다).
       await enrich([deal], [row], { lookupLimit: 1, searchLimit: 3, probeImage: probe, nowMs, maxWaitMs: 65000 });
       stats.searched++;

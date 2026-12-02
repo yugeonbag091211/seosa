@@ -166,30 +166,30 @@ async function main() {
   ok(!R.evaluationIsEligible(Object.assign({}, evaluation, { decision: 'REJECT' }), currentOffers, hold.group).eligible, 'REJECT is never ingested');
 
   /* Merchant identity contract: TEST_MALL is the source; mall_label is the displayed merchant. */
-  const adpickDifferentRows = [
+  const affiliateDifferentRows = [
     product(101, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000, 'Hmall'),
     product(102, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro White new', 121000, '롯데홈쇼핑')
   ];
-  const adpickDifferent = offers(adpickDifferentRows);
-  same(R.merchantCountOf(adpickDifferent), 2, 'TEST_MALL Hmall vs 롯데홈쇼핑 are two displayed merchants');
-  const adpickHoldGroup = groupFixture(adpickDifferentRows, 101);
-  const adpickEvaluation = P.evaluateGroup({ run: { status: 'completed' }, group: adpickHoldGroup.group, members: adpickDifferent,
-    contextFactory: OI.contextFactory(adpickDifferent), observedRuns: 1, minRuns: 1 });
-  ok(adpickEvaluation.merchantCount === 2 && adpickEvaluation.decision === 'HOLD', 'Phase 3 uses displayed merchant identity for TEST_MALL submalls');
-  ok(R.evaluationIsEligible(adpickEvaluation, adpickDifferent, adpickHoldGroup.group).eligible, 'Phase 4 uses the same displayed merchant identity as Phase 3');
-  same(adpickDifferent.map(R.displayMerchantName), ['Hmall', '롯데홈쇼핑'], 'admin display shows merchant labels without TEST_MALL prefix');
+  const affiliateDifferent = offers(affiliateDifferentRows);
+  same(R.merchantCountOf(affiliateDifferent), 2, 'TEST_MALL Hmall vs 롯데홈쇼핑 are two displayed merchants');
+  const affiliateHoldGroup = groupFixture(affiliateDifferentRows, 101);
+  const affiliateEvaluation = P.evaluateGroup({ run: { status: 'completed' }, group: affiliateHoldGroup.group, members: affiliateDifferent,
+    contextFactory: OI.contextFactory(affiliateDifferent), observedRuns: 1, minRuns: 1 });
+  ok(affiliateEvaluation.merchantCount === 2 && affiliateEvaluation.decision === 'HOLD', 'Phase 3 uses displayed merchant identity for TEST_MALL submalls');
+  ok(R.evaluationIsEligible(affiliateEvaluation, affiliateDifferent, affiliateHoldGroup.group).eligible, 'Phase 4 uses the same displayed merchant identity as Phase 3');
+  same(affiliateDifferent.map(R.displayMerchantName), ['Hmall', '롯데홈쇼핑'], 'admin display shows merchant labels without TEST_MALL prefix');
 
-  const adpickSameRows = [
+  const affiliateSameRows = [
     product(103, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000, 'Hmall'),
     product(104, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro White new', 121000, 'Hmall')
   ];
-  const adpickSame = offers(adpickSameRows);
-  same(R.merchantCountOf(adpickSame), 1, 'TEST_MALL Hmall vs Hmall is one displayed merchant');
-  const coupangVsAdpick = offers([
+  const affiliateSame = offers(affiliateSameRows);
+  same(R.merchantCountOf(affiliateSame), 1, 'TEST_MALL Hmall vs Hmall is one displayed merchant');
+  const coupangVsAffiliate = offers([
     product(105, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000),
     product(106, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro White new', 121000, 'Hmall')
   ]);
-  same(R.merchantCountOf(coupangVsAdpick), 2, 'Coupang vs TEST_MALL Hmall is cross-merchant');
+  same(R.merchantCountOf(coupangVsAffiliate), 2, 'Coupang vs TEST_MALL Hmall is cross-merchant');
   const newCondition = offers([
     product(15, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new'),
     product(16, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 used')

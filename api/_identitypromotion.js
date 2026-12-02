@@ -41,14 +41,14 @@ function unique(values) { return [...new Set(values)]; }
 
 /*
  * Promotion merchant semantics are stricter than source-mall semantics.
- * A bare ADPICK row tells us the affiliate source, not the actual merchant.
+ * A bare 제휴몰 row tells us the affiliate source, not the actual merchant.
  * Treat it as UNKNOWN so it can never satisfy the cross-merchant gate or be
- * auto-promoted beside a labeled ADPICK merchant (or another known merchant).
+ * auto-promoted beside a labeled 제휴몰 merchant (or another known merchant).
  */
 function promotionMerchantKey(member) {
   const mall = String((member && member.mall) || '').trim();
   const source = mall.split('/')[0].toUpperCase();
-  const aggregator = source === 'ADPICK' || (process.env.NODE_ENV === 'test' && process.env.SEOSA_TEST_MALL === 'TEST_MALL' && source === 'TEST_MALL');
+  const aggregator = source === 'AFFILIATE' || (process.env.NODE_ENV === 'test' && process.env.SEOSA_TEST_MALL === 'TEST_MALL' && source === 'TEST_MALL');
   if (!mall || (aggregator && !mall.includes('/'))) return '';
   if (aggregator) {
     const label = mall.slice(mall.indexOf('/') + 1).trim();

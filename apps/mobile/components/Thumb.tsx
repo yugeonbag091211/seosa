@@ -6,7 +6,7 @@ import { AppText } from './AppText';
 
 /*
  * Product image. expo-image caches on disk and in memory and decodes off the JS thread.
- * ADPICK photo URLs are temporary and 404 after some hours (2026-09-26 finding), so a failed
+ * 제휴몰 photo URLs are temporary and 404 after some hours (2026-09-26 finding), so a failed
  * image falls back to the product's first letter on a plain surface — never a stock photo.
  */
 export function Thumb({ uri, title, size }: { uri: string; title: string; size: number }) {

@@ -206,7 +206,7 @@ const B = {
 };
 const C = {
   title: 'QCY 무선 이어폰 T20 블루투스', lprice: 79000, oprice: 79000, savePct: 0,
-  link: 'https://adpick.example/9103', image: '', mall: 'TEST_MALL', mallLabel: '알리',
+  link: 'https://affiliate.example/9103', image: '', mall: 'TEST_MALL', mallLabel: '알리',
   productId: '9103', vendorItemId: '', isCoupang: false
 };
 function ph(pid, mall, vid, n, price) {

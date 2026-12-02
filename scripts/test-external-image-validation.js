@@ -217,10 +217,10 @@ const fakeProbe = async url => (/gone\.example/.test(url)
       saveProducts: async () => ({}), probeImage: async () => ({ ok: true }), lookupLimit: 1, searchLimit: 1 });
     assert.equal(row.image_url, LIVE);
   });
-  await check('★ 저장된 토큰 사진은 열어 보지 않고 비운다 (사유 ephemeral-adpick)', async () => {
+  await check('★ 저장된 토큰 사진은 열어 보지 않고 비운다 (사유 ephemeral-affiliate)', async () => {
     let probed = 0; const rows = [{ image_url: TOKEN, metadata: { imageReference: true } }];
     const n = await C.dropDeadImages(rows, { probeImage: async () => { probed++; return { ok: true }; } });
-    assert.equal(n, 1); assert.equal(probed, 0); assert.equal(rows[0].image_url, ''); assert.equal(rows[0].metadata.imageDeadReason, 'ephemeral-adpick');
+    assert.equal(n, 1); assert.equal(probed, 0); assert.equal(rows[0].image_url, ''); assert.equal(rows[0].metadata.imageDeadReason, 'ephemeral-affiliate');
   });
 
   console.log('[4] 저장된 행 — 죽은 사진 비우기 · 앞 실행 결과 이어받기');

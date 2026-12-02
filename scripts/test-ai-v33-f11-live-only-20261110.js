@@ -12,8 +12,8 @@ const {createEngine}=require('../api/_ai-v3-core');
 const {categoryOk}=require('../api/_ai-v3-core');
 const TITLE='[해외] 오리지널 JBL TUNE 770NC 헤드 마운트형 블루투스 이어폰 무선 액티브 노이즈 캔슬링 음악 게임용 장거리 헤드폰';
 const QUESTION='JBL TUNE 770NC 무선 헤드폰 8만원 이하';
-const merchant={productId:'fresh-tune770',title:TITLE,mall:'TEST_MALL',link:'https://example.org/adpick/jbl770',lprice:69900,_source:'api'};
-const stored={product_id:'historical-tune770',title:TITLE,mall:'TEST_MALL',link:'https://example.org/adpick/jbl770',lprice:50100,collected_at:'2026-09-17T23:19:57.872Z',keyword:'노이즈 캔슬링'};
+const merchant={productId:'fresh-tune770',title:TITLE,mall:'TEST_MALL',link:'https://example.org/affiliate/jbl770',lprice:69900,_source:'api'};
+const stored={product_id:'historical-tune770',title:TITLE,mall:'TEST_MALL',link:'https://example.org/affiliate/jbl770',lprice:50100,collected_at:'2026-09-17T23:19:57.872Z',keyword:'노이즈 캔슬링'};
 let passed=0,failed=0;
 async function test(name,fn){try{await fn();passed++;console.log('PASS '+name)}catch(e){failed++;console.error('FAIL '+name+': '+e.stack)}}
 function db(rows){

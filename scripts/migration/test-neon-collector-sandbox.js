@@ -14,10 +14,10 @@
  *   가격 기록   recordPrices: 같은 KST 날 두 번 → 1행(가격 갱신), 다음 날 → 새 행, 다른 옵션 → 따로
  *               targetVendorItemId 가 다른 관측 → 저장 안 함(OPTION_MISMATCH)
  *   당일 확인   collectedTodayByDayScan 이 방금 기록한 상품을 «오늘 수집됨» 으로 본다
- *   호출 한도   coupang_acquire_v2 → coupang_finish · adpick_acquire · coupang_usage
+ *   호출 한도   coupang_acquire_v2 → coupang_finish · 제휴몰 · coupang_usage
  *   정리        pruneSearchCaches (24시간 지난 검색 캐시 삭제 — 되돌린다)
  *
- * ★ 공급자 API(쿠팡·ADPICK) 호출 0회. 운영 데이터는 트랜잭션 밖으로 바뀌지 않는다.
+ * ★ 공급자 API(쿠팡·제휴몰) 호출 0회. 운영 데이터는 트랜잭션 밖으로 바뀌지 않는다.
  */
 'use strict';
 
@@ -167,8 +167,8 @@ async function main() {
         assert.equal(f.error, null, f.error && f.error.message);
       }
     });
-    await test('adpick_acquire → allowed/wait_ms', async () => {
-      const r = await sandbox.rpc('adpick_acquire', {
+    await test('affiliate_acquire → allowed/wait_ms', async () => {
+      const r = await sandbox.rpc('affiliate_acquire', {
         p_bucket: 'search', p_max_per_min: 10, p_margin_ms: 1000, p_not_before_ms: 0, p_max_wait_ms: 0, p_source: 'sandbox'
       });
       assert.equal(r.error, null, r.error && r.error.message);
@@ -190,8 +190,8 @@ async function main() {
       const r = await Collector.pruneSearchCaches();
       console.log = log;
       assert.equal(typeof r.coupang_search_cache, 'number');
-      assert.equal(typeof r.adpick_search_cache, 'number');
-      console.log(`       (삭제됐을 행: 쿠팡 ${r.coupang_search_cache} · ADPICK ${r.adpick_search_cache} — ROLLBACK 으로 되돌림)`);
+      assert.equal(typeof r.affiliate_search_cache, 'number');
+      console.log(`       (삭제됐을 행: 쿠팡 ${r.coupang_search_cache} · AFFILIATE ${r.affiliate_search_cache} — ROLLBACK 으로 되돌림)`);
     });
   } finally {
     console.warn = quiet;

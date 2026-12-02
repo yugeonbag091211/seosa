@@ -26,16 +26,16 @@ check('unsupported history',{text:'지난달 최저가 기록했습니다',items
 check('honest unknown history',{text:'지난달 최저가 자료가 부족해 확인할 수 없어요',items:[a]},{historyQuestion:true,historyVerified:false},'PASS');
 check('verified history',{text:'지난달 최저가 95000원',items:[a]},{historyQuestion:true,historyVerified:true},'PASS');
 check('wrong highlighted card',{text:'추천',items:[a],topRecommendation:{...b}},null,'CROSS_PRODUCT_EVIDENCE');
-const adpickCard={productId:'AD1',mall:'TEST_MALL',title:'일상용 무선 헤드셋',lprice:99000};
-const adpickInternal={...adpickCard,vendorItemId:'INTERNAL-OPTION'};
+const affiliateCard={productId:'AD1',mall:'TEST_MALL',title:'일상용 무선 헤드셋',lprice:99000};
+const affiliateInternal={...affiliateCard,vendorItemId:'INTERNAL-OPTION'};
 check('non-Coupang private option ID is not required on public card',
- {text:'추천',items:[adpickCard]}, {trustedCards:[adpickCard],eligibleItems:[adpickInternal]}, 'PASS');
+ {text:'추천',items:[affiliateCard]}, {trustedCards:[affiliateCard],eligibleItems:[affiliateInternal]}, 'PASS');
 check('ambiguous non-Coupang option match must be rejected',
- {text:'추천',items:[adpickCard]}, {trustedCards:[adpickCard],
- eligibleItems:[adpickInternal,{...adpickInternal,vendorItemId:'OTHER'}]}, 'UNKNOWN_PRODUCT_ID');
+ {text:'추천',items:[affiliateCard]}, {trustedCards:[affiliateCard],
+ eligibleItems:[affiliateInternal,{...affiliateInternal,vendorItemId:'OTHER'}]}, 'UNKNOWN_PRODUCT_ID');
 check('non-Coupang price mismatch must be rejected',
- {text:'추천',items:[adpickCard]}, {trustedCards:[adpickCard],
- eligibleItems:[{...adpickInternal,lprice:100000}]}, 'UNKNOWN_PRODUCT_ID');
+ {text:'추천',items:[affiliateCard]}, {trustedCards:[affiliateCard],
+ eligibleItems:[{...affiliateInternal,lprice:100000}]}, 'UNKNOWN_PRODUCT_ID');
 
 const group={productId:'GROUP',mall:'대표판매처',title:'소니 헤드셋 묶음',lprice:199000,
  isCanonicalGroup:true,displayPrice:189000,canonicalLowestMerchant:'최저판매처'};

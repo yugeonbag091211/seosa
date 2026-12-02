@@ -46,7 +46,7 @@ function section(name) { console.log(`\n${name}`); }
 /* ------------------------------------------------------------------ *
  *  규칙을 소스에서 직접 꺼낸다.
  *
- *  api/_adpick.js 와 api/_shop.js 는 모듈을 읽는 것만으로 Supabase 클라이언트를
+ *  제거된 제휴 모듈 와 api/_shop.js 는 모듈을 읽는 것만으로 Supabase 클라이언트를
  *  만들려 하므로(환경변수 필요) require 하지 않는다. 테스트가 제 규칙을 따로
  *  베껴 쓰면 소스가 바뀌어도 테스트는 계속 통과하므로, 파일에서 그대로 읽어
  *  평가한다 (scripts/test-filters.js 가 프론트 Filters 를 다루는 방식과 같다).

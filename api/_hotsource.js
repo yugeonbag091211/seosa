@@ -18,7 +18,7 @@
  *   internal-history   ✅ 사용 중. SEOSA 가 직접 수집한 products + price_history.
  *                      외부 호출 0회. 가장 신뢰도가 높다 — 우리가 관측한 값이다.
  *
- *   adpick-hotdeal     ⛔ 2026-12-02 ADPICK 공급원 중단으로 제거.
+ *   제휴몰-hotdeal     ⛔ 2026-12-02 제휴몰 공급원 중단으로 제거.
  *
  *   coupang-goldbox    ❌ NOT VERIFIED. 저장소·계정 문서에서 공식 Gold Box
  *                      엔드포인트를 확인할 수 없었다. 제3자 SDK 만 근거로
@@ -31,7 +31,7 @@ const HD = require('./_hotdeal');
  *  1) 후보 정규화 — PHASE 3
  * ================================================================== */
 
-/** 몰 이름 표기 통일. api/_adpick.mallLabelFromCpName 과 같은 기준을 쓴다. */
+/** 몰 이름 표기 통일. 제거된 제휴 모듈 과 같은 기준을 쓴다. */
 function normalizeMall(v) {
   const s = HD.cleanTitle(v, 40);
   if (!s) return '';
@@ -127,7 +127,7 @@ const COUPANG_GOLDBOX = {
   note: 'NOT VERIFIED — 공식 엔드포인트 문서 미확인'
 };
 
-// 2026-12-02: ADPICK 핫딜 공급원 중단 (api/_shop.js ADPICK_RETIRED 참고).
+// 2026-12-02: 제휴몰 핫딜 공급원 중단 (api/_shop.js 제휴몰 설정값 참고).
 const SOURCES = [INTERNAL_HISTORY, COUPANG_GOLDBOX];
 
 /** 지금 켜져 있는 source 만. */

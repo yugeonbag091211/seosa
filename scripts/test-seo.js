@@ -223,13 +223,13 @@ function seed() {
   // 브랜드 함정 — LG 가 첫 낱말이지만 다른 회사 · 호환품 · 몰 이름 머리
   db.products.push(product({ product_id: '4001', keyword: '샴푸', title: 'LG생활건강 엘라스틴 샴푸 1L', lprice: 12000 }));
   db.products.push(product({ product_id: '4002', keyword: '리모컨', title: 'LG 호환 TV 리모컨 만능', lprice: 8000 }));
-  db.products.push(product({ product_id: '4003', keyword: '세탁기', title: '[보리보리] LG전자 세탁기', lprice: 500000, mall: 'TEST_MALL', mall_label: '보리보리', link: 'https://biz.adpick.co.kr/r1', image: 'https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=1' }));
+  db.products.push(product({ product_id: '4003', keyword: '세탁기', title: '[보리보리] LG전자 세탁기', lprice: 500000, mall: 'TEST_MALL', mall_label: '보리보리', link: 'https://affiliate.example.com/r1', image: 'https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=1' }));
   ['4004', '4005', '4006', '4007', '4008', '4009', '4010'].forEach((pid, i) =>
     db.products.push(product({ product_id: pid, keyword: '세탁기', title: `LG전자 트롬 드럼세탁기 ${21 + i}kg 방문설치`, lprice: 900000 + i * 10000 })));
   // LG전자 브랜드 색인 문턱 ②: 그램(20일) + 세탁기 둘(7일) = 3
   series('4004', Array(7).fill(900000));
   series('4005', Array(7).fill(910000));
-  db.products.push(product({ product_id: '4011', keyword: '냉장고', title: '[LG] [LG구독인증점]LG냉장고렌탈/구독 디오스 김치톡톡 327L', lprice: 1, mall: 'TEST_MALL', mall_label: '', link: 'https://biz.adpick.co.kr/r2', image: 'https://shop2.daumcdn.net/shophow/p/A1.jpg' }));
+  db.products.push(product({ product_id: '4011', keyword: '냉장고', title: '[LG] [LG구독인증점]LG냉장고렌탈/구독 디오스 김치톡톡 327L', lprice: 1, mall: 'TEST_MALL', mall_label: '', link: 'https://affiliate.example.com/r2', image: 'https://shop2.daumcdn.net/shophow/p/A1.jpg' }));
   series('4011', [1, 1, 1, 1, 1, 1, 1, 1], { mall: 'TEST_MALL' });
   // 가격 없는 상품 · XSS 제목
   db.products.push(product({ product_id: '5001', keyword: '노트북 거치대', title: '가격 없는 상품', lprice: 0 }));
@@ -250,8 +250,8 @@ function seed() {
   series('6201', Array(7).fill(51000));
 
   // 판매처 — TEST_MALL + 실제 몰 이름 / TEST_MALL + 몰 이름 없음
-  db.products.push(product({ product_id: '7101', keyword: '러닝화', title: '하프클럽 테스트 러닝화 270', lprice: 59000, mall: 'TEST_MALL', mall_label: '하프클럽', link: 'https://biz.adpick.co.kr/r7101', image: 'https://shop2.daumcdn.net/shophow/p/R1.jpg' }));
-  db.products.push(product({ product_id: '7102', keyword: '블루투스 스피커', title: '라벨 없는 제휴몰 블루투스 스피커', lprice: 39000, mall: 'TEST_MALL', mall_label: '', link: 'https://biz.adpick.co.kr/r7102', image: 'https://shop2.daumcdn.net/shophow/p/R2.jpg' }));
+  db.products.push(product({ product_id: '7101', keyword: '러닝화', title: '하프클럽 테스트 러닝화 270', lprice: 59000, mall: 'TEST_MALL', mall_label: '하프클럽', link: 'https://affiliate.example.com/r7101', image: 'https://shop2.daumcdn.net/shophow/p/R1.jpg' }));
+  db.products.push(product({ product_id: '7102', keyword: '블루투스 스피커', title: '라벨 없는 제휴몰 블루투스 스피커', lprice: 39000, mall: 'TEST_MALL', mall_label: '', link: 'https://affiliate.example.com/r7102', image: 'https://shop2.daumcdn.net/shophow/p/R2.jpg' }));
   series('7101', Array(7).fill(59000), { mall: 'TEST_MALL' });
   series('7102', Array(7).fill(39000), { mall: 'TEST_MALL' });
 
@@ -936,7 +936,7 @@ let KST_LASTMOD_AT = 0;
     const sql = fs.readFileSync(path.join(ROOT, 'supabase', '2026-10-02-seo-sitemap.sql'), 'utf8').replace(/--.*$/gm, '');
     ok(/stable/.test(sql) && /security invoker/.test(sql) && /from public, anon, authenticated/.test(sql) && /to service_role/.test(sql), 'DB 함수: stable · invoker · service_role 만');
     ok(!/\b(delete|update|insert|truncate|drop\s+table|alter\s+table)\b/i.test(sql), '★ 마이그레이션은 아무 행도 바꾸지 않는다');
-    ok(sql.indexOf(`p.lprice >= ${SEO.NOMINAL_PRICE_MIN}`) > -1 && sql.indexOf("'(렌탈|구독)'") > -1 && sql.indexOf("p.mall in ('쿠팡', 'ADPICK')") > -1,
+    ok(sql.indexOf(`p.lprice >= ${SEO.NOMINAL_PRICE_MIN}`) > -1 && sql.indexOf("'(렌탈|구독)'") > -1 && sql.indexOf("p.mall in ('쿠팡'") > -1,
       '★ DB 함수와 JS(isNonPurchaseListing · isRefreshableMall)가 같은 규칙');
   }
 

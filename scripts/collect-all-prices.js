@@ -4,18 +4,18 @@
  * node scripts/collect-all-prices.js
  *
  * 수집 전략:
- *   1차) 몰별로 독립 수집 — 쿠팡 / ADPICK 을 각각 키워드 검색으로 훑는다
+ *   1차) 몰별로 독립 수집 — 쿠팡 / 제휴몰 을 각각 키워드 검색으로 훑는다
  *   마지막) 몰별 커버리지 리포트 출력 + 이메일 발송
  *
  * ── 몰별 독립 수집 (2026-08-29) ─────────────────────────────────
- * 예전에는 이 스크립트가 mall === '쿠팡' 인 행만 상대했다. ADPICK
- * (알리·SSG·GS SHOP·Hmall·롯데홈쇼핑 등 제휴몰, api/_adpick.js 로 재조회
+ * 예전에는 이 스크립트가 mall === '쿠팡' 인 행만 상대했다. 제휴몰
+ * (알리·SSG·GS SHOP·Hmall·롯데홈쇼핑 등 제휴몰, 제거된 제휴 모듈 로 재조회
  * 가능 — api/_price.js isRefreshableMall 참고)은 "연동 없음"으로 뭉뚱그려
- * 분모에서 통째로 빠졌다. 실측(2026-08-29): products 1,500행 중 ADPICK
+ * 분모에서 통째로 빠졌다. 실측(2026-08-29): products 1,500행 중 제휴몰
  * 282행 전부가 keyword 를 갖고 있는데도 단 한 번도 이 스크립트로 조회되지
  * 않았다 — API 가 없어서가 아니라 이 스크립트가 아예 부르지 않아서였다.
  *
- * 이제 쿠팡·ADPICK을 완전히 독립된 파이프라인으로 돌린다.
+ * 이제 쿠팡·제휴몰을 완전히 독립된 파이프라인으로 돌린다.
  *   - 각자 자기 검색어 그룹·커서·재시도 목록을 갖는다 (price_job_state.last_result.malls)
  *   - 각자 자기 시간 예산을 갖는다 — 한 몰이 차단되거나 예산을 다 써도
  *     남은 몰의 처리 시간을 빼앗지 않는다 (runMallCollection 의 deadlineTs)
@@ -24,7 +24,7 @@
  *     target(대상) / attempted(시도) / success(성공) / saved(저장) / failed(실패)
  *     를 따로 집계해서 리포트·이메일에 그대로 낸다.
  *
- * mall 값이 쿠팡도 ADPICK도 아닌 행(과거 네이버 등 연동이 끊긴 몰)은
+ * mall 값이 쿠팡도 제휴몰도 아닌 행(과거 네이버 등 연동이 끊긴 몰)은
  * 여전히 수집 대상이 아니다 — 재조회할 API 자체가 없다. 이름을 숨기지
  * 않고 "기타(연동 없음)"으로 몰별 결과에 그대로 노출한다.
  *
@@ -38,7 +38,7 @@
  *   - 쿠팡에는 retry를 걸지 않는다
  *   - 1차 키워드 검색에서만 호출하고, 상품 단위 개별 호출은 없앴다
  *   - 실행당 총 호출 상한(COUPANG_RUN_BUDGET)을 따로 둔다
- *   - ADPICK도 같은 원칙(api/_adpick.js 한 곳만 지남, retry 없음, 실행당 호출 상한)을 따른다
+ *   - 제휴몰도 같은 원칙(제거된 제휴 모듈 한 곳만 지남, retry 없음, 실행당 호출 상한)을 따른다
  */
 
 require('./_env');
@@ -69,7 +69,7 @@ const PAGE          = 1000;
  *   최초 수집 시도 대상으로 삼는다. 이 플래그가 꺼져 있으면(기본값) 정기
  *   수집 동작은 이 커밋 이전과 한 줄도 다르지 않다.
  *
- *   PRICE_SEED_ONLY=1 일 때만 coupangRows/adpickRows 를 "전체 기간 이력이
+ *   PRICE_SEED_ONLY=1 일 때만 coupangRows/제휴몰 를 "전체 기간 이력이
  *   0건인 상품"으로 좁힌다. 좁힌 뒤에는 기존 runMallCollection 에 그대로
  *   넘긴다 — 회수 패스·CAS 잠금·price_job_state·UPSERT·매칭 규칙은 이
  *   필터의 존재를 전혀 모른다. 21개를 억지로 맞추는 별도 로직은 없다:
@@ -100,10 +100,10 @@ const COLLECTOR_TARGET_VERSION = 'rotation-v1';
  *   아래 네 값이 전부 false 이고 레거시 동작은 한 줄도 달라지지 않는다.
  *
  *   PLANNER     1차 그룹을 가나다순 대신 기대 회수량 순으로 부른다 (api/_collectplan.js)
- *   PARALLEL    쿠팡·ADPICK 을 한 실행 안에서 동시에 돌린다. 두 제공자의 분당 한도는
+ *   PARALLEL    쿠팡·제휴몰 을 한 실행 안에서 동시에 돌린다. 두 제공자의 분당 한도는
  *               서로 독립이라 병렬로 돌려도 어느 쪽의 호출 속도도 바뀌지 않는다.
- *               바뀌는 것은 ADPICK 이 받는 «시간» 이다 — 실측(2026-09-16~23 로그)으로
- *               정상일 작업 실행 8회×50분 중 ADPICK 몫은 64~148분뿐이었다.
+ *               바뀌는 것은 제휴몰 이 받는 «시간» 이다 — 실측(2026-09-16~23 로그)으로
+ *               정상일 작업 실행 8회×50분 중 제휴몰 몫은 64~148분뿐이었다.
  *   CHECKPOINT  배치마다(최소 간격 CHECKPOINT_MIN_INTERVAL_MS) 진행 상태를 저장하고,
  *               모든 상태 쓰기를 «우리 잠금일 때만» 한다. 예전에는 실행 끝에 한 번만
  *               저장해서 프로세스가 죽으면 그 실행의 진행을 통째로 잃었다.
@@ -124,7 +124,7 @@ const STATE_CHECKPOINT = process.env.PRICE_CHECKPOINT !== '0' && process.env.PRI
 const CHECKPOINT_MIN_INTERVAL_MS = Number(process.env.PRICE_CHECKPOINT_INTERVAL_MS) || 90 * 1000;
 /*
  * 레인이 공급자의 «일시» 쿨다운(네트워크 2분 · 5xx 5분)을 기다려 주는 최대 시간(실행당 합계).
- * 이보다 긴 차단(ADPICK 429 15분 등)이나 거절(401/403/rCode)은 기다리지 않고 레인을 멈춘다.
+ * 이보다 긴 차단(제휴몰 429 15분 등)이나 거절(401/403/rCode)은 기다리지 않고 레인을 멈춘다.
  */
 const PASS_BLOCK_MAX_WAIT_MS = Number(process.env.PRICE_BLOCK_MAX_WAIT_MS) || 10 * 60 * 1000;
 /*
@@ -135,8 +135,8 @@ const PASS_BLOCK_MAX_WAIT_MS = Number(process.env.PRICE_BLOCK_MAX_WAIT_MS) || 10
  */
 const COLLECT_CACHE_TTL_MS = Number(process.env.PRICE_COLLECT_CACHE_TTL_MS) || 24 * 60 * 60 * 1000;
 /*
- * ADPICK 하루 호출 상한 (V3 전용). 레거시는 하루 268~738회(2026-09-16~23, 장애일 제외)라
- * 이 벽이 필요 없었다. 병렬 실행은 하루 ADPICK 호출을 약 1,960회까지 늘릴 수 있다(추정).
+ * 제휴몰 하루 호출 상한 (V3 전용). 레거시는 하루 268~738회(2026-09-16~23, 장애일 제외)라
+ * 이 벽이 필요 없었다. 병렬 실행은 하루 제휴몰 호출을 약 1,960회까지 늘릴 수 있다(추정).
  *
  * ★ 2026-09-23 공식 가이드 확인: 상품 검색은 «분당 10회(API 키 기준)» 이고 일일 한도는
  *   적혀 있지 않다. 09-01 이후 429 22건도 전부 분당 초과(직전 60초 11·12번째)였다.
@@ -271,7 +271,7 @@ const COUPANG_DAY_BUDGET = Number(process.env.COUPANG_DAY_BUDGET) || 3400;
  * 한 배치가 덮는 상품 수와 배치 간격.
  *
  * ★ "상품 20개 = API 호출 20회" 가 아니다.
- *   쿠팡 파트너스에는 상품 단건 조회 API 가 없다. ADPICK 도 마찬가지다.
+ *   쿠팡 파트너스에는 상품 단건 조회 API 가 없다. 제휴몰 도 마찬가지다.
  *   검색 API 하나뿐이라 검색어로 찾아서 productId 를 맞춰보는 방식이고,
  *   검색 1회가 여러 건을 돌려주므로 여러 상품이 한 번에 덮인다.
  *
@@ -329,7 +329,7 @@ const BATCH_INTERVAL_MS = Number(process.env.PRICE_BATCH_INTERVAL_MS) || 15000;
  *     ── 240 → 420 (2026-09-03) ────────────────────────────────
  *
  *       240 은 "몰당 25분 = 250회" 를 전제로 고른 값이었다. 그 전제가
- *       바뀌었다 — ADPICK_RESERVE_MS 주석 참고. 쿠팡 몫이 42분으로 늘어
+ *       바뀌었다 — 제휴몰 설정값 주석 참고. 쿠팡 몫이 42분으로 늘어
  *       한 실행이 시간 안에 낼 수 있는 호출이 42분 ÷ 4초 = 630회가 됐다.
  *
  *       그리고 하루의 **두 번째 이후 실행은 1차 패스가 이미 끝나 있다**
@@ -406,7 +406,7 @@ const CACHE_HINT_MAX_PER_PRODUCT = Number(process.env.PRICE_CACHE_HINT_MAX) || 3
  * 두 숫자의 뜻만 적는다.
  *
  *   RECOVERY_BLOCK_WAIT_MS    한 번에 쉬는 시간.
- *     30초인 이유: 가장 흔한 차단이 api/_adpick.js 의 네트워크 서킷 2분이다.
+ *     30초인 이유: 가장 흔한 차단이 제거된 제휴 모듈 의 네트워크 서킷 2분이다.
  *     30초씩 끊어 자면 최대 4회 만에 풀리고, 그동안 deadline 검사도 30초마다
  *     한 번씩 지나간다. 더 길게 자면 «이미 풀렸는데 자고 있는» 시간이 늘고,
  *     더 짧게 자면 풀리지도 않은 차단을 헛되이 두드린다(호출은 안 나가지만
@@ -492,15 +492,15 @@ function runDeadline(startedMs, today = TODAY, budgetMs = RUN_TIME_BUDGET_MS) {
  *   KST 하루 48칸 중 실행이 만들어진 것은 ~21개, 실제로 일한(5분 넘은) 실행은 7~11회,
  *   잠금 보유 시간은 하루 366~582분이다. 10-15 낮에는 05:19Z → 09:22Z, 10:14Z → 14:22Z
  *   처럼 4시간씩 아무 실행도 없었다.
- *   쿠팡은 그래도 하루 예산 3,400을 KST 09시 전에 다 쓴다. 병목은 ADPICK 이다 — 분당 5회라
+ *   쿠팡은 그래도 하루 예산 3,400을 KST 09시 전에 다 쓴다. 병목은 제휴몰 이다 — 분당 5회라
  *   하루 예산 3,000을 쓰려면 50분 실행 12회가 필요한데 7~11회만 돈다. 10-15 최종:
- *   ADPICK 2,388/3,000회 사용, 미시도(time) 534개, 레인 종료 사유는 매 실행 'time'.
+ *   제휴몰 2,388/3,000회 사용, 미시도(time) 534개, 레인 종료 사유는 매 실행 'time'.
  *
  *   그래서 수집기가 «이어 붙일 가치가 있다» 고 판정할 때만 표식 파일을 남기고, 워크플로가
  *   그 파일이 있을 때만 workflow_dispatch 로 다음 실행을 만든다.
  *
- * ★ 호출 속도·총량은 한 자리도 바뀌지 않는다. 분당 간격(쿠팡 4초·ADPICK 12초/5회), 실행 예산,
- *   하루 예산(쿠팡 3,400·ADPICK 3,000), 전역 리미터, 잠금은 그대로다. 바뀌는 것은 하루 중
+ * ★ 호출 속도·총량은 한 자리도 바뀌지 않는다. 분당 간격(쿠팡 4초·제휴몰 12초/5회), 실행 예산,
+ *   하루 예산(쿠팡 3,400·제휴몰 3,000), 전역 리미터, 잠금은 그대로다. 바뀌는 것은 하루 중
  *   «레인이 놀고 있던 시간» 뿐이다. 하루 예산을 다 쓰면 레인 종료 사유가 'budget' 이고
  *   dayUsedAfter ≥ dayBudget 이라 이어 붙이지 않는다.
  *
@@ -604,7 +604,7 @@ function isCoupangRow(p) {
  *
  *   1순위  응답 vendorItemId === 타겟 vendorItemId  → 같은 판매 단위. 채택.
  *   2순위  vendorItemId 개념이 없는 몰은 product_id 자체가 판매 단위다.
- *          ADPICK 은 commissionlink 해시가 product_id 이므로 여기 해당한다
+ *          제휴몰 은 commissionlink 해시가 product_id 이므로 여기 해당한다
  *          (운영 737행 전부 vid 없음 — 게이트를 걸면 전멸한다).
  *   3순위  그 외에는 채택하지 않는다. productId 가 같다는 것은 근거가 아니다.
  *
@@ -907,7 +907,7 @@ const PRODUCT_COLS = 'product_id, mall, title, keyword, link, vendor_item_id, it
  *
  * ── 안전장치 ────────────────────────────────────────────────────────
  *
- *   · id 배치는 chunkIdsByLength 로 자른다 — ADPICK product_id 가 64자라
+ *   · id 배치는 chunkIdsByLength 로 자른다 — 제휴몰 product_id 가 64자라
  *     개수로 자르면 URI 가 터진다 (그 함수 주석의 2026-09-05 실측 참고).
  *   · error 를 버리지 않는다. 한 배치라도 실패하면 대상이 조용히 줄어들어
  *     "오늘 수집 안 됨" 으로 보이므로, 던져서 실행을 멈춘다.
@@ -920,10 +920,10 @@ const PRODUCT_COLS = 'product_id, mall, title, keyword, link, vendor_item_id, it
  * IN 목록으로 물을지, 카탈로그를 통째로 훑을지 정하는 경계 (2026-09-22).
  *
  *   IN 목록의 요청 수는 «대상 수 ÷ 배치 크기» 이고, 배치 크기는 URI 예산
- *   12,000자를 id 길이로 나눈 값이다 (ADPICK 은 64자라 배치당 179개).
+ *   12,000자를 id 길이로 나눈 값이다 (제휴몰 은 64자라 배치당 179개).
  *   전체 스캔의 요청 수는 «카탈로그 ÷ 1,000» 으로 고정이다.
  *
- *   2026-09-22 운영 수치 (products 69,743 / 쿠팡 22,924 / ADPICK 46,819):
+ *   2026-09-22 운영 수치 (products 69,743 / 쿠팡 22,924 / 제휴몰 46,819):
  *     대상  2,965개 → IN 약  20 요청  vs 전체 스캔 70 요청  → IN 이 싸다
  *     대상 12,666개 → IN 약  75 요청  vs 전체 스캔 70 요청  → 비슷
  *     대상 40,000개 → IN 약 230 요청  vs 전체 스캔 70 요청  → 스캔이 싸다
@@ -1095,7 +1095,7 @@ async function fetchEverCollectedKeys() {
  * 2026-09-18 대량 seed 로 들어온 카탈로그를 일일 collector 분모에서 분리한다.
  *
  * 운영 DB 실측:
- *   - 2026-09-18 하루 신규 history: ADPICK 45,672 / 쿠팡 21,068
+ *   - 2026-09-18 하루 신규 history: 제휴몰 45,672 / 쿠팡 21,068
  *   - 대부분 source='seed'
  *   - 기존 수천 개 규모 collector 가 6만+ 상품을 매일 갱신하려 하면서
  *     일일 예산과 수집률 지표가 동시에 무너졌다.
@@ -1552,7 +1552,7 @@ async function fetchCollectorTargetKeys(meta = collectorTargetMeta()) {
  * 테이블 정의: supabase/2026-08-price-job-state.sql
  *
  * ★ 몰별 독립 상태는 스키마를 바꾸지 않고 기존 last_result(jsonb) 안에
- *   last_result.malls = { "쿠팡": {...}, "ADPICK": {...} } 로 넣는다.
+ *   last_result.malls = { "쿠팡": {...}, "제휴몰": {...} } 로 넣는다.
  *   최상위 job_date/status/processed/total/cursor_key 는 하위호환을 위해
  *   계속 "쿠팡" 진행 상태를 그대로 담는다 (scripts/verify-today.js 등
  *   기존 조회가 그대로 동작한다) — 전체 완료 판정만 두 몰을 모두 본다.
@@ -1656,7 +1656,7 @@ function lockHeldReason(lock, nowMs) {
  * ★ 가벼운 상태 읽기 (2026-11-14 Neon 전송량 감사).
  *
  *   last_result 는 몰별 collectorAttempted/Covered 목록 때문에 커진다 — 11-14 운영 실측 1.69MB
- *   (ADPICK 시도 12,835개만 0.96MB). 하루 48칸 + 이어 붙이기 + 점심·저녁 재확인 23칸이 실행마다
+ *   (제휴몰 시도 12,835개만 0.96MB). 하루 48칸 + 이어 붙이기 + 점심·저녁 재확인 23칸이 실행마다
  *   loadState·releaseLock 으로 이걸 통째로 두 번씩 읽었다: 운영 통계로 하루 ≈90회 × 1.69MB
  *   ≈ 150MB, Neon Free 공용망 전송(월 5GB)을 혼자 다 쓰는 속도다. 그런데 그 실행 대부분은
  *   «할 일이 없다» — 다른 실행이 잠금을 쥐었거나, 오늘 두 몰이 끝났거나, 두 제공자의 하루
@@ -1800,8 +1800,8 @@ async function releaseLock(token) {
 
 /**
  * V3 카나리를 그날 멈춰야 하는 이상 신호. 없으면 '' (순수 함수 — test-collector-v3 가 고정한다).
- *   · ADPICK 429 — 공식 한도(분당 10회) 위반 신호. 리미터가 막았어야 한다
- *   · 쿠팡 차단 · ADPICK 차단 — 제공자 쪽 이상
+ *   · 제휴몰 429 — 공식 한도(분당 10회) 위반 신호. 리미터가 막았어야 한다
+ *   · 쿠팡 차단 · 제휴몰 차단 — 제공자 쪽 이상
  *   · 리포트 불변조건 위반 — 집계 코드가 틀렸다
  *   · 잠금 상실 — 다른 실행과 겹쳤다
  *   · 호출은 나갔는데 저장 0행
@@ -2136,7 +2136,7 @@ const failureCategoriesTemplate = () => ({
  * ★ 배치 크기를 «개수» 가 아니라 «id 글자 수» 로 정한다 (2026-09-05 실측 버그).
  *
  *   예전에는 400개 고정이었다. 쿠팡 product_id 는 10자라 400개 = 약 4,400자로
- *   멀쩡했지만, ADPICK 은 sha256 hex 라 «64자» 다. 400개면 URI 가 약 26,000자가
+ *   멀쩡했지만, 제휴몰 은 sha256 hex 라 «64자» 다. 400개면 URI 가 약 26,000자가
  *   되어 PostgREST 가 400 Bad Request 로 거절한다.
  *
  *   그런데 아래 호출은 `const { data } = ...` 로 **error 를 버리고 있었다.**
@@ -2150,7 +2150,7 @@ const failureCategoriesTemplate = () => ({
  *     대조군 쿠팡 400개(10자) → 356행 정상
  *
  *   피해는 조용했지만 작지 않다.
- *     · ADPICK 은 매 실행 "오늘 기록된 상품 0개" 로 판단해, 이미 확보한 72개를
+ *     · 제휴몰 은 매 실행 "오늘 기록된 상품 0개" 로 판단해, 이미 확보한 72개를
  *       포함해 80개 검색어를 «전부 다시» 불렀다. 403 이 난 공급자에게 필요 없는
  *       요청을 매 실행 반복한 것이다.
  *     · 리포트 불변조건(수집성공 ≤ 오늘가격보유)이 매번 깨졌다.
@@ -2180,7 +2180,7 @@ function chunkIdsByLength(ids, budget = ID_BATCH_CHARS) {
  *   몰마다 달라서 한 배치에 들어가는 개수도 다르다.
  *
  *     쿠팡   10자 → 배치당 약  920개  → 22,924개면 약  25 요청
- *     ADPICK 64자 → 배치당 약  179개  → 46,819개면 약 262 요청
+ *     제휴몰 64자 → 배치당 약  179개  → 46,819개면 약 262 요청
  *
  *   즉 카탈로그 전체(6만)를 대상으로 삼는 날이면 이 함수 하나가 287번
  *   왕복한다. 그런데 «오늘 이미 기록된 행» 은 아무리 많아도 오늘 수집한
@@ -2334,7 +2334,7 @@ function addCacheHints(out, rows, wantIds, mallName) {
  * DB 안에서 고르는 캐시 힌트 (supabase/2026-10-21-search-cache-hints.sql).
  *
  * 아래 전체 스캔과 «같은 결과 · 같은 순서» 를 돌려주고, 내려받는 것은 찾는 상품의 (ID, 검색어) 뿐이다.
- * 2026-10-21 실측 전체 스캔 크기: 쿠팡 35.0MB + ADPICK 16.6MB — Neon Free 전송 한도는 월 5GB.
+ * 2026-10-21 실측 전체 스캔 크기: 쿠팡 35.0MB + 제휴몰 16.6MB — Neon Free 전송 한도는 월 5GB.
  * 함수가 없거나(미적용) 실패하면 null → 호출부가 예전 전체 스캔으로 간다(동작 동일).
  */
 let cacheHintRpcMissing = false;
@@ -2385,7 +2385,7 @@ async function cacheHintsFromDb(wantIds, mallName) {
  *   와 같은 판정). 그런 응답은 대개 사이트 검색·AI 가 받아 둔 것이라 수집기가 아직 보지 않았다.
  *   읽는 행은 hint 패스가 어차피 하나씩 읽던 바로 그 행들이다 — 묶어서 한 번에 읽을 뿐이라
  *   전송량은 늘지 않고, 행마다 왕복하던 시간(실측 0.23초 × 419회 ≈ 96초)이 쿠팡 레인에 돌아간다.
- *   ADPICK 은 옵션 개념이 없어(상품 ID = 판매 단위) 그대로 둔다.
+ *   제휴몰 은 옵션 개념이 없어(상품 ID = 판매 단위) 그대로 둔다.
  *   조회가 실패하거나 행이 이미 정리됐으면 판단 근거가 없으므로 예전처럼 걸러내지 않는다.
  */
 const HINT_VERIFY_URI_CHARS = 6000;
@@ -2458,7 +2458,7 @@ async function verifyHintOptions(hints, mallName, targetsById, loadRows = loadCo
  * 저장할 행의 기존 사진 (2026-10-21, PRODUCT_COLS 주석).
  *
  * 규칙은 addRow 의 예전 식 그대로다: 카탈로그에 있던 사진 → 없으면 이번 응답의 사진.
- * (ADPICK 응답 사진은 몇 시간 뒤 404 가 되는 임시 주소라 «기존 사진 우선» 이 중요하다.)
+ * (제휴몰 응답 사진은 몇 시간 뒤 404 가 되는 임시 주소라 «기존 사진 우선» 이 중요하다.)
  * 조회에 실패하면 응답 사진으로 둔다 — 카탈로그 사진이 비어 있던 상품과 같은 동작이고,
  * 사진 하나 때문에 가격 저장을 막지 않는다.
  */
@@ -2610,10 +2610,10 @@ function outcomeFromReason(reason) {
    *   DbError.classifyDbError 는 원래 Supabase 응답을 분류하려고 만든
    *   것이라 "fetch failed" / "network error" / 5xx 같은 전송 계층 낱말을
    *   전부 DB_UNAVAILABLE 로 본다. 그 규칙을 그대로 쓰면
-   *   «ADPICK 네트워크 오류: fetch failed» 가 db_error 로 들어간다 —
+   *   «제휴몰 네트워크 오류: fetch failed» 가 db_error 로 들어간다 —
    *   운영자가 DB 를 들여다보게 만드는 잘못된 안내다.
    *
-   *   그래서 쿠팡/ADPICK 이 준 사유는 DB 분류를 아예 거치지 않는다.
+   *   그래서 쿠팡·제휴몰 이 준 사유는 DB 분류를 아예 거치지 않는다.
    *   반대로 공급자 이름이 없는 사유는 DB 를 먼저 묻는다 — 그래야
    *   «canceling statement due to statement timeout» 이 timeout 이 아니라
    *   db_error 로 들어간다 (그건 공급자가 느린 게 아니라 우리 DB 다).
@@ -2658,12 +2658,12 @@ function categorizeFailure(reason) {
 
 /* ─── 몰 하나를 독립적으로 수집한다 ──────────────────────────────
  *
- * 쿠팡·ADPICK 모두 이 함수 하나로 돈다 — fetchAllFn 만 다르다.
+ * 쿠팡·제휴몰 모두 이 함수 하나로 돈다 — fetchAllFn 만 다르다.
  * 여기서 던지는 예외는 없다(내부에서 전부 잡는다). 한 몰이 여기서 죽어도
  * 호출부(collectAll)가 다른 몰을 계속 돌릴 수 있어야 하기 때문이다.
  *
  * @param {object} opts
- *   mallName   '쿠팡' | 'ADPICK'
+ *   mallName   '쿠팡' | '제휴몰'
  *   rows       이 몰의 products 행
  *   fetchAllFn (keyword) => Promise<{ok, items, reason}>
  *   savedState 어제/오늘 저장된 이 몰의 진행 상태 (last_result.malls[mallName] 또는
@@ -2687,10 +2687,10 @@ function categorizeFailure(reason) {
  *              ★ 기본값이 null 인 것이 중요하다. 이 값이 없으면 «풀렸는지
  *                알 수 없다» 는 뜻이고, 그때는 예전과 똑같이 영구 중단으로
  *                남는다. 모르면서 재개하는 것이 가장 위험하다 —
- *                2026-08-31 의 ADPICK 429 사고가 정확히 그 모양이었다.
+ *                2026-08-31 의 제휴몰 429 사고가 정확히 그 모양이었다.
  *                그래서 fetchAllFn 만 스텁으로 주는 테스트는 동작이 그대로다.
  *
- *              ★ 지금은 ADPICK 에만 넘긴다. 쿠팡의 차단 신호(403 Access
+ *              ★ 지금은 제휴몰 에만 넘긴다. 쿠팡의 차단 신호(403 Access
  *                denied 등)는 성질이 훨씬 무겁고, 이 스크립트가 과거에 쿠팡
  *                이용제한 경고의 주범이었다(파일 머리 주석). 근거 없이
  *                재개를 열지 않는다.
@@ -2755,7 +2755,7 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
      *   덮는다. 그래서 «대상 6만개» 가 «호출 6만회» 를 뜻하지 않는다.
      *   2026-09-22 운영 카탈로그 실측:
      *     쿠팡   22,924개 / 검색어 4,053종 (상품 5.7개/검색어)
-     *     ADPICK 46,819개 / 검색어 3,165종 (상품 14.8개/검색어)
+     *     제휴몰 46,819개 / 검색어 3,165종 (상품 14.8개/검색어)
      *
      *   «오늘 전량을 돌 수 있는가» 는 상품 수가 아니라 이 값과 호출 예산을
      *   나란히 놓아야 답이 나온다. 그래서 리포트에 그대로 싣는다.
@@ -3486,7 +3486,7 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
       noteProductReason(groupRows, r.reason);
       /*
        * 호출 예산·키가 없어서 못 나간 호출은 이번 실행에서 다시 나갈 수 없다.
-       * 예전에는 남은 그룹을 전부 돌며 15초 배치마다 «보류» 로 적었다(09-29 ADPICK
+       * 예전에는 남은 그룹을 전부 돌며 15초 배치마다 «보류» 로 적었다(09-29 제휴몰
        * 247그룹, 호출 0회). 레인을 그 자리에서 세우고 남은 그룹은 손대지 않는다.
        *
        * ★ 그 그룹은 «실패»(P2)가 아니다 — 호출이 나가지도 않았다. failedKeywords 에
@@ -3512,8 +3512,8 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
      *   1차가 차단·예산·상한으로 **나가지도 못한** 상품은 검색어를 좁혀 봐야
      *   똑같이 막힌다 — 그건 다음 실행의 재시도 패스(failedKeywords)가 할 일이다.
      *
-     *   실측(2026-08-31 dry-run): ADPICK 1차가 서킷 브레이커로 전부 막힌
-     *   상태에서 2차가 120회를 더 태웠고 회수는 0이었다. 그 호출이 ADPICK
+     *   실측(2026-08-31 dry-run): 제휴몰 1차가 서킷 브레이커로 전부 막힌
+     *   상태에서 2차가 120회를 더 태웠고 회수는 0이었다. 그 호출이 제휴몰
      *   일일 쿼터를 갉아먹어 HTTP 429 까지 갔다. 낭비일 뿐 아니라 유해하다.
      */
     firstPassQueried.add(kw);
@@ -3735,7 +3735,7 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
    * ★ 1차 그룹 상한(pass1GroupCap)은 기본 끔 (2026-09-29).
    *   9/27 에 넣은 상한은 쿠팡이 시간당 10회 게이트에 묶여 1차가 끝나지 않던 때의 처방이다.
    *   분당 15회가 된 지금은 1차 2,510종이 하루 4실행 안에 끝나고, 상한은 역효과다 —
-   *   09-28 V3 실행마다 ADPICK 이 1차를 140그룹에서 끊고 회수 r1(호출당 0.4~0.7개)에
+   *   09-28 V3 실행마다 제휴몰 이 1차를 140그룹에서 끊고 회수 r1(호출당 0.4~0.7개)에
    *   ~105회를 썼다. 같은 시각 한 번도 안 불린 1차 그룹은 호출당 1.6~5개였다.
    *   운영자가 env(PRICE_*_PASS1_GROUP_CAP)로 켤 수는 있다.
    */
@@ -3923,7 +3923,7 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
      * ★ 먼저, 바꾸지 «않는» 것부터.
      *
      *   차단을 만나면 즉시 회수 호출을 멈추는 것(recoveryHalted)은 그대로다.
-     *   그건 2026-08-31 에 실제로 난 사고를 막는 장치다 — ADPICK 1차가 서킷
+     *   그건 2026-08-31 에 실제로 난 사고를 막는 장치다 — 제휴몰 1차가 서킷
      *   브레이커로 전부 막힌 상태에서 2차가 120회를 더 태웠고, 회수는 0이었고,
      *   그 호출이 일일 쿼터를 갉아먹어 HTTP 429 까지 갔다. 막힌 API 를 계속
      *   두드리는 것은 낭비일 뿐 아니라 유해하다.
@@ -3931,12 +3931,12 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
      *
      * ★ 그런데 «멈춘 뒤 영원히 안 돌아오는 것» 은 그 사고와 아무 상관이 없다.
      *
-     *   ADPICK 의 흔한 차단은 15초 타임아웃 3연속으로 열리는 **2분**짜리다
-     *   (api/_adpick.js COOLDOWN_MIN.network). 모듈은 2분 뒤 스스로 푼다.
+     *   제휴몰 의 흔한 차단은 15초 타임아웃 3연속으로 열리는 **2분**짜리다
+     *   (제거된 제휴 모듈 COOLDOWN_MIN.network). 모듈은 2분 뒤 스스로 푼다.
      *   그런데 이 함수의 recoveryHalted 는 실행이 끝날 때까지 남았다.
      *
      *   실측 (gh run 34164621465, 2026-09-07T21:51Z):
-     *     ADPICK 몫 8분 중 실제로 쓴 시간 70초. 남은 6.8분과 회수 검색어
+     *     제휴몰 몫 8분 중 실제로 쓴 시간 70초. 남은 6.8분과 회수 검색어
      *     1,564종을 2분짜리 차단 하나 때문에 통째로 버렸다.
      *
      * ★ 그래서 «공급자가 풀렸다고 말할 때만» 재개한다.
@@ -4595,7 +4595,7 @@ function cacheRetentionMs(envName) {
  *
  * active TTL은 6시간이고 공급자 장애 시 stale fallback만 잠깐 쓴다.
  * fallback 상한을 넘긴 row를 계속 들고 있으면 JSONB TOAST가 DB 용량을
- * 크게 잡아먹는다(2026-09-19 실측: Coupang 86MB + ADPICK 12MB).
+ * 크게 잡아먹는다(2026-09-19 실측: Coupang 86MB + 제휴몰 12MB).
  *
  * 실패해도 collector 본체는 계속 돈다. 캐시 정리 실패가 가격 수집 실패보다
  * 중요한 일은 아니다.
@@ -5027,10 +5027,10 @@ async function runLocked(state, lockToken) {
      * 하위호환: top-level 은 "쿠팡" 진행 상태를 그대로 담는다 — 두 몰 모두 완료된
      * 경우의 종합 상태를 넣으면 안 된다. runMallCollection('쿠팡', ...) 이 다음 실행에서
      * savedState.status === 'completed' 를 보고 즉시 스킵하는 판정이 바로 이 필드를
-     * 읽는데, 여기 overallStatus 를 넣으면 ADPICK 이 안 끝난 날은 쿠팡이 이미 다
+     * 읽는데, 여기 overallStatus 를 넣으면 제휴몰 이 안 끝난 날은 쿠팡이 이미 다
      * 끝났어도 매번 다시 "완료됐다" 를 처음부터 재계산해야 한다(결과는 같지만
      * 헛되이 plan 을 다시 만든다). "이미 완료" 여부의 전체 판정은 run() 위쪽의
-     * coupangDoneToday && adpickDoneToday 가 이미 두 몰을 각각 본다.
+     * coupangDoneToday && 제휴몰 가 이미 두 몰을 각각 본다.
      */
     job_date: TODAY,
     cursor_key: coupangResult.cursorKey,

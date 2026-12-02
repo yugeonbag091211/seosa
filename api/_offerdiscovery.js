@@ -44,8 +44,8 @@
  *
  * ── 판매처 ─────────────────────────────────────────────────────────
  *
- *   판매처는 표시 판매처다. 'ADPICK/SSG' 와 'ADPICK/롯데홈쇼핑' 은 백엔드가 같아도 다른
- *   판매처다. 반대로 라벨 없는 'ADPICK' 은 «판매처를 모른다» — 같은 판매처일 수도 있다.
+ *   판매처는 표시 판매처다. '제휴몰/SSG' 와 '제휴몰/롯데홈쇼핑' 은 백엔드가 같아도 다른
+ *   판매처다. 반대로 라벨 없는 '제휴몰' 은 «판매처를 모른다» — 같은 판매처일 수도 있다.
  *   v2 는 «알려진 같은 판매처» 끼리의 쌍은 만들지 않는다(같은 몰 중복 찾기가 목적이 아니다).
  *
  * ── 하지 않는 것 ───────────────────────────────────────────────────
@@ -78,7 +78,7 @@ const DEFAULTS = Object.freeze({
 
 /* 여러 판매처를 한 백엔드로 들여오는 출처. 라벨 없이 이 이름만 있으면 판매처를 모른다. */
 // TODO: DB 정리 SQL 실행 후 삭제
-const AGGREGATOR_SOURCES = new Set(['ADPICK']);
+const AGGREGATOR_SOURCES = new Set(['AFFILIATE']);
 if (process.env.NODE_ENV === 'test' && process.env.SEOSA_TEST_MALL === 'TEST_MALL') AGGREGATOR_SOURCES.add('TEST_MALL');
 
 function merchantOf(x) { return String((x && x.mall) || '').trim(); }
@@ -508,9 +508,9 @@ function groupStats(groups, byKey) {
   });
   return {
     multiOfferGroups: multi.length, groupedRows: rows,
-    // Phase 2 shadow 와 같은 정의 — mall 문자열이 둘 이상 (라벨 없는 'ADPICK' 도 한 판매처로 센다)
+    // Phase 2 shadow 와 같은 정의 — mall 문자열이 둘 이상 (라벨 없는 '제휴몰' 도 한 판매처로 센다)
     crossMerchantGroups: cross, crossMerchantRows: crossRows,
-    // 엄격한 정의 — «알려진» 판매처가 둘 이상. 라벨 없는 ADPICK 은 같은 판매처의 재수집일 수 있다.
+    // 엄격한 정의 — «알려진» 판매처가 둘 이상. 라벨 없는 제휴몰 은 같은 판매처의 재수집일 수 있다.
     knownCrossMerchantGroups: known, knownCrossMerchantRows: knownRows
   };
 }

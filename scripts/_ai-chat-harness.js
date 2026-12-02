@@ -5,7 +5,7 @@
  * api/ai.js 핸들러를 그대로 돌리되, 그 아래의 외부 의존만 바꾼다.
  *   · Supabase  — 읽기 전용 메모리 표. 쓰기를 부르면 즉시 예외(쓰기 시도 수를 센다)
  *   · LLM       — OpenRouter 대역. 시나리오가 «GPT 답변» 을 문자열이나 함수로 정한다
- *   · 쇼핑 검색 — 검색어에 맞는 고정 상품을 돌려준다(쿠팡·ADPICK 호출 0회)
+ *   · 쇼핑 검색 — 검색어에 맞는 고정 상품을 돌려준다(쿠팡·제휴몰 호출 0회)
  * 대화는 웹 프론트(public/index.html Chat.send)와 같은 방식으로 이어 간다 — 기록에 질문을 먼저
  * 넣고, 응답의 turnSig·topRecommendationRef·convState 를 다음 요청에 되돌려 보낸다.
  *
@@ -133,7 +133,7 @@ function addProduct(p) {
   const lptag = require('../api/_affiliate').SEOSA_COUPANG_LPTAG;
   const link = isCoupang
     ? `https://link.coupang.com/re/AFFSDP?lptag=${lptag}&pageKey=${p.pid}&itemId=1${p.pid}&vendorItemId=${p.vid || ''}`
-    : `https://biz.adpick.co.kr/link/${p.pid}`;
+    : `https://affiliate.example.com/link/${p.pid}`;
   tables.products.push({
     product_id: p.pid, mall, mall_label: p.mallLabel || '', title: p.title, lprice: p.price,
     oprice: p.oprice || p.price, save_pct: p.oprice > p.price ? Math.round((1 - p.price / p.oprice) * 100) : 0,

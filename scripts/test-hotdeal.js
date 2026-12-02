@@ -73,13 +73,13 @@ console.log('\n[2] 후보 정규화');
   const c = HS.normalizeCandidate({
     title: '  갤럭시  버즈3   프로  ', price_sale: '175,000원', price_org: '219,000원',
     id: 'X1', mall: 'AliExpress', photo: 'https://x/y.jpg', buyurl: 'https://a/b'
-  }, 'adpick-hotdeal');
+  }, 'affiliate-hotdeal');
   ok(!!c, '정상 항목 통과');
   eq(c.salePrice, 175000, 'price_sale 파싱');
   eq(c.referencePrice, 219000, 'price_org 파싱');
   eq(c.title, '갤럭시 버즈3 프로', '연속 공백 정리');
   eq(c.mall, '알리', '몰 이름 정규화');
-  eq(c.source, 'adpick-hotdeal', 'source 기록');
+  eq(c.source, 'affiliate-hotdeal', 'source 기록');
 }
 eq(HS.normalizeCandidate({ title: 'x', price: 0, id: 'a' }, 's'), null, '가격 0 은 후보가 아니다');
 eq(HS.normalizeCandidate({ title: '', price: 100, id: 'a' }, 's'), null, '제목 없음');
@@ -320,15 +320,15 @@ console.log('\n[8] source 등록부');
 ok(HS.sourceById('internal-history').enabled(), 'internal-history 는 켜져 있다');
 ok(!HS.sourceById('coupang-goldbox').enabled(), 'coupang-goldbox 는 꺼져 있다 (NOT VERIFIED)');
 {
-  const saved = process.env.ADPICK_HOTDEAL_FUNCTION;
-  delete process.env.ADPICK_HOTDEAL_FUNCTION;
-  ok(HS.sourceById('adpick-hotdeal') === null, 'TEST_MALL 핫딜 공급원은 중단됐다(2026-12-02)');
-  if (saved) process.env.ADPICK_HOTDEAL_FUNCTION = saved;
+  const saved = process.env.AFFILIATE_HOTDEAL_FUNCTION;
+  delete process.env.AFFILIATE_HOTDEAL_FUNCTION;
+  ok(HS.sourceById('affiliate-hotdeal') === null, 'TEST_MALL 핫딜 공급원은 중단됐다(2026-12-02)');
+  if (saved) process.env.AFFILIATE_HOTDEAL_FUNCTION = saved;
 }
 ok(HS.activeSources().every(s => typeof s.id === 'string'), '켜진 source 는 모두 id 를 가진다');
 
 /* [8-b] TEST_MALL 핫딜 어댑터 — 2026-12-02 TEST_MALL 공급원 중단으로 모듈과 함께 제거. */
-ok(HS.sourceById('adpick-hotdeal') === null, '[8-b] TEST_MALL 핫딜 공급원은 없다');
+ok(HS.sourceById('affiliate-hotdeal') === null, '[8-b] TEST_MALL 핫딜 공급원은 없다');
 
 /* ─────────────────────────────────────────────────────────────
    [8-c] 보안 — 마이그레이션 RLS 계약 (SQL 실행 없이 파일로 검증)

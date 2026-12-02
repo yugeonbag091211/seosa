@@ -184,7 +184,7 @@ async function run() {
 
   // product_id 가 없는 옛 신청은 아래에서 건너뛴다 — 그 상품 가격은 읽을 필요가 없다.
   const alertIds = [...new Set(alertList.map(a => String(a.product_id || '')).filter(Boolean))];
-  const ID_CHUNK = 100;   // PostgREST 경로의 URI 길이 여유 (ADPICK product_id 는 64자)
+  const ID_CHUNK = 100;   // PostgREST 경로의 URI 길이 여유 (AFFILIATE product_id 는 64자)
   async function rowsForAlertProducts(label, build) {
     const out = [];
     for (let i = 0; i < alertIds.length; i += ID_CHUNK) {

@@ -9,7 +9,7 @@
  */
 function item(id, title, label, lprice, mall = '쿠팡') {
   return { productId: id, title, label, lprice, mall,
-    mallLabel: mall === 'ADPICK' ? '알리' : mall,
+    mallLabel: mall === 'AFFILIATE' ? '알리' : mall,
     trust: { level: 'high', score: 100 }, link: `https://fixture.invalid/${id}` };
 }
 function group(query, rows) {
@@ -24,11 +24,11 @@ const brands = [
     ['삼성전자 갤럭시북6 노트북', 'A', 1690000],
     ['삼성전자 OLED TV 65인치', 'A', 2250000],
     ['삼성전자 비스포크 냉장고', 'A', 1950000],
-    ['[해외] JC97-04574A HP LaserJet Managed 삼성 K7 시리즈용 레이저 스캐너 어셈블리', 'C', 49000, 'ADPICK'],
-    ['[해외] 삼성 CLX-9201 카세트 브래킷 서브 리프팅 베벨 기어', 'C', 12000, 'ADPICK'],
-    ['삼성 MLT-D758S 정품토너 검정', 'C', 19000, 'ADPICK'],
+    ['[해외] JC97-04574A HP LaserJet Managed 삼성 K7 시리즈용 레이저 스캐너 어셈블리', 'C', 49000, 'AFFILIATE'],
+    ['[해외] 삼성 CLX-9201 카세트 브래킷 서브 리프팅 베벨 기어', 'C', 12000, 'AFFILIATE'],
+    ['삼성 MLT-D758S 정품토너 검정', 'C', 19000, 'AFFILIATE'],
     ['삼성 정품토너 MLT-K250L', 'C', 25000],
-    ['ABC 삼성 프린터용 호환 토너 카트리지', 'C', 3900, 'ADPICK'],
+    ['ABC 삼성 프린터용 호환 토너 카트리지', 'C', 3900, 'AFFILIATE'],
     ['Compatible replacement scanner for 삼성 K7 printer', 'C', 9900],
     ['대나무 주방 도마', 'D', 500]
   ]),
@@ -39,9 +39,9 @@ const brands = [
     ['애플 아이패드 에어 태블릿', 'A', 949000],
     ['애플 맥북 에어 노트북', 'A', 1690000],
     ['애플 워치 스마트워치', 'A', 579000],
-    ['ABC 애플 아이폰용 호환 케이스', 'C', 1900, 'ADPICK'],
+    ['ABC 애플 아이폰용 호환 케이스', 'C', 1900, 'AFFILIATE'],
     ['애플 아이폰 17 강화유리 보호필름', 'C', 3900],
-    ['Replacement battery compatible with 애플 아이폰', 'C', 7900, 'ADPICK'],
+    ['Replacement battery compatible with 애플 아이폰', 'C', 7900, 'AFFILIATE'],
     ['애플 에어팟 실리콘 케이스', 'C', 5900],
     ['ABC 애플 맥북 전용 충전기', 'C', 15900],
     ['나무 식탁', 'D', 500]
@@ -54,9 +54,9 @@ const brands = [
     ['LG전자 트롬 세탁기', 'A', 1299000],
     ['LG전자 퓨리케어 공기청정기', 'A', 499000],
     ['LG 그램 14ZD95U 키스킨', 'C', 3900],
-    ['ABC LG 노트북용 호환 충전기', 'C', 9900, 'ADPICK'],
+    ['ABC LG 노트북용 호환 충전기', 'C', 9900, 'AFFILIATE'],
     ['LG 냉장고 replacement filter 호환 필터', 'C', 4900],
-    ['HP LG 프린터용 교체 토너', 'C', 5900, 'ADPICK'],
+    ['HP LG 프린터용 교체 토너', 'C', 5900, 'AFFILIATE'],
     ['Compatible battery for LG 그램 laptop', 'C', 8900],
     ['우드 수저통', 'D', 500]
   ]),
@@ -67,11 +67,11 @@ const brands = [
     ['소니 플레이스테이션5 게임 콘솔', 'A', 698000],
     ['소니 BRAVIA TV', 'A', 1990000],
     ['소니 SRS 휴대용 블루투스 스피커', 'A', 159000],
-    ['ABC 소니 카메라용 호환 배터리', 'C', 3900, 'ADPICK'],
+    ['ABC 소니 카메라용 호환 배터리', 'C', 3900, 'AFFILIATE'],
     ['소니 WH-1000XM6 교체 이어패드', 'C', 5900],
     ['Replacement battery compatible with 소니 카메라', 'C', 1900],
     ['소니 플레이스테이션5 전용 보호 케이스', 'C', 7900],
-    ['ABC 소니 WH-1000XM6 전용 충전 케이블', 'C', 2900, 'ADPICK'],
+    ['ABC 소니 WH-1000XM6 전용 충전 케이블', 'C', 2900, 'AFFILIATE'],
     ['원목 책상', 'D', 500]
   ]),
   group('다이슨', [
@@ -81,7 +81,7 @@ const brands = [
     ['다이슨 슈퍼소닉 헤어드라이어', 'A', 399000],
     ['다이슨 빅앤콰이엇 공기청정기', 'A', 1099000],
     ['다이슨 WashG1 물청소기', 'A', 799000],
-    ['샤오미 다이슨 호환 청소기 필터', 'C', 2900, 'ADPICK'],
+    ['샤오미 다이슨 호환 청소기 필터', 'C', 2900, 'AFFILIATE'],
     ['다이슨 V15 교체용 브러시 헤드', 'C', 4900],
     ['Replacement filter compatible with 다이슨 V12', 'C', 1900],
     ['ABC 다이슨 청소기 전용 배터리', 'C', 7900],
@@ -95,7 +95,7 @@ const brands = [
     ['나이키 스포츠 반바지', 'A', 49000],
     ['나이키 축구화', 'A', 99000],
     ['나이키 스포츠 백팩', 'A', 59000],
-    ['ABC 나이키 운동화용 replacement 깔창', 'C', 900, 'ADPICK'],
+    ['ABC 나이키 운동화용 replacement 깔창', 'C', 900, 'AFFILIATE'],
     ['나이키 호환 운동화 교체용 신발끈', 'C', 1500],
     ['ABC 나이키 신발 전용 보호 커버', 'C', 2900],
     ['Replacement sole compatible with 나이키 운동화', 'C', 4900],

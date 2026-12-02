@@ -117,7 +117,7 @@ function seed() {
     { id: 3, product_id: '1003', mall: '쿠팡', keyword: '무선 이어폰', title: '브리츠 BZ-TWS6 이어폰 (기록 짧음)', lprice: 19900, oprice: 19900, save_pct: 0, link: 'https://link.coupang.com/a/1003', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
     { id: 4, product_id: '1004', mall: '쿠팡', keyword: '무선 이어폰', title: '오래된 이어폰', lprice: 9900, oprice: 9900, save_pct: 0, link: 'https://link.coupang.com/a/1004', image: '', collected_at: daysAgoIso(40), item_id: '', vendor_item_id: '' },
     { id: 5, product_id: '1005', mall: '쿠팡', keyword: '무선 이어폰', title: '링크 없는 이어폰', lprice: 9900, oprice: 9900, save_pct: 0, link: '', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
-    { id: 6, product_id: 'a3f9c2', mall: 'TEST_MALL', mall_label: '알리', keyword: '무선 이어폰', title: '알리 이어폰', lprice: 12000, oprice: 12000, save_pct: 0, link: 'https://adpick.example/x', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
+    { id: 6, product_id: 'a3f9c2', mall: 'TEST_MALL', mall_label: '알리', keyword: '무선 이어폰', title: '알리 이어폰', lprice: 12000, oprice: 12000, save_pct: 0, link: 'https://affiliate.example/x', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
   );
   let id = 1;
   const series = (pid, mall, n, base) => {
@@ -140,10 +140,10 @@ function seedCanonicalDisplay() {
   const title = 'HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북';
   const rows = [
     { id: 21, product_id: '5f6cd0192af9a21b26db684e1d5e0da9f3c275bcd9ff7a4a2284eef0e310eec8', mall: 'TEST_MALL', mall_label: 'Hmall', keyword: 'canonical-test-a', title,
-      lprice: 6206000, oprice: 0, save_pct: 0, link: 'https://biz.adpick.co.kr/preview/hmall-offer?fixture=1',
+      lprice: 6206000, oprice: 0, save_pct: 0, link: 'https://affiliate.example.com/preview/hmall-offer?fixture=1',
       image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
     { id: 22, product_id: '5270e8af7873b4b9c4d4e75cf31ae62e4a3f1d7e4be3936c4d95dc7de8ae9f4a', mall: 'TEST_MALL', mall_label: '롯데홈쇼핑', keyword: 'canonical-test-b', title,
-      lprice: 5884990, oprice: 0, save_pct: 0, link: 'https://biz.adpick.co.kr/preview/lotte-offer?fixture=1',
+      lprice: 5884990, oprice: 0, save_pct: 0, link: 'https://affiliate.example.com/preview/lotte-offer?fixture=1',
       image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
   ];
   db.products.push(...rows);

@@ -6,7 +6,7 @@
 
 ## 우선 이전 대상
 - api/_shop.js, api/_seo-pages.js, api/_radarapi.js: 상품·가격 기록 조회, 검색/상세, SEO. 일부 SELECT * / 대량 조회의 전송량 최적화가 중요.
-- api/_coupang.js, api/_adpick.js: 제휴사 캐시, api_calls 기록, 서버 전역 리미터 RPC; 새 DB에 공유 트랜잭션/함수 그대로 재현.
+- api/_coupang.js, (삭제된 제휴 모듈): 제휴사 캐시, api_calls 기록, 서버 전역 리미터 RPC; 새 DB에 공유 트랜잭션/함수 그대로 재현.
 - api/_auth.js, api/_billing.js, api/_analytics.js, api/_funnel.js: 사용자 인증 코드, 결제, 방문 통계, 이벤트; 접근제어·개인정보 확인 필수.
 - scripts/collect-all-prices.js, scripts/check-alerts.js 등 수집기/알림 워커: 가격 기록 INSERT/UPSERT, 상태, 동시성·Lock, 실패 복구 검증.
 - Supabase SQL 마이그레이션/SQL 함수: 2026-09, 2026-10 수집 RPC 및 상품 identity. 단순 테이블 복사만으로 동작하지 않음.

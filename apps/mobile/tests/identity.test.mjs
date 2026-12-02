@@ -16,7 +16,7 @@ test('productKey is byte-identical to the web histKey', () => {
   const cases = [
     { productId: '8082654809', mall: '쿠팡', vendorItemId: '95768196637' },
     { productId: '8082654809', mall: '쿠팡', vendorItemId: '' },
-    { productId: 'a1b2c3', mall: 'ADPICK', vendorItemId: '' },
+    { productId: 'a1b2c3', mall: 'AFFILIATE', vendorItemId: '' },
     { productId: '', mall: '쿠팡', vendorItemId: '1' },
   ];
   for (const c of cases) assert.equal(productKey(c), webHistKey(c));
@@ -31,18 +31,18 @@ test('two options of one Coupang page are different products', () => {
 });
 
 test('same productId in another mall is another product', () => {
-  assert.equal(sameProduct({ productId: '1', mall: '쿠팡', vendorItemId: '' }, { productId: '1', mall: 'ADPICK', vendorItemId: '' }), false);
+  assert.equal(sameProduct({ productId: '1', mall: '쿠팡', vendorItemId: '' }, { productId: '1', mall: 'AFFILIATE', vendorItemId: '' }), false);
 });
 
 test('parseProductKey round-trips', () => {
   const a = { productId: '8082654809', mall: '쿠팡', vendorItemId: '95768196637' };
   assert.deepEqual(parseProductKey(productKey(a)), a);
-  assert.deepEqual(parseProductKey('abc|ADPICK'), { productId: 'abc', mall: 'ADPICK', vendorItemId: '' });
+  assert.deepEqual(parseProductKey('abc|AFFILIATE'), { productId: 'abc', mall: 'AFFILIATE', vendorItemId: '' });
   assert.equal(parseProductKey('nokey'), null);
 });
 
 test('a Coupang row without an option id is incomplete', () => {
   assert.equal(hasCompleteIdentity({ productId: '1', mall: '쿠팡', vendorItemId: '' }), false);
   assert.equal(hasCompleteIdentity({ productId: '1', mall: '쿠팡', vendorItemId: '2' }), true);
-  assert.equal(hasCompleteIdentity({ productId: 'h', mall: 'ADPICK', vendorItemId: '' }), true);
+  assert.equal(hasCompleteIdentity({ productId: 'h', mall: 'AFFILIATE', vendorItemId: '' }), true);
 });

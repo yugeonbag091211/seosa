@@ -3,7 +3,7 @@ import { safeUrl } from './parse.ts';
 /*
  * Outbound purchase links.
  *
- * The server gives each product its final affiliate URL (Coupang Partners productUrl, ADPICK
+ * The server gives each product its final affiliate URL (Coupang Partners productUrl, 제휴몰
  * commission link, hot-deal dealUrl). Attribution lives in that URL, so the app:
  *   · opens it byte-for-byte — no re-encoding, no added query, no tracking redirect in between
  *     (the web deliberately avoids a relay for the same reason, public/index.html Shelf click);

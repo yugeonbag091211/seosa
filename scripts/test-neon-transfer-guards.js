@@ -45,7 +45,7 @@ function section(t) { console.log(`\n[${t}]`); }
  *  가짜 DB — 테이블별 행 + PostgREST 빌더 모양. select 한 열만 돌려준다
  *  (코드가 읽지 않은 열에 기대는 일을 잡는다). 모든 질의를 calls 에 남긴다.
  * ════════════════════════════════════════════════════════════════ */
-const db = { price_job_state: [], price_history: [], products: [], hotdeals: [], coupang_api_calls: [], adpick_api_calls: [] };
+const db = { price_job_state: [], price_history: [], products: [], hotdeals: [], coupang_api_calls: [], affiliate_api_calls: [] };
 const calls = [];
 let jobStateFullError = null;   // 전체 상태 읽기를 «여기서 멈춤» 으로 만든다
 
@@ -178,9 +178,9 @@ function bigLastResult(extra) {
   }, extra || {});
 }
 function setJobState(row) { db.price_job_state = [Object.assign({ id: 1, job_date: TODAY, status: 'running', cursor_key: '', processed: 0, total: 0, last_run_at: iso(Date.now() - 3600000) }, row)]; }
-function setUsage(coupang, adpick) {
+function setUsage(coupang, affiliate) {
   db.coupang_api_calls = Array.from({ length: coupang }, (_, i) => ({ id: i, called_at: iso(Date.now() - 60000), source: 'collect' }));
-  db.adpick_api_calls = Array.from({ length: adpick }, (_, i) => ({ id: i, kst_date: TODAY, source: 'collect', external_call: true }));
+  db.affiliate_api_calls = Array.from({ length: affiliate }, (_, i) => ({ id: i, kst_date: TODAY, source: 'collect', external_call: true }));
 }
 
 (async () => {
@@ -284,7 +284,7 @@ function setUsage(coupang, adpick) {
     const coupang = i % 3 !== 0;
     const pid = coupang ? String(8000000000 + i) : (i.toString(16).padStart(64, 'b'));
     const mall = coupang ? '쿠팡' : 'TEST_MALL';
-    const link = coupang ? `https://link.coupang.com/re/AFFSDP?lptag=AF0000000&pageKey=${pid}&itemId=${9000 + i}&vendorItemId=${7000 + i}&traceid=${'x'.repeat(120)}` : `https://adpick.co.kr/?ac=${i}`;
+    const link = coupang ? `https://link.coupang.com/re/AFFSDP?lptag=AF0000000&pageKey=${pid}&itemId=${9000 + i}&vendorItemId=${7000 + i}&traceid=${'x'.repeat(120)}` : `https://affiliate.co.kr/?ac=${i}`;
     const title = `테스트 상품 ${i} 무선 블루투스 이어폰 노이즈캔슬링 화이트 정품 ${'가'.repeat(20)}`;
     const opt = coupang ? { vendor_item_id: String(7000 + i), item_id: String(9000 + i) } : { vendor_item_id: '', item_id: 'a' + i };
     db.price_history.push({ id: id++, product_id: pid, mall, title, price: 20000 + i * 10, link, recorded_at: at(-2, 60 + i), recorded_date: '', ...opt, source: 'collect' });

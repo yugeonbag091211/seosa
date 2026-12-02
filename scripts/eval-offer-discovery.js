@@ -15,7 +15,7 @@
  * ★ 읽기만 한다. products 를 SELECT 할 뿐 INSERT/UPDATE/DELETE/RPC 를 하지 않는다.
  *   canonical·shadow 표에도 쓰지 않는다.
  * ★ 판매 글 제목은 표준출력에 내보내지 않는다(집계만). --sample-out 을 준 경우에만 로컬 파일로 쓴다 —
- *   ADPICK 응답 저장 조항 때문에 그 파일은 저장소에 넣지 않는다.
+ *   제휴몰 응답 저장 조항 때문에 그 파일은 저장소에 넣지 않는다.
  * ★ 불변식이 하나라도 깨지면 exit 1: v2 군집 all-pairs 위반 · 기존 군집 소실 · 기존 군집 분할.
  */
 'use strict';
@@ -88,7 +88,7 @@ function pct(n, d) { return d ? Math.round((n / d) * 100000) / 1000 : 0; }
   const offers = rows.map(r => ({
     key: `${r.mall}|${r.product_id}`,
     title: r.title,
-    // 판매처 = 백엔드 mall + ADPICK 제휴몰 표시 이름 (shadow 워커와 같은 정의)
+    // 판매처 = 백엔드 mall + 제휴몰 표시 이름 (shadow 워커와 같은 정의)
     mall: r.mall_label ? `${r.mall}/${r.mall_label}` : r.mall,
     productId: r.product_id,
     vendorItemId: r.vendor_item_id || '',

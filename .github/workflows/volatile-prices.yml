@@ -126,7 +126,7 @@ jobs:
           #   workflow_dispatch(= Vercel Cron 포함)만 슬롯을 명시한다.
           PRICE_VOLATILE_SLOT: ${{ (github.event_name == 'workflow_dispatch' && inputs.slot != 'auto') && inputs.slot || '' }}
           PRICE_VOLATILE_CACHE_FILE: ${{ github.workspace }}/.day-cache/volatile-price-rank.json.gz
-          # 기존 일일 수집: 쿠팡 3300/ADPICK 2900; 여기서만 3400/3000까지 허용.
+          # 기존 일일 수집: 쿠팡 3300/제휴몰 2900; 여기서만 3400/3000까지 허용.
           # 매 실행은 45호출 이내, 실시간 DB 사용량 조회 실패 시 안전 중단.
           PRICE_VOLATILE_COUPANG_DAY_CAP: '3400'
           PRICE_VOLATILE_SLOT_CALLS: '45'

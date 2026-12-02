@@ -22,7 +22,7 @@ const TYPES = [
   ['청소기',/(?:청소기|로봇\s*청소기|로보락|roborock|vacuum|(?:다이슨|dyson)\s*v\d{1,2})/i,['청소기','로보락','로봇청소기','vacuum']],
   ['스피커',/(?:스피커|speaker|사운드바|soundbar)/i,['스피커','speaker']],
   ['시계',/(?:스마트\s*워치|애플\s*워치|갤럭시\s*워치|galaxy\s*watch|apple\s*watch|(?:레드미|샤오미|어메이즈핏|가민|화웨이|핏빗)\s*(?:워치|밴드)|워치\s*\d|스마트\s*밴드|시계|smart\s*watch|smartwatch)/i,['스마트워치','시계','워치','애플워치']],
-  // "기타" alone also means "etc." (ADPICK tags titles "[기타]"). A guitar is
+  // "기타" alone also means "etc." (제휴몰 tags titles "[기타]"). A guitar is
   // named with its kind, "통기타", "guitar", or a shopping word right after.
   ['기타',/(?:(?:일렉(?:트릭)?|어쿠스틱|클래식|전자|베이스)\s*기타|통기타|guitar|기타\s*(?:본체|입문|연습|초보|추천|찾아|골라|세트|\d+\s*만\s*원))/i,['일렉기타','통기타','어쿠스틱 기타','클래식 기타','일렉 기타','guitar']]
 ];

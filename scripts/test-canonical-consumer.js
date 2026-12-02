@@ -15,7 +15,7 @@ function fixture(titles, options = {}) {
     vendor_item_id: options.vids ? options.vids[i] : '', title,
     gtin: options.gtins ? options.gtins[i] : '',
     lprice: options.prices ? options.prices[i] : [62000, 54000, 58000][i],
-    link: options.links ? options.links[i] : 'https://biz.adpick.co.kr/offer/' + i,
+    link: options.links ? options.links[i] : 'https://affiliate.example.com/offer/' + i,
     image: 'https://img.example/' + i + '.jpg', keyword: 'mouse',
     collected_at: new Date().toISOString()
   }));
@@ -172,7 +172,7 @@ async function run() {
     'Logitech MX Master 3S Wireless Mouse',
     'Logitech MX Master 3S Wireless Mouse'
   ], { prices: [70000, 50000, 55000], labels: ['Hmall', '롯데홈쇼핑', 'SSG'],
-    links: ['https://biz.adpick.co.kr/offer/0', 'javascript:alert(1)', 'https://biz.adpick.co.kr/offer/2'] });
+    links: ['https://affiliate.example.com/offer/0', 'javascript:alert(1)', 'https://affiliate.example.com/offer/2'] });
   const afterBadLink = await C.collapseItems(badLink.inputs, opts(badLink.db));
   assert.strictEqual(afterBadLink[0].canonicalLowestPrice, 55000,
     'unsafe cheapest offer falls through to the next valid purchase offer');
@@ -198,7 +198,7 @@ async function run() {
   const affiliateFixture = fixture([
     'Logitech MX Master 3S Wireless Mouse', 'Logitech MX Master 3S Wireless Mouse'
   ], { rawMalls: ['TEST_MALL', '쿠팡'], labels: ['Hmall', '쿠팡'], prices: [6206000, 5884990],
-    vids: ['', '12345'], links: ['https://biz.adpick.co.kr/offer/hmall', affiliateLink] });
+    vids: ['', '12345'], links: ['https://affiliate.example.com/offer/hmall', affiliateLink] });
   const affiliateCard = (await C.collapseItems(affiliateFixture.inputs, opts(affiliateFixture.db)))[0];
   assert.strictEqual(affiliateCard.canonicalLowestLink, affiliateLink,
     'the lowest offer retains its verified affiliate attribution');
@@ -208,7 +208,7 @@ async function run() {
   const wrongOptionLink = fixture([
     'Logitech MX Master 3S Wireless Mouse', 'Logitech MX Master 3S Wireless Mouse'
   ], { rawMalls: ['TEST_MALL', '쿠팡'], labels: ['Hmall', '쿠팡'], prices: [6206000, 5884990],
-    vids: ['', '12345'], links: ['https://biz.adpick.co.kr/offer/hmall',
+    vids: ['', '12345'], links: ['https://affiliate.example.com/offer/hmall',
       `https://link.coupang.com/re/AFFSDP?lptag=${affiliate.SEOSA_COUPANG_LPTAG}&vendorItemId=99999`] });
   const wrongOptionRows = await C.collapseItems(wrongOptionLink.inputs, opts(wrongOptionLink.db));
   assert.ok(wrongOptionRows.every(row => row.isCanonicalGroup !== true),
@@ -226,7 +226,7 @@ async function run() {
     '5f6cd0192af9a21b26db684e1d5e0da9f3c275bcd9ff7a4a2284eef0e310eec8',
     '5270e8af7873b4b9c4d4e75cf31ae62e4a3f1d7e4be3936c4d95dc7de8ae9f4a'
   ], rawMalls: ['TEST_MALL', 'TEST_MALL'], labels: ['Hmall', '롯데홈쇼핑'], prices: [6206000, 5884990],
-  links: ['https://biz.adpick.co.kr/preview/hmall-offer?fixture=1', 'https://biz.adpick.co.kr/preview/lotte-offer?fixture=1'] });
+  links: ['https://affiliate.example.com/preview/hmall-offer?fixture=1', 'https://affiliate.example.com/preview/lotte-offer?fixture=1'] });
   const productionIdentities = productionSmoke.products.map(row => {
     const identity = OI.parseOffer({ key: row.mall + '|' + row.product_id, title: row.title,
       mall: row.mall_label, productId: row.product_id, vendorItemId: row.vendor_item_id, price: row.lprice });
@@ -251,7 +251,7 @@ async function run() {
     'HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북',
     'HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북'
   ], { rawMalls: ['TEST_MALL', 'TEST_MALL'], labels: ['Hmall', '롯데홈쇼핑'], prices: [6206000, 5884990],
-    links: ['https://biz.adpick.co.kr/preview/hmall-offer?fixture=1', 'https://biz.adpick.co.kr/preview/lotte-offer?fixture=1'] });
+    links: ['https://affiliate.example.com/preview/hmall-offer?fixture=1', 'https://affiliate.example.com/preview/lotte-offer?fixture=1'] });
   staleProduction.group.canonical_key = promotedUnderPreviousMatcher;
   const staleRows = await C.collapseItems(staleProduction.inputs, opts(staleProduction.db));
   assert.ok(staleRows.every(row => row.isCanonicalGroup !== true),

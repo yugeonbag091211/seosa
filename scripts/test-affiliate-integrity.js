@@ -55,7 +55,7 @@ const FORMS = [
   ['SEOSA AFFSDP', `https://link.coupang.com/re/AFFSDP?lptag=${A.SEOSA_COUPANG_LPTAG}&pageKey=7001&itemId=80001&vendorItemId=${VID}`, true],
   ['SEOSA AFFTDP', `https://link.coupang.com/re/AFFTDP?lptag=${A.SEOSA_COUPANG_LPTAG}&pageKey=7001&vendorItemId=${VID}`, true],
   ['파트너스 단축 /a/', 'https://link.coupang.com/a/hb5vuuKbV6', true],
-  ['ADPICK commissionlink', 'https://biz.adpick.co.kr/r4268331', true],
+  ['AFFILIATE commissionlink', 'https://affiliate.example.com/r4268331', true],
   ['다른 파트너 lptag', `https://link.coupang.com/re/AFFSDP?lptag=AF1234567&pageKey=7001&vendorItemId=${VID}`, false],
   ['lptag 없음', `https://link.coupang.com/re/AFFSDP?pageKey=7001&vendorItemId=${VID}`, false],
   ['/re/PCS 가격비교', 'https://link.coupang.com/re/PCSNAVERPCSDP?pageKey=5475665757&lptag=l000000000000&vendorItemId=95176818964', false],

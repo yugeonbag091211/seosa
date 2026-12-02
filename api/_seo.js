@@ -305,7 +305,7 @@ function offersJsonLd(offers) {
  *   · review / aggregateRating 은 절대 없다. SEOSA 에는 실제 리뷰가 없다.
  *   · brand 는 레지스트리에서 확인된 브랜드만. 제목 첫 낱말을 추측해 넣지 않는다.
  *   · description 은 SEOSA 가 만든 요약 문장이다. 판매처 원문을 복제하지 않는다.
- *   · image 는 오래 살아 있는 주소만 (ADPICK 임시 토큰 이미지는 몇 시간 뒤 404).
+ *   · image 는 오래 살아 있는 주소만 (제휴몰 임시 토큰 이미지는 몇 시간 뒤 404).
  */
 function productJsonLd(p) {
   const offers = offersJsonLd(p.offers);
@@ -375,7 +375,7 @@ function isNonPurchaseListing(row) {
 /**
  * og:image · JSON-LD image 에 써도 되는 «오래 사는» 주소인가.
  *
- * ADPICK 의 cloudfront `.../apis/search_img.php?code=` 는 발급 직후에만 열리는
+ * 제휴몰 의 cloudfront `.../apis/search_img.php?code=` 는 발급 직후에만 열리는
  * 임시 토큰이다 (scripts/collect-external-hotdeals.js 주석의 실측: 몇 시간 뒤 404).
  * 검색엔진·공유 카드가 나중에 가져가면 깨진다 — 그런 주소는 내보내지 않는다.
  */
@@ -526,12 +526,12 @@ const BRAND_MIN_TRACKED = 3;
 /*
  * 구조화 데이터의 판매자 (2026-10-02 레드팀 후속).
  *
- * ADPICK 은 제휴 네트워크이지 판매처가 아니다. 그런데 살아 있는 ADPICK 상품
- * 25,616행 중 25,534행(99.7%)이 mall_label 이 비어 있어서 seller 가 "ADPICK"
+ * 제휴몰 은 제휴 네트워크이지 판매처가 아니다. 그런데 살아 있는 제휴몰 상품
+ * 25,616행 중 25,534행(99.7%)이 mall_label 이 비어 있어서 seller 가 "제휴몰"
  * 으로 나갔다. 판매처를 모르면 seller 를 «쓰지 않는다» — 추측하지 않는다.
  *   쿠팡                       → "쿠팡" (쿠팡 파트너스 상품은 쿠팡에서 판다)
- *   ADPICK + 실제 몰 이름(라벨) → 그 이름
- *   ADPICK + 라벨 없음          → ''  (seller 생략)
+ *   제휴몰 + 실제 몰 이름(라벨) → 그 이름
+ *   제휴몰 + 라벨 없음          → ''  (seller 생략)
  *   그 밖의 몰                  → ''  (연동이 끊긴 몰 — 색인되지도 않는다)
  */
 function sellerOf(row) {

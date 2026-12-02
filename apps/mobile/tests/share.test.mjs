@@ -17,7 +17,7 @@ test('product share: includes title, current price and SEOSA URL without leaking
   assert.match(content.message, /SEOSA에서 가격 추이 보기/);
   assert.match(content.message, /https:\/\/seosa\.ai\.kr\/p\/8082654809/);
   assert.equal(content.message.includes('link.coupang.com'), false);
-  assert.equal(content.message.includes('biz.adpick.co.kr'), false);
+  assert.equal(content.message.includes('affiliate.example.com'), false);
 });
 
 test('product share: omits invalid price instead of inventing a number', () => {

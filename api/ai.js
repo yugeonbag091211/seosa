@@ -90,7 +90,7 @@ const MAX_PROMPT_HISTORY_MSGS = 10;
 // oneCardFollowup; this does not increase external API call count.
 const MAX_CTX_ITEMS    = 12;
 const MAX_TITLE_LEN    = 120;
-// ADPICK product_id is a full SHA-256 hex string (64 chars). Keep headroom for future source IDs.
+// 제휴몰 product_id is a full SHA-256 hex string (64 chars). Keep headroom for future source IDs.
 const MAX_PRODUCT_ID_LEN = 128;
 const MAX_PROFILE_LEN  = 300;    // 직렬화된 프로필
 /*
@@ -267,7 +267,7 @@ function normItem(raw) {
   if (p.isCoupang === true) out.isCoupang = true;
   const vendorItemId = safeText(p.vendorItemId, 60);
   if (vendorItemId) out.vendorItemId = vendorItemId;
-  // 백엔드 몰 식별자('쿠팡'·'ADPICK'). mall 은 표시 이름이라 서명 참조에 쓰면 안 된다.
+  // 백엔드 몰 식별자('쿠팡'·'제휴몰'). mall 은 표시 이름이라 서명 참조에 쓰면 안 된다.
   const mallId = safeText(p.mallId, 30);
   if (mallId) out.mallId = mallId;
   // SEOSA 카탈로그에서 이 가격을 마지막으로 확인한 날 (서버 확인 상품만 있다).
@@ -1401,11 +1401,11 @@ function shouldSearch(query, view, items) {
 /**
  * AI 검색어를 /api/search 와 같은 공급원 캐시 키로 맞춘다 (2026-10-15 #145 사후 감사).
  *
- * /api/search 는 normalizeText 한 검색어(«소니 wh ch730n»)로 쿠팡·ADPICK 캐시를 읽고 쓴다.
- * AI 는 «소니 WH-CH730N» 그대로 물어 같은 상품의 신선한 ADPICK 캐시를 한 번도 맞히지
- * 못했다. 캐시를 놓치면 실호출인데, AI 는 ADPICK 대기를 0 으로 두므로 수집기가 분당
- * 한도를 쓰는 동안 거절되고 ADPICK 이 0건이 된다 — canonical 묶음이 후보에 들어올 길이
- * 없었다(운영 adpick_api_calls 에 그 질의 행이 없음, 실측).
+ * /api/search 는 normalizeText 한 검색어(«소니 wh ch730n»)로 쿠팡·제휴몰 캐시를 읽고 쓴다.
+ * AI 는 «소니 WH-CH730N» 그대로 물어 같은 상품의 신선한 제휴몰 캐시를 한 번도 맞히지
+ * 못했다. 캐시를 놓치면 실호출인데, AI 는 제휴몰 대기를 0 으로 두므로 수집기가 분당
+ * 한도를 쓰는 동안 거절되고 제휴몰 이 0건이 된다 — canonical 묶음이 후보에 들어올 길이
+ * 없었다(운영 제휴몰 에 그 질의 행이 없음, 실측).
  *
  * 대소문자·공백·하이픈(밑줄)만 다를 때만 바꾼다. '+'·'.'·'/' 처럼 뜻이 있을 수 있는 기호가
  * 빠지는 질의(«S25+», «1.5L»)는 공급원에 원문 그대로 보낸다 — 캐시를 위해 검색 대상을 바꾸지 않는다.
@@ -1519,7 +1519,7 @@ function fromSearchResult(it) {
   const price = num(it && it.lprice);
   const o = {
     productId: it && it.productId,
-    // ADPICK 은 mall 이 식별자('ADPICK')이고 표시 이름이 따로 있다. 프롬프트에는
+    // 제휴몰 은 mall 이 식별자('제휴몰')이고 표시 이름이 따로 있다. 프롬프트에는
     // 사용자가 화면에서 보는 이름을 적어야 답변과 카드가 같은 몰을 가리킨다.
     title: it && it.title,
     mall: (it && it.mallLabel) || (it && it.mall) || '쿠팡',
@@ -1644,7 +1644,7 @@ function toCard(it, stat) {
   };
 
   /*
-   * ADPICK 상품의 화면 표시용 몰 이름(cp_name 기반). 프론트 Fmt.mall 이 읽는다.
+   * 제휴몰 상품의 화면 표시용 몰 이름(cp_name 기반). 프론트 Fmt.mall 이 읽는다.
    * 값이 있을 때만 싣는다 — 쿠팡 카드는 예전과 똑같은 필드 구성으로 나간다.
    */
   const label = safeText(it && it.mallLabel, 30);
@@ -1676,7 +1676,7 @@ function toCard(it, stat) {
     }
   }
   // Keep the exact Coupang option attached to its price and purchase URL in the response.
-  // ADPICK identifiers must never be mislabeled as Coupang vendorItemIds.
+  // 제휴몰 identifiers must never be mislabeled as Coupang vendorItemIds.
   if (it && it.isCoupang === true && AC.isCoupangMall(it.mall)) {
     const vendorItemId = safeText(it.vendorItemId, 60);
     if (vendorItemId) card.vendorItemId = vendorItemId;

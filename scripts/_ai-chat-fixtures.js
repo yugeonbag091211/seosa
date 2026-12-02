@@ -38,7 +38,7 @@ const BUDS_WHITE = {
   history: flat(12, 105000, { 0: 99000, 1: 99000 })
 };
 const QCY = {
-  pid: 'Q13', vid: '', mall: 'ADPICK', mallLabel: '알리', title: 'QCY T13 ANC 무선 이어폰 블루투스 5.3',
+  pid: 'Q13', vid: '', mall: 'AFFILIATE', mallLabel: '알리', title: 'QCY T13 ANC 무선 이어폰 블루투스 5.3',
   price: 25900, oprice: 25900, keys: ['이어폰', 'qcy'],
   history: flat(10, 25900)
 };
@@ -59,15 +59,15 @@ const AIRPODS = {
 };
 
 /*
- * 이름이 거의 같은 두 판매 글 (2026-10-24 Preview 실호출의 ADPICK 결과 모양). 한 문장에 이름과 가격을 함께
+ * 이름이 거의 같은 두 판매 글 (2026-10-24 Preview 실호출의 제휴몰 결과 모양). 한 문장에 이름과 가격을 함께
  * 적으면 그 금액이 어느 글의 것인지 가를 수 없다 — 그 문장이 빠져도 답이 추천 상품 이름을 잃지 않아야 한다.
  */
 const OPENRING_A = {
-  pid: 'OR3A', vid: '', mall: 'ADPICK', mallLabel: '11번가', title: '아이리버 오픈형 무선 이어폰 IBO-OPENRING3 러닝 귀찌형 오픈링3',
+  pid: 'OR3A', vid: '', mall: 'AFFILIATE', mallLabel: '11번가', title: '아이리버 오픈형 무선 이어폰 IBO-OPENRING3 러닝 귀찌형 오픈링3',
   price: 40410, oprice: 40410, keys: ['오픈형'], history: flat(10, 42000, { 0: 40410, 1: 40410 })
 };
 const OPENRING_B = {
-  pid: 'OR3B', vid: '', mall: 'ADPICK', mallLabel: 'G마켓', title: '아이리버 오픈형 무선 이어폰 IBO-OPENRING3',
+  pid: 'OR3B', vid: '', mall: 'AFFILIATE', mallLabel: 'G마켓', title: '아이리버 오픈형 무선 이어폰 IBO-OPENRING3',
   price: 41900, oprice: 41900, keys: ['오픈형'], history: flat(10, 41900)
 };
 

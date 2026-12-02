@@ -7,7 +7,7 @@
  * ── 왜 가나다순을 버리는가 (2026-09-23 운영 실측) ───────────────────
  *
  *   레거시는 검색어를 가나다순으로 한 줄로 세우고 커서로 이어받는다. 하루에
- *   다 못 도는 몰에서는 «앞쪽만 매일» 돈다. ADPICK 회전 대상의 날짜별 확보율을
+ *   다 못 도는 몰에서는 «앞쪽만 매일» 돈다. 제휴몰 회전 대상의 날짜별 확보율을
  *   가나다 10분위로 나누면 (09-21~09-23):
  *     D0 31.8%  D1 4.0%  D2 3.3%  D3 6.7% … D9 4.4%
  *   회전 버킷은 7일마다 같은 상품·같은 순서로 돌아오므로 D1~D9 는 차례가 오지 않는다.
@@ -51,11 +51,11 @@
  * 런타임과 같은 정의 — products.collected_at(모든 경로의 마지막 기록) 기준.
  *
  *   쿠팡   daily   fresh .930 (n=3,926)  lapsed .496 (1,980)  stale .077 (714)  never .025 (938)
- *   ADPICK daily   fresh .955 (n=2,321)  lapsed .635 (1,032)  stale .010 (98)   never .031 (163)
+ *   제휴몰 daily   fresh .955 (n=2,321)  lapsed .635 (1,032)  stale .010 (98)   never .031 (163)
  *   쿠팡   rotation fresh .490 (n=3,053)
- *   ADPICK rotation fresh .725 (n=552)
+ *   제휴몰 rotation fresh .725 (n=552)
  *
- * 2026-10-29 ADPICK rotation 재보정 (Neon 기본 브랜치 읽기 전용):
+ * 2026-10-29 제휴몰 rotation 재보정 (Neon 기본 브랜치 읽기 전용):
  *  29일 이전의 price_history로 마지막 성공을 분류하고, 당일 attempted/covered를 교차.
  *  최근 7일 847/1,054 (80.4%), 이전 8~30일 131/1,915 (6.8%),
  *  30일 초과 5/1,102 (0.45%). 당일 중간 시점·기존 정렬에 따른 선택 편향이
@@ -154,11 +154,11 @@ function scoreGroup(rows, ctx) {
  *
  * @param {Array<{kw:string, rows:Array}>} groups  이미 «오늘 남은 상품» 만 담긴 그룹
  * @param {object} ctx
- *   mall        '쿠팡' | 'ADPICK'
+ *   mall        '쿠팡' | '제휴몰'
  *   date        KST YYYY-MM-DD — 동점 순서의 씨앗
  *   dayStartMs  KST 오늘 0시 (ms)
  *   tierOf      (row) => 'daily' | 'rotation'
- *   limit       응답 한 번의 최대 항목 수 (쿠팡 10 / ADPICK 20)
+ *   limit       응답 한 번의 최대 항목 수 (쿠팡 10 / 제휴몰 20)
  *   starveEvery 예약 슬롯 주기 (기본 STARVE_EVERY, 0 이면 끈다)
  *   starveAfter 예약 레인 커서 — 지난번에 마지막으로 부른 굶은 그룹의 hash (없으면 처음부터)
  * @returns {Array<{kw, rows, score, expected, maxAgeDays, starving, lane, hash}>}
@@ -220,11 +220,11 @@ function expectedWithin(ordered, n) {
 /*
  * Recovery ladder ordering weights, not guaranteed recovery probabilities.
  * Coupang: retained 2026-10-03 offline-replay calibration.
- * ADPICK: 2026-10-29 read-only sample of 600 actually attempted products:
+ * 제휴몰: 2026-10-29 read-only sample of 600 actually attempted products:
  *   prior 7-day observation 172/218 collected today
  *   prior 8-30-day observation 9/252; older than 30 days 1/130.
  * These are collector outcomes, NOT recovery-only success rates. The deliberately
- * conservative ADPICK weights below express ordering preference, not a forecast.
+ * conservative 제휴몰 weights below express ordering preference, not a forecast.
  * This affects only ordering within a recovery round: no stale item is dropped,
  * and no limit, matching identity, API call budget or price write logic changes.
  * Evaluate on a live shadow replay before merging to production.

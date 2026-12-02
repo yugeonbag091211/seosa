@@ -705,7 +705,7 @@ async function captureFailure(promise) {
     const sameMall = {
       title: 'Samsung Galaxy S24 SM-S921N 256GB',
       lprice: 805000,
-      link: 'https://adpick.example/gmarket-s24',
+      link: 'https://affiliate.example/gmarket-s24',
       mall: 'TEST_MALL',
       mallLabel: 'G마켓',
       productId: 'gmarket-s24',

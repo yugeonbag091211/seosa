@@ -1586,7 +1586,7 @@ function dedupeItems(items) {
  * 값이 사실상 같을 때만 눈에 보인다.
  *
  * ★ 실제로 관측된 몰만 앞자리에 둔다. 지금 데이터가 들어오는 곳은 쿠팡
- *   (직접 API)과 ADPICK 제휴몰(알리·SSG·GS SHOP·Hmall·롯데홈쇼핑·
+ *   (직접 API)과 제휴몰(알리·SSG·GS SHOP·Hmall·롯데홈쇼핑·
  *   오늘의집·예스이십사·보리보리·더블유컨셉, 2026-08-26 실측)이다.
  *   네이버쇼핑·G마켓은 아직 응답에서 관측된 적이 없지만, 붙었을 때
  *   순서가 정해져 있도록 표에는 남겨 둔다 — 없는 몰의 상품을 만들어내는
@@ -1599,7 +1599,7 @@ const MALL_BONUS_MAX = 0.03;
 
 /**
  * 이 상품이 사용자에게 어느 몰로 보이는가.
- * mallLabel(ADPICK cp_name 기반 표시 이름)이 있으면 그것이 사용자가 보는 이름이다.
+ * mallLabel(제휴몰 cp_name 기반 표시 이름)이 있으면 그것이 사용자가 보는 이름이다.
  */
 function mallNameOf(it) {
   if (!it) return '';

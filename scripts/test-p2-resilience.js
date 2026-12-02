@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const Module = require('module');
 
-for (const k of ['COUPANG_ACCESS_KEY', 'COUPANG_SECRET_KEY', 'ADPICK_API_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY']) delete process.env[k];
+for (const k of ['COUPANG_ACCESS_KEY', 'COUPANG_SECRET_KEY', 'AFFILIATE_API_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY']) delete process.env[k];
 global.fetch = async url => { throw new Error(`offline test made a network request: ${url}`); };
 
 const PG002 = { code: 'PGRST002', message: 'Could not query the database for the schema cache. Retrying.' };
@@ -84,13 +84,13 @@ function callHandler(handler, req) {
     const coupang = Array.from({ length: 6 }, (_, i) => ({
       mall: '쿠팡', productId: `c${i}`, title: `소니 WH-CH730N 노이즈 캔슬링 헤드폰 쿠팡 ${i}`
     }));
-    const adpick = [
+    const affiliate = [
       { mall: 'TEST_MALL', productId: 'a0', title: '[해외] 소니 FX3 카메라 케이지' },
       { mall: 'TEST_MALL', productId: 'canonical', title: '소니 WH-CH730N 노이즈캔슬링 블루투스 헤드폰' },
       { mall: 'TEST_MALL', productId: 'a2', title: '소니 WH-CH730N 공식대리점 헤드폰' },
       { mall: 'TEST_MALL', productId: 'a3', title: '소니 WH-CH730N 무선 헤드폰' }
     ];
-    const ordered = realShop.orderAiSearchCandidates(q, coupang, adpick);
+    const ordered = realShop.orderAiSearchCandidates(q, coupang, affiliate);
     const first8 = ordered.slice(0, 8);
     assert.equal(first8.some(x => x.productId === 'canonical'), true);
     assert.ok(first8.findIndex(x => x.productId === 'canonical') < 4,

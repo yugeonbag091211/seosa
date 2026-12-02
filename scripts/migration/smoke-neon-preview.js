@@ -5,7 +5,7 @@
  *   (with-neon 래퍼가 NEON_DATABASE_URL · R2_* 를 프로세스 환경으로만 넣는다)
  *   node scripts/migration/smoke-neon-preview.js
  *
- * 공급자 키(쿠팡·ADPICK·LLM·Resend)는 넣지 않는다 — 외부 호출 0회로 «DB 로만 되는 화면» 을 본다.
+ * 공급자 키(쿠팡·제휴몰·LLM·Resend)는 넣지 않는다 — 외부 호출 0회로 «DB 로만 되는 화면» 을 본다.
  * 각 응답의 상태 · 시간 · 바이트 · 핵심 모양을 찍는다. 바이트는 Neon 전송량 추정의 바닥 자료다.
  */
 'use strict';
@@ -52,7 +52,7 @@ async function main() {
   const root = path.join(__dirname, '..', '..');
   // 공급자 키는 일부러 비운다(상속 차단).
   const env = { ...process.env, PORT: String(PORT), NODE_ENV: 'development' };
-  for (const k of Object.keys(env)) if (/^(SUPABASE_|COUPANG_|ADPICK_|OPENAI|OPENROUTER|GROQ|GEMINI|ANTHROPIC|RESEND|TOSS_|SENTRY)/.test(k)) delete env[k];
+  for (const k of Object.keys(env)) if (/^(SUPABASE_|COUPANG_|AFFILIATE_|OPENAI|OPENROUTER|GROQ|GEMINI|ANTHROPIC|RESEND|TOSS_|SENTRY)/.test(k)) delete env[k];
   const server = spawn(process.execPath, [path.join(root, 'scripts', 'dev-server.js')], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   server.stdout.on('data', d => { log += d; });

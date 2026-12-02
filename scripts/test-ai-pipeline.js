@@ -64,7 +64,7 @@ const stub = {
 };
 const offlineMetrics = {
   llmRequests: 0, shopSearches: 0, historyReads: 0, catalogReads: 0,
-  externalCoupangSearches: 0, externalAdpickSearches: 0
+  externalCoupangSearches: 0, externalAffiliateSearches: 0
 };
 
 const delay = ms => ms > 0 ? new Promise(resolve => setTimeout(resolve, ms)) : Promise.resolve();
@@ -90,7 +90,7 @@ shop.searchAll = async (keyword) => {
     // One mocked vendor boundary call per supplier. This is a counter only; fetch
     // and all provider credentials remain disabled in this offline fixture.
     offlineMetrics.externalCoupangSearches++;
-    offlineMetrics.externalAdpickSearches++;
+    offlineMetrics.externalAffiliateSearches++;
   }
   if (stub.searchMode === 'throw') throw new Error('쿠팡 연결 실패(스텁)');
   if (stub.searchMode === 'blocked') return { items: [], allItems: [], from: 'none', blocked: true };
@@ -103,17 +103,17 @@ shop.searchAll = async (keyword) => {
     const oldCoupang = { title: '베타 무선 이어폰', lprice: 19000, link: 'https://l.c/old', image: '',
       mall: '쿠팡', productId: 'B2', vendorItemId: 'B2-OLD', isCoupang: true,
       oprice: 19000, savePct: 0, _source: 'stale-cache' };
-    const freshAdpick = { title: '베타 무선 이어폰', lprice: 99000, link: 'https://l.a/current', image: '',
+    const freshAffiliate = { title: '베타 무선 이어폰', lprice: 99000, link: 'https://l.a/current', image: '',
       mall: 'TEST_MALL', mallLabel: '알리', productId: 'TEST_MALL-B2', vendorItemId: '',
       isCoupang: false, oprice: 99000, savePct: 0, _source: 'api' };
-    return { items: [oldCoupang, freshAdpick], allItems: [oldCoupang, freshAdpick],
+    return { items: [oldCoupang, freshAffiliate], allItems: [oldCoupang, freshAffiliate],
       from: 'stale-cache', blocked: false };
   }
-  if (stub.searchMode === 'coupang-blocked-adpick-fresh') {
-    const freshAdpick = { title: '베타 무선 이어폰', lprice: 99000, link: 'https://l.a/current', image: '',
+  if (stub.searchMode === 'coupang-blocked-affiliate-fresh') {
+    const freshAffiliate = { title: '베타 무선 이어폰', lprice: 99000, link: 'https://l.a/current', image: '',
       mall: 'TEST_MALL', mallLabel: '알리', productId: 'TEST_MALL-B2', vendorItemId: '',
       isCoupang: false, oprice: 99000, savePct: 0, _source: 'api' };
-    return { items: [freshAdpick], allItems: [freshAdpick], from: 'none', blocked: true };
+    return { items: [freshAffiliate], allItems: [freshAffiliate], from: 'none', blocked: true };
   }
   /*
    * 실제 _shop.searchAll 은 { items, errors, from, blocked, mismatch, failed } 를 돌려준다.
@@ -1283,7 +1283,7 @@ function reset() {
   const perTurnSearchDeltas = [{
     question: priorQuestion.text,
     coupang: searchAfterFirst.externalCoupangSearches - firstTurnMetrics.externalCoupangSearches,
-    adpick: searchAfterFirst.externalAdpickSearches - firstTurnMetrics.externalAdpickSearches
+    affiliate: searchAfterFirst.externalAffiliateSearches - firstTurnMetrics.externalAffiliateSearches
   }];
   for (const followup of followups) {
     stub.llm.answer = '서버에서 다시 확인된 후보를 기준으로 답하겠습니다.';
@@ -1303,7 +1303,7 @@ function reset() {
     perTurnSearchDeltas.push({
       question: followup,
       coupang: offlineMetrics.externalCoupangSearches - before.externalCoupangSearches,
-      adpick: offlineMetrics.externalAdpickSearches - before.externalAdpickSearches
+      affiliate: offlineMetrics.externalAffiliateSearches - before.externalAffiliateSearches
     });
     const exactPriorRecommendation = followup === '아까 추천한 상품';
     /*
@@ -1334,10 +1334,10 @@ function reset() {
   }
   const externalForSequence = {
     coupang: offlineMetrics.externalCoupangSearches - firstTurnMetrics.externalCoupangSearches,
-    adpick: offlineMetrics.externalAdpickSearches - firstTurnMetrics.externalAdpickSearches,
+    affiliate: offlineMetrics.externalAffiliateSearches - firstTurnMetrics.externalAffiliateSearches,
     perTurn: perTurnSearchDeltas
   };
-  ok(followupResponses === 3 && externalForSequence.coupang === 1 && externalForSequence.adpick === 1,
+  ok(followupResponses === 3 && externalForSequence.coupang === 1 && externalForSequence.affiliate === 1,
     '첫 검색만 공급자 호출, 세 후속 질문은 캐시 재사용', JSON.stringify(externalForSequence));
   console.log(`[SEARCH-CALLS] ${JSON.stringify(externalForSequence)}`);
 
@@ -1361,7 +1361,7 @@ function reset() {
     '쿠팡 stale-cache는 제외하고 TEST_MALL의 신선한 관측만 허용', JSON.stringify(r.body.items));
 
   reset();
-  stub.searchMode = 'coupang-blocked-adpick-fresh';
+  stub.searchMode = 'coupang-blocked-affiliate-fresh';
   stub.llm.classify = 'D|무선 이어폰';
   stub.llm.answer = '베타 무선 이어폰은 현재 19,000원입니다.';
   r = await call({ question: '무선 이어폰 현재가 알려줘', contextProducts: [], chatHistory: [], view: { source: 'none' } });
@@ -1433,10 +1433,10 @@ function reset() {
     '브라우저 가격·정가·이력은 프롬프트 가격 근거로 들어가지 않는다');
   const detailExternalDelta = {
     coupang: offlineMetrics.externalCoupangSearches - externalBeforeDetail.externalCoupangSearches,
-    adpick: offlineMetrics.externalAdpickSearches - externalBeforeDetail.externalAdpickSearches
+    affiliate: offlineMetrics.externalAffiliateSearches - externalBeforeDetail.externalAffiliateSearches
   };
   // 카탈로그 확인은 DB 읽기다 — 공급자(쿠팡·TEST_MALL) 호출을 쓰지 않는다.
-  ok(detailExternalDelta.coupang === 0 && detailExternalDelta.adpick === 0,
+  ok(detailExternalDelta.coupang === 0 && detailExternalDelta.affiliate === 0,
     '상세 페이지 첫 질문은 공급자 호출 없이 SEOSA 카탈로그로 확인한다', JSON.stringify(detailExternalDelta));
   const frontendSource = require('./_frontend-source').frontendSource();
   ok(frontendSource.includes("vendorItemId: String(it.vendorItemId || '')")
@@ -1527,14 +1527,14 @@ function reset() {
       cards: (secondRecommendation.body.items || []).map(it => it.productId), historyKeys: exactPriorKeys
     }));
   ok(offlineMetrics.externalCoupangSearches - externalBeforePrior.externalCoupangSearches === 1
-      && offlineMetrics.externalAdpickSearches - externalBeforePrior.externalAdpickSearches === 1,
+      && offlineMetrics.externalAffiliateSearches - externalBeforePrior.externalAffiliateSearches === 1,
     '동일 검색어 후속 확인은 로컬 서버 캐시를 재사용해 추가 공급자 호출 0회');
   console.log(`[IDENTITY-SEARCH-CALLS] ${JSON.stringify({
     detailFirstTurnCacheMiss: detailExternalDelta,
-    priorRecommendationCacheHit: { coupang: 0, adpick: 0 },
+    priorRecommendationCacheHit: { coupang: 0, affiliate: 0 },
     priorRecommendationSequenceTotal: {
       coupang: offlineMetrics.externalCoupangSearches - externalBeforePrior.externalCoupangSearches,
-      adpick: offlineMetrics.externalAdpickSearches - externalBeforePrior.externalAdpickSearches
+      affiliate: offlineMetrics.externalAffiliateSearches - externalBeforePrior.externalAffiliateSearches
     }
   })}`);
 

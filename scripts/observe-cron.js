@@ -10,7 +10,7 @@
  *
  *   · 쓰지 않는다      — supabase 는 .select() 만 쓴다. insert/upsert/update/
  *                        delete/rpc 를 한 번도 부르지 않는다.
- *   · 부르지 않는다    — 쿠팡·ADPICK 등 외부 상거래 API 호출 0회.
+ *   · 부르지 않는다    — 쿠팡·제휴몰 등 외부 상거래 API 호출 0회.
  *                        scripts/collect-all-prices.js 를 import 조차 하지 않는다.
  *   · 실행하지 않는다  — 수집을 트리거하는 경로가 없다.
  *   · 망가뜨리지 않는다 — 조회가 실패하면 그 줄만 '-' 로 두고 계속한다.
@@ -67,11 +67,11 @@ async function all(table, cols, mod) {
 /*
  * ★ count 가 null 인 경우를 «0건» 으로 읽으면 안 된다 (2026-09-08 실측).
  *
- *   adpick_api_calls 는 마이그레이션이 아직 적용되지 않아서, 조회가
+ *   제휴몰 는 마이그레이션이 아직 적용되지 않아서, 조회가
  *   error 를 주는 대신 count: null / error: null 로 조용히 돌아온다.
  *   그걸 Number(null)||0 으로 접으면 "계측 테이블이 없다" 가 "오늘 0회
  *   불렀다" 로 둔갑하고, 합격 판정이 그 0 을 그대로 쓴다.
- *   실제로 이 관측기 초판이 "ADPICK calls 실제 0" 을 찍었다 — job_state 에
+ *   실제로 이 관측기 초판이 "제휴몰 calls 실제 0" 을 찍었다 — job_state 에
  *   attempt 53 이 남아 있는데도.
  *   그래서 «모른다» 를 숫자로 만들지 않고 err 로 돌려보낸다.
  */

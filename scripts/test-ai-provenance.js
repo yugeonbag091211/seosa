@@ -211,7 +211,7 @@ function seed() {
     { product_id: '7001', mall: '쿠팡', mall_label: '', title: BUDS.title, lprice: 139000, oprice: 179000, save_pct: 22,
       link: BUDS.link, image: '', keyword: '갤럭시 버즈', collected_at: new Date().toISOString(), vendor_item_id: 'V-BLACK' },
     { product_id: '7002', mall: 'TEST_MALL', mall_label: '알리', title: 'QCY 무선 이어폰 T13', lprice: 25900, oprice: 25900, save_pct: 0,
-      link: 'https://adpick.example/7002', image: '', keyword: '무선 이어폰', collected_at: new Date().toISOString(), vendor_item_id: '' },
+      link: 'https://affiliate.example/7002', image: '', keyword: '무선 이어폰', collected_at: new Date().toISOString(), vendor_item_id: '' },
     { product_id: '7003', mall: '쿠팡', mall_label: '', title: '오래 확인 안 된 이어폰', lprice: 50000, oprice: 50000, save_pct: 0,
       link: 'https://www.coupang.com/vp/products/7003?vendorItemId=V-OLD', image: '', keyword: '이어폰',
       collected_at: isoAgo(30), vendor_item_id: 'V-OLD' }
@@ -245,7 +245,7 @@ function searchFixture() {
     { title: '삼성 갤럭시 버즈3 프로 화이트', lprice: 99000, oprice: 179000, savePct: 45,
       link: 'https://www.coupang.com/vp/products/7001?vendorItemId=V-WHITE', image: '', mall: '쿠팡',
       productId: '7001', vendorItemId: 'V-WHITE', isCoupang: true },
-    { title: 'QCY 무선 이어폰 T13', lprice: 25900, oprice: 25900, savePct: 0, link: 'https://adpick.example/7002', image: '',
+    { title: 'QCY 무선 이어폰 T13', lprice: 25900, oprice: 25900, savePct: 0, link: 'https://affiliate.example/7002', image: '',
       mall: 'TEST_MALL', mallLabel: '알리', productId: '7002', vendorItemId: '', isCoupang: false }
   ];
 }
@@ -263,13 +263,13 @@ function searchFixture() {
         && !('discountPct' in sel[0]) && !('listPrice' in sel[0]),
       '선택자에는 가격·할인·신뢰도·기록이 들어가지 않는다', JSON.stringify(sel));
     ok(!/[<>\n]/.test(sel[0].title) && !/[<>\n]/.test(sel[0].productId), '선택자 문자열은 한 줄·꺾쇠 제거');
-    const adpickPid = 'a'.repeat(64);
-    const adpickSel = AC.selectorsFrom([{ productId: adpickPid, mall: 'TEST_MALL', mallId: 'TEST_MALL' }])[0];
-    ok(adpickSel && adpickSel.productId === adpickPid,
-      'TEST_MALL SHA-256 productId 64자를 자르지 않는다', adpickSel && adpickSel.productId);
-    const normedAdpick = I.normItem({ productId: adpickPid, mall: '롯데홈쇼핑', mallId: 'TEST_MALL', title: 'HyperX 오멘', price: 1 });
-    ok(normedAdpick.productId === adpickPid && normedAdpick.mallId === 'TEST_MALL',
-      'AI 정규화에서도 TEST_MALL 64자 productId와 backend mallId를 보존한다', JSON.stringify(normedAdpick));
+    const affiliatePid = 'a'.repeat(64);
+    const affiliateSel = AC.selectorsFrom([{ productId: affiliatePid, mall: 'TEST_MALL', mallId: 'TEST_MALL' }])[0];
+    ok(affiliateSel && affiliateSel.productId === affiliatePid,
+      'TEST_MALL SHA-256 productId 64자를 자르지 않는다', affiliateSel && affiliateSel.productId);
+    const normedAffiliate = I.normItem({ productId: affiliatePid, mall: '롯데홈쇼핑', mallId: 'TEST_MALL', title: 'HyperX 오멘', price: 1 });
+    ok(normedAffiliate.productId === affiliatePid && normedAffiliate.mallId === 'TEST_MALL',
+      'AI 정규화에서도 TEST_MALL 64자 productId와 backend mallId를 보존한다', JSON.stringify(normedAffiliate));
     ok(AC.selectorsFrom(JSON.stringify([{ productId: 'X1' }])).length === 1, '옛 프론트의 JSON 문자열도 읽는다');
     ok(AC.selectorsFrom(Array.from({ length: 12 }, (_, i) => ({ productId: `P${i}` }))).length === 8, '선택자는 8개까지');
     ok(AC.selectorsFrom([{ productId: 'D1', vendorItemId: 'v' }, { productId: 'D1', vendorItemId: 'v' }]).length === 1, '중복 선택자는 하나로');

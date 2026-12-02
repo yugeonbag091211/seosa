@@ -41,7 +41,7 @@ function fakeArchiveDir(pid) {
   const lines = [
     [pid, '쿠팡', 'v1', '2026-10-01 01:00:00.5+00', '2026-10-01', 1000, 'collector'],
     [pid, '쿠팡', 'v1', '2026-10-19 22:08:57.62+00', '2026-10-20', 900, 'collector'],
-    [pid, 'ADPICK', '', '2026-10-02 01:00:00+00', '2026-10-02', 5000, 'collector']
+    [pid, 'AFFILIATE', '', '2026-10-02 01:00:00+00', '2026-10-02', 5000, 'collector']
   ].map(x => JSON.stringify(x)).join('\n') + '\n';
   fs.writeFileSync(path.join(dir, name + '.jsonl.gz'), zlib.gzipSync(lines));
   return dir;
@@ -67,7 +67,7 @@ function fakeArchiveDir(pid) {
   });
   await check('다른 옵션은 합치지 않는다', () => { assert.equal(archive.mergeHistory([row('abc', '11')], [row('abc', '22')]).length, 2); });
   await check('다른 몰·가격은 합치지 않는다', () => {
-    assert.equal(archive.mergeHistory([row('abc', '11', 20000)], [{ ...row('abc', '11', 30000), mall: 'ADPICK' }]).length, 2);
+    assert.equal(archive.mergeHistory([row('abc', '11', 20000)], [{ ...row('abc', '11', 30000), mall: 'AFFILIATE' }]).length, 2);
   });
   await check('normalizeAt: COPY 원문 → PostgREST 표기', () => {
     assert.equal(archive.normalizeAt('2026-10-19 22:08:57.62+00'), '2026-10-19T22:08:57.62+00:00');

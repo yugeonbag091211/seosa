@@ -14,7 +14,7 @@ require('../api/_trust').attachTrust=async()=>{};
 require('../api/_facets').attachPriceChange=async()=>{};
 let fixture={};shop.searchAll=async()=>fixture;
 const handler=require('../api/search');
-const product=(s,i)=>({title:'무선 이어폰 블루투스 모델 '+i,lprice:49000,oprice:49000,mall:s==='api'?'쿠팡':'ADPICK',_source:s,productId:'QATEST-'+i,link:'https://example.test/p/'+i});
+const product=(s,i)=>({title:'무선 이어폰 블루투스 모델 '+i,lprice:49000,oprice:49000,mall:s==='api'?'쿠팡':'AFFILIATE',_source:s,productId:'QATEST-'+i,link:'https://example.test/p/'+i});
 const cases=[
  ['both fresh',['api','api'],['api','api'],'api',false,true],
  ['both cached',['cache','cache'],['cache','cache'],'cache',false,true],
@@ -29,8 +29,8 @@ const cases=[
  for(const [label,sources,productSources,wantSource,partial,edge] of cases){
   const items=productSources.map(product);
   fixture={items,allItems:items,from:sources[0],
-   providerSources:{coupang:sources[0],adpick:sources[1]},
-   providerBlocked:{coupang:sources[0]==='none',adpick:sources[1]==='none'},
+   providerSources:{coupang:sources[0],affiliate:sources[1]},
+   providerBlocked:{coupang:sources[0]==='none',affiliate:sources[1]==='none'},
    freshAnswered:sources.some(s=>s==='api'||s==='cache'),failed:false,errors:[]};
   const headers={};let status=200,body=null;
   const res={setHeader(k,v){headers[k]=v;return this;},status(n){status=n;return this;},json(x){body=x;return this;}};

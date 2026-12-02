@@ -29,7 +29,7 @@ export type AiContextSelector = {
   ref: string;
   productId: string;
   vendorItemId: string;
-  /** Backend mall id ('쿠팡' | 'ADPICK') — what the server matches on. */
+  /** Backend mall id ('쿠팡' | '제휴몰') — what the server matches on. */
   mallId: string;
   /** Display name, only used by the server when the product cannot be verified. */
   mall: string;

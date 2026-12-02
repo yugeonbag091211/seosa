@@ -209,11 +209,6 @@ async function fetchCoupang(keyword, limit = 6, opts = {}) {
   };
 }
 
-/** TODO: DB 정리 SQL 실행 후 삭제 */
-function withoutRetiredMalls(items) {
-  return Array.isArray(items) ? items.filter(it => !(it && it.mall === 'ADPICK')) : items;
-}
-
 
 
 /**
@@ -282,9 +277,13 @@ async function searchAll(keyword, {
     blocked: !!coupang.blocked,
     mismatch: !items.length && !!coupang.mismatch,
     freshAnswered,
-    // Legacy response keys intentionally remain until clients no longer need them.
-    providerSources: { coupang: coupang.from || 'none', adpick: 'none' },
-    providerBlocked: { coupang: !!coupang.blocked, adpick: false },
+    /*
+     * 공급원별 상태. 키가 곧 공급원 목록이다 — 없는 공급원을 'none' 으로 넣으면
+     * _search-provenance 가 «한쪽 실패» 로 읽어 모든 검색을 부분 결과로 내리고
+     * CDN 캐시를 끈다(2026-12-02 실측). 살아 있는 공급원만 넣는다.
+     */
+    providerSources: { coupang: coupang.from || 'none' },
+    providerBlocked: { coupang: !!coupang.blocked },
     failed: !items.length && errors.length > 0 && !answered
   };
 }
@@ -536,7 +535,7 @@ async function loadPrevViaRpc(pids, todayStart, note) {
 
 /**
  * products.mall_label 존재 여부 (supabase/2026-08-mall-label.sql).
- * ADPICK 상품의 cp_name 기반 표시 이름을 담는 컬럼이다. 마이그레이션 전
+ * 제휴몰 상품의 cp_name 기반 표시 이름을 담는 컬럼이다. 마이그레이션 전
  * 환경에서도 저장 자체는 실패하면 안 되므로, item_id/vendor_item_id와 같은
  * 방식으로 컬럼이 없다고 확인되면 그 뒤로는 빼고 보낸다.
  */
@@ -579,9 +578,9 @@ async function upsertHistory(rows) {
 /*
  * products upsert — 빈 mall_label 은 «모른다» 이지 «지운다» 가 아니다 (2026-10-09).
  *
- *   on conflict do update 는 보낸 컬럼을 전부 덮는다. 수집기가 ADPICK 판매처를 잃은
+ *   on conflict do update 는 보낸 컬럼을 전부 덮는다. 수집기가 제휴몰 판매처를 잃은
  *   채 mall_label: '' 을 보내던 동안, 검색이 저장해 둔 판매처 이름이 매 수집마다
- *   지워졌다(운영 최근 ADPICK 1,000행 전부 빈 값). 그래서 이름이 빈 행은 그 컬럼을
+ *   지워졌다(운영 최근 제휴몰 1,000행 전부 빈 값). 그래서 이름이 빈 행은 그 컬럼을
  *   아예 보내지 않는다 — 기존 행은 값을 지키고, 새 행은 컬럼 기본값('')을 받는다.
  *   한 요청 안에서 행마다 컬럼을 달리 보낼 수 없으므로 두 묶음으로 나눈다.
  */
@@ -858,7 +857,7 @@ async function recordPrices(observations, opts = {}) {
       // 호출부가 안 넘겼으면 link 에서 뽑는다. 쿠팡 제휴 링크에는 항상 들어 있다.
       item_id: itemIdOf(it),
       vendor_item_id: vendorIdOf(it),
-      // ADPICK cp_name 기반 표시 이름. 쿠팡 등 다른 몰은 빈 문자열이고,
+      // 제휴몰 cp_name 기반 표시 이름. 쿠팡 등 다른 몰은 빈 문자열이고,
       // toClientProduct가 빈 값이면 mall(raw)로 폴백한다.
       mall_label: it.mallLabel || ''
     });
@@ -908,7 +907,7 @@ async function recordPrices(observations, opts = {}) {
    *   products 를 썼다. 그러면 lprice 와 collected_at 은 "방금 확인했다"고
    *   말하는데 그 가격을 받치는 관측 기록은 없는 행이 남는다.
    *
-   *   2026-08-27 운영 DB 실측: ADPICK 179행 중 10행이 정확히 그 상태였다 —
+   *   2026-08-27 운영 DB 실측: 제휴몰 179행 중 10행이 정확히 그 상태였다 —
    *   검색어 "여행용 캐리어", recorded_at 2026-08-26T18:11:46.721Z 배치 하나에서
    *   products 는 10행이 다 들어갔고 price_history 는 0행이다. 나머지 22개
    *   배치는 전부 1:1 로 맞는다(동시 검색이 겹친 순간의 일시 오류로 보인다).
@@ -986,11 +985,11 @@ async function recordPrices(observations, opts = {}) {
  *          (예전에는 출처를 몰라서, 쿠팡이 차단된 동안 옛 캐시 값이 매일
  *           "오늘 가격"으로 쌓이고 있었다)
  *
- * ★ items 각각에 _source(예: fetchCoupang/fetchAdpick이 붙인 값)가 있으면
+ * ★ items 각각에 _source(예: fetchCoupang/제거된 제휴 함수이 붙인 값)가 있으면
  *   그 항목은 opts.from이 아니라 자기 _source로 판정한다.
  *
- *   searchAll이 쿠팡 + ADPICK을 한 배열로 합쳐서 넘기는데, 두 소스는 서로
- *   독립적으로 성공/차단될 수 있다("쿠팡은 캐시가 오래됐는데 ADPICK은 방금
+ *   searchAll이 쿠팡 + 제휴몰을 한 배열로 합쳐서 넘기는데, 두 소스는 서로
+ *   독립적으로 성공/차단될 수 있다("쿠팡은 캐시가 오래됐는데 제휴몰은 방금
  *   받아왔다" 같은 경우). opts.from 하나로 배치 전체를 판정하면, 한쪽이
  *   막혔다는 이유로 방금 받아온 다른 쪽 데이터까지 버리거나, 반대로 오래된
  *   데이터를 오늘 관측한 것처럼 저장하게 된다.
@@ -1054,7 +1053,7 @@ function toClientProduct(p) {
     link: require('./_affiliate').safeBuyLink(p.link, p),
     image: p.image,
     mall: p.mall,
-    // 화면 표시용 몰 이름(ADPICK은 cp_name 기반). 없으면 raw mall로 대체 —
+    // 화면 표시용 몰 이름(제휴몰은 cp_name 기반). 없으면 raw mall로 대체 —
     // mall_label 마이그레이션 전 저장된 옛 행이나 쿠팡/알리 행은 빈 값이다.
     mallLabel: p.mall_label || p.mall,
     productId: p.product_id,
@@ -1174,7 +1173,7 @@ function roundRobin(rows, keywords, take) {
 }
 
 module.exports = {
-  TODAY_PICKS, fetchCoupang, withoutRetiredMalls,
+  TODAY_PICKS, fetchCoupang,
   searchAll, saveProducts, recordPrices, toClientProduct, roundRobin, preferLive,
   relevantItems, relevantRows, freshRows, matchesKeyword, keywordTokens, isRecordableSource,
   isChannelCanaryProduct, recordableNonCanary,

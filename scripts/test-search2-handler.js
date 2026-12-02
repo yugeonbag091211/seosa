@@ -26,7 +26,7 @@ const products=[
  {title:'무선 이어폰 오픈형 Q2',mall:'쿠팡',lprice:21000,oprice:21000,_source:'api',productId:'d4',link:'https://example.test/04'}
 ];
 shop.searchAll=async()=>({items:products.map(x=>({...x})),allItems:products.map(x=>({...x})),
- from:'api',providerSources:{coupang:'api',adpick:'api'},providerBlocked:{coupang:false,adpick:false},
+ from:'api',providerSources:{coupang:'api',affiliate:'api'},providerBlocked:{coupang:false,affiliate:false},
  freshAnswered:true,failed:false,errors:[]});
 const handler=require('../api/search');
 async function call(engine){

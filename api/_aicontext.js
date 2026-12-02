@@ -33,7 +33,7 @@
 const crypto = require('crypto');
 
 /** 선택자 식별자 길이 상한 (api/ai.js MAX_PRODUCT_ID_LEN과 호환). */
-// ADPICK uses the full 64-char SHA-256 commission-link hash as product_id.
+// 제휴몰 uses the full 64-char SHA-256 commission-link hash as product_id.
 // 60 truncated valid IDs and made catalog/canonical lookups silently miss.
 const ID_LEN = 128;
 /** 화면 표시명 길이 상한 (api/ai.js MAX_TITLE_LEN 과 같다). */
@@ -138,8 +138,8 @@ function isCoupangMall(mall) {
 /*
  * 몰 대조.
  *
- * 새 프론트는 백엔드 식별자(mallId: '쿠팡' / 'ADPICK')를 함께 보낸다. 옛 프론트는
- * 화면 표시 이름(Fmt.mall().name — ADPICK 은 cp_name 기반 '알리' 등)만 보낸다.
+ * 새 프론트는 백엔드 식별자(mallId: '쿠팡' / '제휴몰')를 함께 보낸다. 옛 프론트는
+ * 화면 표시 이름(Fmt.mall().name — 제휴몰 은 cp_name 기반 '알리' 등)만 보낸다.
  * 식별자가 있으면 그것만 본다. 없을 때만 표시 이름으로 대조한다.
  */
 function mallMatches(row, sel) {
@@ -154,7 +154,7 @@ function mallMatches(row, sel) {
  *
  * 쿠팡은 같은 productId(상품 페이지) 아래 색상·용량·수량 옵션을 묶고, 실제로
  * 팔리는 단위는 vendorItemId 다. 그래서 쿠팡은 선택자와 행 모두에 옵션 ID 가
- * 있고 서로 같아야 한다. ADPICK 에는 옵션 개념이 없어(_shop.fetchAdpick) 둘 다
+ * 있고 서로 같아야 한다. 제휴몰 에는 옵션 개념이 없어(_shop.제거된 제휴 함수) 둘 다
  * 빈 값이어야 같은 상품이다.
  */
 function optionMatches(row, sel) {

@@ -113,9 +113,9 @@ async function test(name, fn) {
     assert.equal(seen[0].values.length, 600 + 2);
   });
   await test('or(): and() 중첩 · not. · in.(…) · 큰따옴표 값', async () => {
-    await db.from('products').select('id').or('and(mall.eq.쿠팡,lprice.lt.1000),mall.not.in.(ADPICK,"a,b"),title.eq."x.y"');
+    await db.from('products').select('id').or('and(mall.eq.쿠팡,lprice.lt.1000),mall.not.in.(AFFILIATE,"a,b"),title.eq."x.y"');
     assert.match(seen[0].text, /\(\("mall" = \$1 AND "lprice" < \$2\) OR NOT \("mall" IN \(\$3,\$4\)\) OR "title" = \$5\)/);
-    assert.deepEqual(seen[0].values.slice(0, 5), ['쿠팡', '1000', 'ADPICK', 'a,b', 'x.y']);
+    assert.deepEqual(seen[0].values.slice(0, 5), ['쿠팡', '1000', 'AFFILIATE', 'a,b', 'x.y']);
   });
   await test('collector JSON checkpoint lock uses safe parameterized path', async () => {
     const q = await db.from('products').select('id')
@@ -134,7 +134,7 @@ async function test(name, fn) {
     assert.match(seen[0].text, /WHERE NOT \("title" IS NULL\)/);
   });
   await test('filter(col, in, "(a,b)") · match()', async () => {
-    await db.from('products').select('id').filter('mall', 'in', '(쿠팡,ADPICK)').match({ product_id: 'p1' });
+    await db.from('products').select('id').filter('mall', 'in', '(쿠팡,AFFILIATE)').match({ product_id: 'p1' });
     assert.match(seen[0].text, /"mall" IN \(\$1,\$2\) AND "product_id" = \$3/);
   });
   await test('위험한 식별자는 실행 전에 error (동기 예외 없음)', async () => {

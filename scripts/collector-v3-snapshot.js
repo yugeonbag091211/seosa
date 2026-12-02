@@ -8,7 +8,7 @@
  *   products.json            product_id, mall, keyword, collected_at …
  *   price_history.json       최근 N일 (id, product_id, mall, recorded_at, source)
  *   coupang_calls.json       최근 8일 수집기·기타 호출
- *   adpick_calls.json        최근 8일 외부 호출
+ *   제휴몰.json        최근 8일 외부 호출
  *   targets_by_bucket.json   회전 버킷 0..6 의 대상 (collector_target_page)
  *
  * 외부 API 호출 0회, DB 쓰기 0회. 키셋 페이지(1,000행)로만 읽는다.

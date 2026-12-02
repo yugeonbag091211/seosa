@@ -50,7 +50,7 @@ test('purchase links are opened exactly as the server sent them', () => {
   const urls = [
     'https://link.coupang.com/re/AFFSDP?lptag=AF1234567&pageKey=8082654809&itemId=2000&vendorItemId=95768196637&traceid=V0-153&requestid=20260930&token=31850C%7CGM',
     'https://link.coupang.com/a/hb5vuuKbV6',
-    'https://biz.adpick.co.kr/r4544668',
+    'https://affiliate.example.com/r4544668',
   ];
   for (const u of urls) assert.equal(purchaseTarget(u, '쿠팡').url, u);
   assert.equal(purchaseTarget('javascript:alert(1)', '쿠팡'), null);
@@ -185,5 +185,5 @@ test('autocomplete: only real keywords, spacing-insensitive, prefix first', () =
 test('push stays off and routes to the exact option', () => {
   assert.equal(PUSH_ENABLED, false);
   assert.equal(routeForAlert({ kind: 'big_drop', productId: '1', mall: '쿠팡', vendorItemId: '2', title: '', body: '' }), `/product/${encodeURIComponent('1|쿠팡|2')}`);
-  assert.equal(routeForAlert({ kind: 'big_drop', productId: 'h', mall: 'ADPICK', vendorItemId: '', title: '', body: '' }), `/product/${encodeURIComponent('h|ADPICK')}`);
+  assert.equal(routeForAlert({ kind: 'big_drop', productId: 'h', mall: 'AFFILIATE', vendorItemId: '', title: '', body: '' }), `/product/${encodeURIComponent('h|AFFILIATE')}`);
 });
