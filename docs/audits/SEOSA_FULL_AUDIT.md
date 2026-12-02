@@ -216,7 +216,7 @@ F-01 수정 뒤에도 남는다. 오프라인 재현(상품명은 전부 운영 
 - 최악: `LG 그램 16` **41.8초**.
 - 10초를 넘은 5건은 전부 `X-Seosa-Source: api`(공급자 신규 호출).
   `stale-cache` 응답은 전부 2.8초 이하였다.
-- 공급자 타임아웃은 쿠팡 8초(+간격 대기 1.5초) · ADPICK 15초이고 둘은 병렬이다
+- 공급자 타임아웃은 쿠팡 8초(+간격 대기 1.5초) · 제휴몰 15초이고 둘은 병렬이다
   (`_shop.searchAll` 은 `Promise.all`). 즉 41.8초 중 **최소 25초 이상은 공급자
   호출 밖**에서 쓰였다. 어디인지는 서버 로그가 없어 특정하지 못했다 — F-03 이
   보여준 저장·신뢰도·canonical 경로가 후보다.
@@ -277,10 +277,10 @@ const TODAY_PICKS = ['수영복', '물놀이 용품', '아이스크림', '방수
 | ads-partners.coupang.com | 40 OK |
 | shop2.daumcdn.net | 7 OK |
 | eyoumall.godohosting.com / res.klook.com | 2 OK |
-| **d2iaagr1j041pi.cloudfront.net** (ADPICK `search_img.php`) | **10 × 404** |
+| **d2iaagr1j041pi.cloudfront.net** (제휴몰 `search_img.php`) | **10 × 404** |
 | (연결 실패) | 1 |
 
-= **10 / 60 (16.7%)** 이 죽은 주소다. ADPICK `search_img.php?code=` 는 발급 직후에만
+= **10 / 60 (16.7%)** 이 죽은 주소다. 제휴몰 `search_img.php?code=` 는 발급 직후에만
 열리는 임시 토큰이고, 이 사실은 코드 주석에 이미 실측으로 적혀 있다.
 
 화면은 깨지지 않는다 — 웹은 `document` 캡처링 `error` 리스너가 사진을 숨기고
@@ -389,7 +389,7 @@ og:image·JSON-LD 에만 쓰인다. 핫딜 카드(`api/hotdeals.imageFor`)는 �
  4. 298,000원 rel=0.576 보테가 베네타 iPhone 13 Pro 케이스 with AirPods 홀더
 ```
 
-여섯 건 모두 ADPICK 이고 쿠팡 결과는 0건이다 — 쿠팡 카탈로그가 한글
+여섯 건 모두 제휴몰 이고 쿠팡 결과는 0건이다 — 쿠팡 카탈로그가 한글
 «에어팟» 으로 적혀 있어서 영문 질의가 공급자 단계에서 걸리지 않는다.
 실제로 `에어팟 프로 3` 으로 치면 23건이 제대로 온다.
 
@@ -408,7 +408,7 @@ og:image·JSON-LD 에만 쓰인다. 핫딜 카드(`api/hotdeals.imageFor`)는 �
 의 모든 `link` 를 `api/_affiliate.safeBuyLink` 에 그대로 통과시켰다.
 
 - 빈 링크 **0**, 관문에 막힌 링크 **0**, `vendorItemId` 불일치 **0**
-- 호스트: `link.coupang.com` 172 · `biz.adpick.co.kr` 249 (그 밖 0)
+- 호스트: `link.coupang.com` 172 · `제휴 네트워크 링크` 249 (그 밖 0)
 - 쿠팡 링크 172개가 전부 `/re/AFF*` + SEOSA `lptag` 형식
 - 실제 클릭(리다이렉트 추적)은 하지 않았다 — 파트너스 클릭 통계를 오염시키지 않으려고.
 

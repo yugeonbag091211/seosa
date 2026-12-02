@@ -936,7 +936,7 @@ let KST_LASTMOD_AT = 0;
     const sql = fs.readFileSync(path.join(ROOT, 'supabase', '2026-10-02-seo-sitemap.sql'), 'utf8').replace(/--.*$/gm, '');
     ok(/stable/.test(sql) && /security invoker/.test(sql) && /from public, anon, authenticated/.test(sql) && /to service_role/.test(sql), 'DB 함수: stable · invoker · service_role 만');
     ok(!/\b(delete|update|insert|truncate|drop\s+table|alter\s+table)\b/i.test(sql), '★ 마이그레이션은 아무 행도 바꾸지 않는다');
-    ok(sql.indexOf(`p.lprice >= ${SEO.NOMINAL_PRICE_MIN}`) > -1 && sql.indexOf("'(렌탈|구독)'") > -1 && sql.indexOf("p.mall in ('쿠팡'") > -1,
+    ok(sql.indexOf(`p.lprice >= ${SEO.NOMINAL_PRICE_MIN}`) > -1 && sql.indexOf("'(렌탈|구독)'") > -1 && sql.indexOf("p.mall = '쿠팡'") > -1,
       '★ DB 함수와 JS(isNonPurchaseListing · isRefreshableMall)가 같은 규칙');
   }
 

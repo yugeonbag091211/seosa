@@ -24,7 +24,7 @@ create table if not exists hotdeals (
   id                     bigserial   primary key,
 
   -- 어디서 발견했나
-  source                 text        not null,          -- internal-history | adpick-hotdeal | ...
+  source                 text        not null,          -- internal-history | 제휴몰 핫딜 | ...
   source_external_id     text        not null,          -- source 안에서의 상품 식별자
   mall                   text        not null default '',
 
@@ -130,7 +130,7 @@ comment on column hotdeal_job_state.lock_token is
 --  anon / authenticated 는 어떤 행도 읽거나 쓸 수 없고, 서버가 쓰는
 --  service_role 만 RLS 를 우회한다. 이 두 표는 전부 서버가 만들고 서버가
 --  읽는 값이라 클라이언트가 직접 만질 이유가 없다.
---  (기존 관례: price_job_state · adpick_search_cache · payments · alerts …)
+--  (기존 관례: price_job_state · 제휴몰 · payments · alerts …)
 --
 --  ★ 적용 전/후 접근 계약 — 리뷰어가 직접 확인할 것
 --

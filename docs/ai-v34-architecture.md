@@ -10,7 +10,7 @@
        └─ 서버가 계획을 사용자 말로 재검증 (예산·제외·모델은 사용자 발화가 우선)  _ai-v3-core.js sanitizePlan
             ├─ v3.4: 모순 조건이면 검색하지 않고 되묻는다 (예산 하한>상한, 제조사≠제품라인)
             └─ 검색 계획 → searchCatalog(전략)                                       _ai-v3-catalog.js
-                 ├─ live    : 판매처 searchAll 1회 (기존 쿠팡·ADPICK 리미터·캐시·쿼터 임대 그대로)
+                 ├─ live    : 판매처 searchAll 1회 (기존 쿠팡·제휴몰 리미터·캐시·쿼터 임대 그대로)
                  ├─ keyword : Neon products ILIKE 탐침 (v3.1~v3.3) + v3.4 제외어 NOT ILIKE
                  └─ vector  : v3.4 pgvector HNSW (격리 DB) — 마감시간 1.5초, 실패해도 요청은 계속
                  → 채널별 사전 필터 → 결합(expand 또는 RRF) → SKU·제목 중복 제거 (최대 80)

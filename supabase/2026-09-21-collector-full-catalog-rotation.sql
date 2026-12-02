@@ -3,7 +3,7 @@
 --
 --  상시 추적 대상은 매일 그대로 수집하고, bulk-seed 전용 상품은
 --  product_id|mall 고정 해시 버킷으로 나눠 하루 한 버킷씩 추가한다.
---  기본 7버킷이면 지원 몰(쿠팡·ADPICK) 전체가 7일에 한 번씩 대상이 된다.
+--  기본 7버킷이면 지원 몰(쿠팡·제휴몰) 전체가 7일에 한 번씩 대상이 된다.
 --
 --  2026-09-21 운영 실측:
 --    products 전체        69,722
@@ -36,7 +36,7 @@ as $$
   daily as (
     select e.product_id, e.mall
       from public.collector_eligible_products() e
-     where e.mall in ('쿠팡', 'ADPICK')
+     where e.mall = '쿠팡'
   ),
   rotation as (
     select p.product_id, p.mall
@@ -45,7 +45,7 @@ as $$
       left join daily d
         on d.product_id = p.product_id
        and d.mall = p.mall
-     where p.mall in ('쿠팡', 'ADPICK')
+     where p.mall = '쿠팡'
        and d.product_id is null
        and mod(
              mod(hashtextextended(p.product_id || '|' || p.mall, 0), x.days)

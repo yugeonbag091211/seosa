@@ -232,7 +232,7 @@ save_pct · link · image · item_id · vendor_item_id · collected_at
   productId · productName · productPrice · productUrl · productImage
   discountPrice · isRocket · isFreeShipping
 
-ADPICK 이 주는 것
+제휴몰 이 주는 것
   title · price · commissionlink · photo · cp_code · cp_name
 ```
 
@@ -574,7 +574,7 @@ need = Math.min(2, keyTokens.length)   // 핵심 토큰 2개만 맞으면 통과
 |---|------|-----------|
 | **P0** | 원장의 「기록상 최저」에 **기간도 기록 하한도 없다** | `is_all_time_low = current_price <= min(전체 price_history)`. 뷰가 요구하는 최소 기록은 **2개**(`prev_price IS NOT NULL`). 카드는 `ATL_MIN_POINTS:7` 가드 + 「9일 기록 중 최저」로 기간을 밝히는데, 원장은 하한도 기간도 없이 더 센 말을 한다. 8행 중 6행에 부착 |
 | **P1** | 같은 사실을 **두 자리에서 다른 기준으로** 말함 | 카드 16장 중 9장이 `.pmove`와 `.spark` 양쪽에 값. 「30일 평균보다 31% 높아요」+「▴ 3,710원」 / 「9일 기록 중 최저」+「가격 안정」 |
-| **P1** | meta·약관이 **「쿠팡 전용」이라 선언** | `description`·`og`·`twitter` 3곳 + 약관 본문. 실제로는 ADPICK 제휴몰(SSG·보리보리) 상품이 화면에 나온다. 히어로 문구는 8/30에 고쳤는데 meta는 누락 |
+| **P1** | meta·약관이 **「쿠팡 전용」이라 선언** | `description`·`og`·`twitter` 3곳 + 약관 본문. 실제로는 제휴몰(SSG·보리보리) 상품이 화면에 나온다. 히어로 문구는 8/30에 고쳤는데 meta는 누락 |
 | **P2** | FAB만 **큰 그림자**를 달고 콘텐츠 위에 뜸 | `box-shadow:var(--shadow-lg)`. 5차에서 상자를 다 걷어낸 뒤라 화면에서 가장 무거운 물체가 **보조 기능**이 됨 |
 
 ## P0 — 「기록상 최저」를 데이터가 보증하는 말로 좁혔다

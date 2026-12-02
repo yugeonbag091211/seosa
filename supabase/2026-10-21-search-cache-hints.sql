@@ -2,10 +2,10 @@
 --
 -- ── 왜 ────────────────────────────────────────────────────────────────
 -- scripts/collect-all-prices.js 의 cacheHintQueries 는 아직 못 잡은 상품을 «예전에 그 상품을
--- 돌려준 검색어» 로 다시 찾는다. 지금은 그걸 위해 coupang_search_cache · adpick_search_cache 의
+-- 돌려준 검색어» 로 다시 찾는다. 지금은 그걸 위해 coupang_search_cache · 제휴몰 의
 -- (keyword, items) 를 전부 읽는다. 2026-10-21 Neon 테스트 브랜치에서 잰 텍스트 크기:
 --     coupang_search_cache  3,613행  35.0MB
---     adpick_search_cache   2,607행  16.6MB
+--     제휴몰   2,607행  16.6MB
 -- 회수 패스가 도는 실행마다 약 52MB 가 DB 밖으로 나간다. Neon Free 공용망 전송 한도는
 -- 월 5GB 다(Supabase Free 도 5GB 였고, 그 한도를 넘겨 서비스가 막혔다).
 --
@@ -17,7 +17,7 @@
 --   · 상품 순서 처음 나타난 (keyword, items 안 위치) 순서.
 --   · 검색어    앞뒤 공백을 지운 값, 빈 값 제외, 상품별 중복 제외(처음 나온 순서).
 --   · 쿠팡 상품 ID   items[].productId 를 문자열로.
---   · ADPICK 상품 ID sha256(commissionlink) 16진수 — api/_shop.adpickProductId 와 같다.
+--   · 제휴몰 상품 ID sha256(commissionlink) 16진수 — api/_shop.제휴몰ProductId 와 같다.
 -- 캐시의 «가격» 은 돌려주지 않는다(예전과 같다 — 검색어만 쓴다).
 --
 -- ── 결과 모양 ─────────────────────────────────────────────────────────
@@ -45,14 +45,6 @@ as $$
         case when jsonb_typeof(c.items) = 'array' then c.items else '[]'::jsonb end
       ) with ordinality as e(v, ord)
      where p_mall = '쿠팡'
-    union all
-    select c.keyword, btrim(c.keyword), e.ord,
-           encode(sha256(convert_to(e.v ->> 'commissionlink', 'UTF8')), 'hex')
-      from public.adpick_search_cache c
-      cross join lateral jsonb_array_elements(
-        case when jsonb_typeof(c.items) = 'array' then c.items else '[]'::jsonb end
-      ) with ordinality as e(v, ord)
-     where p_mall = 'ADPICK' and coalesce(e.v ->> 'commissionlink', '') <> ''
   ),
   matched as (
     select h.* from hits h join want w on w.pid = h.pid where h.kw <> ''

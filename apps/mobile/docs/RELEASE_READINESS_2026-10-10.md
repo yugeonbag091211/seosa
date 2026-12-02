@@ -63,7 +63,7 @@
 
 | 등급 | 항목 | 누가 |
 |---|---|---|
-| BLOCKER | 쿠팡 파트너스·ADPICK 네이티브 앱 채널에서 제휴 링크 허용 여부 | Coupang · ADPICK (사용자가 문의) |
+| BLOCKER | 쿠팡 파트너스·제휴몰 네이티브 앱 채널에서 제휴 링크 허용 여부 | Coupang · 제휴몰 (사용자가 문의) |
 | BLOCKER | 정책·고객지원·계정 삭제 API 를 main 에 병합·배포(/privacy·/terms·/support·/api/account/delete 가 지금은 404) | 사용자 (코드는 준비됨, 충돌 2곳은 단순 합치기) |
 | BLOCKER | Apple Developer · Google Play 개발자 계정 | 사용자 (결제) |
 | HIGH | 개인정보처리방침 운영자 확인 4건 | 사용자 |
@@ -106,7 +106,7 @@
 ## 9. 다음에 박유건이 직접 해야 할 것 (순서대로)
 
 1. **운영자 확인 4건 답하기** — Supabase 리전(대시보드 → Project Settings), ImprovMX 처리 국가, 운영 `SENTRY_DSN` 설정 여부, 만 14세 미만 정책
-2. **쿠팡 파트너스·ADPICK 에 앱 채널 제휴 링크 허용 문의**(답을 받기까지 가장 오래 걸릴 수 있다)
+2. **쿠팡 파트너스·제휴몰 에 앱 채널 제휴 링크 허용 문의**(답을 받기까지 가장 오래 걸릴 수 있다)
 3. **브랜치 반영 후 정책 PR 을 main 에 병합·배포** — 아래 «Git 상태» 의 명령으로 원래 브랜치를 앞으로 당긴 뒤, `package.json`(테스트 목록)·`scripts/dev-server.js`(rewrite 목록) 충돌은 양쪽 줄을 모두 남기면 된다. 배포 후 /privacy·/terms·/support 200 확인
 4. **Galaxy 에서 이번 빌드로 실기기 확인** — 특히 AI 입력창 키보드, 이메일 문의 행, 구매 버튼 → 쿠팡 앱
 5. **광고 일정이 잡히면** Apple·Google 계정 결제 → `eas build` → TestFlight · Play 내부/비공개 테스트

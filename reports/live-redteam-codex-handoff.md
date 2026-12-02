@@ -6,7 +6,7 @@
 
 ## 중요 범위 및 해석
 
-- OpenAI Responses API에 실제 유료 호출을 했고 모델은 `gpt-6-luna`였다. 단, 이는 **실제 production commerce 데이터에 대한 live query가 아니다**. 실제 `api/ai.js` handler와 현재 AI/search logic을 로드했지만 상품 검색, 가격, history, 계정/plan/rate limit은 결정적 in-memory fixture/stub으로 제공했다. Supabase/Coupang/Adpick 등 production 읽기·쓰기 요청은 수행하지 않았다.
+- OpenAI Responses API에 실제 유료 호출을 했고 모델은 `gpt-6-luna`였다. 단, 이는 **실제 production commerce 데이터에 대한 live query가 아니다**. 실제 `api/ai.js` handler와 현재 AI/search logic을 로드했지만 상품 검색, 가격, history, 계정/plan/rate limit은 결정적 in-memory fixture/stub으로 제공했다. Supabase/Coupang/제휴몰 등 production 읽기·쓰기 요청은 수행하지 않았다.
 - fixture 가격의 ground truth는 이 테스트 카탈로그에 대해서만 확정된다. 실제 판매가·재고·배송·판매처 정책으로 일반화하면 안 된다.
 - 각 OpenAI request는 실제 응답/usage/status/latency를 JSONL 및 개별 JSON 결과에 기록했다. `api/ai.js` fallback으로 가려던 비-OpenAI 요청은 fetch firewall에서 막혔다. OpenRouter로 전송된 호출은 없다.
 - 최초 pilot과 sandbox fetch error, 재실행, focused repeat, isolated title-injection run이 있어 **전체 비용/호출 합계에는 중복 calibration/재현 호출이 포함**된다. 품질 분모와 비용 분모를 혼동하지 않는다.

@@ -59,7 +59,7 @@ select count(*) filter (where p.lprice < 100)                                   
        count(*) filter (where p.title ~ '(렌탈|구독)')                           as rental,
        count(*) filter (where p.collected_at < now() - interval '10 days')      as stale,
        count(*) filter (where p.link !~* '^https?://')                          as no_link,
-       count(*) filter (where p.mall not in ('쿠팡', 'ADPICK'))                   as dead_mall
+       count(*) filter (where p.mall <> '쿠팡')                   as dead_mall
   from s
   join public.products p on p.product_id = s.product_id;
 
@@ -70,7 +70,7 @@ select count(*) filter (where p.lprice < 100)                                   
 with cand as (
   select p.id, p.product_id, p.mall, nullif(btrim(coalesce(p.vendor_item_id, '')), '') as vid
     from public.products p
-   where p.mall in ('쿠팡', 'ADPICK') and p.lprice >= 100 and coalesce(p.title, '') !~ '(렌탈|구독)'
+   where p.mall = '쿠팡' and p.lprice >= 100 and coalesce(p.title, '') !~ '(렌탈|구독)'
      and p.collected_at >= now() - interval '10 days' and p.link ~* '^https?://'
      and p.product_id ~* '^[0-9a-f]{1,64}$'
 ),
@@ -103,7 +103,7 @@ select p.product_id, p.vendor_item_id,
          filter (where nullif(btrim(coalesce(h.vendor_item_id, '')), '') = nullif(btrim(coalesce(p.vendor_item_id, '')), '')) as current_option_days
   from public.products p
   join public.price_history h on h.product_id = p.product_id and h.mall = p.mall
- where p.mall in ('쿠팡', 'ADPICK') and p.lprice >= 100 and p.collected_at >= now() - interval '10 days'
+ where p.mall = '쿠팡' and p.lprice >= 100 and p.collected_at >= now() - interval '10 days'
    and coalesce(p.title, '') !~ '(렌탈|구독)' and p.link ~* '^https?://' and p.product_id ~* '^[0-9a-f]{1,64}$'
    and nullif(btrim(coalesce(p.vendor_item_id, '')), '') is not null
    and not exists (select 1 from s where s.product_id = p.product_id)

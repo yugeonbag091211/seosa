@@ -187,4 +187,4 @@ git archive <기준 커밋> | tar -x -C /tmp/base
 node scripts/eval-offer-matcher-compare.js --baseline-root /tmp/base --report-out report.json --sample-out audit.json
 ```
 
-`--sample-out` 파일에는 판매 글 제목이 들어간다 — ADPICK 응답 저장 조항 때문에 저장소에 넣지 않는다.
+`--sample-out` 파일에는 판매 글 제목이 들어간다 — 제휴몰 응답 저장 조항 때문에 저장소에 넣지 않는다.

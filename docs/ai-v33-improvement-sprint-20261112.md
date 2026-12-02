@@ -36,7 +36,7 @@ Import: `node scripts/ai-v33-eval/feedback-report.js --responses reports/ai-v33-
 Optional reviews file: one JSONL object per case such as `{"id":"N011","reviewed":true,"verdict":"FAIL","reason":"wrong_model"}` but labels MUST come from independent human-reviewed evidence. Never infer PASS from HTTP 200, card count, or AI self-assessment.
 
 ## What this DOES NOT prove
-- It does not prove more online matches, a new PASS_ONLY uplift, accurate stock, total checkout cost, or actual Coupang/ADPICK live-first success. The 2026-11-10 reused 50-question read-only regression remained **29 PASS / 1 FAIL / 20 UNVERIFIED = 58% strict**, and was a contaminated/reused sample, not independent launch proof.
+- It does not prove more online matches, a new PASS_ONLY uplift, accurate stock, total checkout cost, or actual Coupang/제휴몰 live-first success. The 2026-11-10 reused 50-question read-only regression remained **29 PASS / 1 FAIL / 20 UNVERIFIED = 58% strict**, and was a contaminated/reused sample, not independent launch proof.
 - The v3.3 seller API route still cannot safely run in existing DB-read-only preview, because quota leases/cache need isolated writable state; no bypass was made.
 - `pgvector` (https://github.com/pgvector/pgvector) was reviewed but **not installed**: Neon extension and isolated schema/resources unverified. Do not mutate production DB or make embedding calls for this.
 - `promptfoo` (https://github.com/promptfoo/promptfoo) was reviewed but not installed because existing independent evaluation machinery is already in the repository; adding a second evaluator without a stable oracle would not itself improve actual recommendation quality.

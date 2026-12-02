@@ -67,8 +67,8 @@ comment on column funnel_events.visitor_id is
 --
 --  ★★ 이 표는 지금 «비어 있는 것이 정상» 이다. ★★
 --
---  2026-09-07 조사: 쿠팡 파트너스·ADPICK 어느 쪽도 이 저장소에 전환/정산
---  리포트 API 가 연결돼 있지 않다. api/_adpick.js 의 commissionlink 는 링크일
+--  2026-09-07 조사: 쿠팡 파트너스·제휴몰 어느 쪽도 이 저장소에 전환/정산
+--  리포트 API 가 연결돼 있지 않다. 제거된 제휴 모듈 의 commissionlink 는 링크일
 --  뿐이고 commission 은 «수수료율» 이지 «발생한 수수료» 가 아니다.
 --
 --  그래서 확정 전환을 채울 데이터 출처가 아직 없다. 그럼에도 표를 미리 두는
@@ -87,7 +87,7 @@ comment on column funnel_events.visitor_id is
 --  어느 쪽도 클릭에서 «추정» 하지 않는다.
 create table if not exists conversions (
   id            bigserial   primary key,
-  -- 어디서 확인한 값인가. 'coupang-report' | 'adpick-report' | 'manual'
+  -- 어디서 확인한 값인가. 'coupang-report' | '제휴몰-report' | 'manual'
   source        text        not null,
   -- 그 출처가 준 주문/전환 식별자. 같은 건을 두 번 넣지 않기 위한 키다.
   external_id   text        not null,

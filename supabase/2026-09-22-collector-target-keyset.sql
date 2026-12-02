@@ -82,7 +82,7 @@ create table if not exists collector_eligible_cache (
   -- ★ id 가 왜 필요한가.
   --   수집기는 이 표를 키셋으로 훑는다. 그런데 커서 컬럼은 «유일하고 단조»
   --   여야 한다. product_id 하나만으로는 유일하지 않다 — 같은 product_id 가
-  --   쿠팡과 ADPICK 에 둘 다 있을 수 있고(기본키가 두 컬럼인 이유가 그것이다),
+  --   쿠팡과 제휴몰 에 둘 다 있을 수 있고(기본키가 두 컬럼인 이유가 그것이다),
   --   그 두 행이 페이지 경계에 걸리면 뒤엣것을 통째로 건너뛴다.
   --   PostgREST 에는 (a,b) > (c,d) 행 비교 문법이 없으므로 단일 키를 둔다.
   id           bigserial   primary key,
@@ -243,7 +243,7 @@ as $$
     left join public.collector_eligible_cache e
       on e.product_id = p.product_id
      and e.mall = p.mall
-   where p.mall in ('쿠팡', 'ADPICK')
+   where p.mall = '쿠팡'
      and (p_after_mall is null
           or (p.mall, p.product_id) > (p_after_mall, coalesce(p_after_product_id, '')))
      and (coalesce(p_include_all, false)
