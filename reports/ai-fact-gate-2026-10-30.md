@@ -5,7 +5,7 @@
 - 대상: Draft PR #206, branch `codex/ai-integration-release`
 - Production: 변경하지 않음. 기존 검색 확대 PR #207은 Production에 유지.
 - 이번 변경은 별도 판매처 API 호출·운영 DB 쓰기 없이 테스트함.
-- 실제 GPT 호출: **0**. 실제 쿠팡·ADPICK API 호출: **0**.
+- 실제 GPT 호출: **0**. 실제 쿠팡·제휴몰 API 호출: **0**.
 - 실사용 품질·실제 결제 가격 일치율은 아직 검증되지 않음.
 
 ## 1단계 — 최종 서버 사실 관문
@@ -110,7 +110,7 @@ Collector Regression / Mobile Check 모두 성공으로 확인.
 
 1. `VERCEL_ENV=production` 실행 거부. 원래의 `delete process.env.VERCEL_ENV` 우회 제거.
 2. 양수이며 5달러 이하인 `--max-usd` 비용 한도 필수.
-3. LLM 키, 쿠팡 또는 ADPICK API 키, DB 읽기용 연결 정보가 없으면 검증을 시작하지 않음.
+3. LLM 키, 쿠팡 또는 제휴몰 API 키, DB 읽기용 연결 정보가 없으면 검증을 시작하지 않음.
 4. `SEOSA_DB_READONLY=1` 설정 및 DB Guard 활성화 확인.
 5. 가격을 모르는 OpenAI 모델이면 비용 보증 불가로 중지.
 6. 계산 가능한 모델 추정 사용료가 상한에 도달하면 남은 질문 실행 중단.

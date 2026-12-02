@@ -9,8 +9,8 @@
 
 | 항목 | 현재 |
 |---|---|
-| `products` 식별 | `UNIQUE (product_id, mall)` — «상품 1개당 1행». 쿠팡 `product_id` = 쿠팡 productId, ADPICK `product_id` = `sha256(commissionlink)`, `mall` = `'쿠팡'` / `'ADPICK'`(+ `mall_label` = 제휴몰 이름) |
-| `vendor_item_id` | products 에서는 «바뀌는 속성»(쿠팡 `collapseOptions` 가 productId 당 최저가 옵션 1건). ADPICK 은 항상 빈 값 |
+| `products` 식별 | `UNIQUE (product_id, mall)` — «상품 1개당 1행». 쿠팡 `product_id` = 쿠팡 productId, 제휴몰 `product_id` = `sha256(commissionlink)`, `mall` = `'쿠팡'` / `'제휴몰'`(+ `mall_label` = 제휴몰 이름) |
+| `vendor_item_id` | products 에서는 «바뀌는 속성»(쿠팡 `collapseOptions` 가 productId 당 최저가 옵션 1건). 제휴몰 은 항상 빈 값 |
 | `price_history` | `UNIQUE (product_id, mall, vendor_item_id, recorded_date)` — 옵션별 이력. products 와는 `(product_id, mall)` 로 이어진다 |
 | 기존 dedupe | `_search.dedupeItems` — `product_id|mall` 만. 제목으로 합치지 않는다 |
 | 기존 grouping | 핫딜만 `_hotgroup.groupOffers`(대표와만 비교 + `_identity` tier A + 5중 관문). 판매처 교차 가격비교 그룹은 없었다 |
@@ -88,7 +88,7 @@ region · bundle(none/bundle/gift/body_only) · included · accessory/accessoryT
 
 10/10 killed. 작업 트리는 변경되지 않았다.
 
-### 운영 데이터 (read-only, products 71,207행 SELECT — 쿠팡 23,613 · ADPICK 47,594)
+### 운영 데이터 (read-only, products 71,207행 SELECT — 쿠팡 23,613 · 제휴몰 47,594)
 
 | 항목 | 값 |
 |---|---|
@@ -110,7 +110,7 @@ region · bundle(none/bundle/gift/body_only) · included · accessory/accessoryT
   숨은 옵션(사이즈·색 선택)을 알 수 없다 — 그래서 의류·휴대폰은 색·용량을 반드시 요구하고, 값이 두 배 넘게
   벌어지면 REVIEW 로 돌린다.
 
-운영 제목 원문은 저장소에 넣지 않았다(ADPICK 응답 저장 조항). `--sample-out` 으로 로컬에서 재현한다.
+운영 제목 원문은 저장소에 넣지 않았다(제휴몰 응답 저장 조항). `--sample-out` 으로 로컬에서 재현한다.
 
 ## 4. 한계 (알고 둔 것)
 

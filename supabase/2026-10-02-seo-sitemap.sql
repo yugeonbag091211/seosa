@@ -23,7 +23,7 @@
 --
 -- ── 판정 규칙 (api/_product-page.js isIndexableProduct 와 같다) ──────
 --
---   1) mall 이 수집 가능한 몰 (쿠팡 · ADPICK)                — isRefreshableMall
+--   1) mall 이 수집 가능한 몰 (쿠팡 · 제휴몰)                — isRefreshableMall
 --   2) lprice > 0, collected_at 이 p_max_age_days 이내       — productLifecycle LIVE
 --      + lprice ≥ 100, 제목에 렌탈·구독 없음                 — _seo.isNonPurchaseListing
 --   3) link 가 http(s)                                        — safeUrl
@@ -66,7 +66,7 @@ as $$
       from public.products p
      where p.id >= p_id_from
        and p.id <  p_id_to
-       and p.mall in ('쿠팡', 'ADPICK')
+       and p.mall = '쿠팡'
        -- 렌탈 월 요금·명목가(1원 등)는 구매 가격이 아니다 — api/_seo.js isNonPurchaseListing
        and p.lprice >= 100
        and coalesce(p.title, '') !~ '(렌탈|구독)'

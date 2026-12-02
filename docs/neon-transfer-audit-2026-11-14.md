@@ -28,7 +28,7 @@
 ### 2-1. 수집기 상태 행 `price_job_state.last_result` — 확인됨, 하루 ≈100~150 MB
 
 - 크기: **1,697,300 B** (10-21 447 KB → 4배). 그중 `malls` 1.675 MB:
-  ADPICK `collectorAttempted` 962,625 B(12,835키) · `collectorCovered` 415,125 B · 쿠팡 `collectorAttempted` 172,029 B.
+  제휴몰 `collectorAttempted` 962,625 B(12,835키) · `collectorCovered` 415,125 B · 쿠팡 `collectorAttempted` 172,029 B.
 - 읽는 곳: `collect-all-prices.js` `loadState`(매 실행) + `releaseLock`(잠금을 잡은 실행) + `markV3Kill`,
   `collect-volatile-prices.js` `loadState` + `writeSlot`(×2) + `releaseLock`.
 - 실제 실행 수(gh run list): daily-prices **11-12 40회 · 11-13 24회**(예약 + 이어 붙이기), volatile 6~7회/일.
@@ -56,7 +56,7 @@
 
 | # | 파일 | 바꾼 것 | 기대 절감 |
 |---|---|---|---|
-| 1 | `scripts/collect-all-prices.js` | `loadStateHead()` 로 몇 바이트(잠금·대상 서명·ADPICK 상태·재확인 원장, JSON 경로)만 먼저 읽고 `idleRunReason()` 이 «잠금 충돌 / 오늘 완료»면 끝. 그다음 하루 사용량 count 2회로 «두 제공자 예산 소진»이면 끝. 그 밖에만 예전 `loadState` 전체 경로 | 할 일 없는 실행 1회당 1.7~3.4 MB → ≈0.3 KB. 실행 수 기준 **하루 60~120 MB** |
+| 1 | `scripts/collect-all-prices.js` | `loadStateHead()` 로 몇 바이트(잠금·대상 서명·제휴몰 상태·재확인 원장, JSON 경로)만 먼저 읽고 `idleRunReason()` 이 «잠금 충돌 / 오늘 완료»면 끝. 그다음 하루 사용량 count 2회로 «두 제공자 예산 소진»이면 끝. 그 밖에만 예전 `loadState` 전체 경로 | 할 일 없는 실행 1회당 1.7~3.4 MB → ≈0.3 KB. 실행 수 기준 **하루 60~120 MB** |
 | 2 | `scripts/collect-volatile-prices.js` | `volatileFastPath()` — 잠금 충돌 · 이미 처리된 슬롯 · 창 밖 감시(놓친 슬롯 없음)는 요약만 읽고 끝. 슬롯을 맡거나 MISSED 를 표시(쓰기)할 때만 예전 경로 | 재확인 1회당 3.4 MB → ≈0.3 KB (슬롯을 맡는 하루 2회는 그대로) |
 | 3 | `api/hotdeals.js` | 판정 스캔 열을 `id, product_id, mall, price, recorded_at, vendor_item_id, item_id` 로(`title`·`link`·`recorded_date` 제외). 직전 관측 RPC 도 같은 열만(`rpc().select()`). 옵션 열이 둘 다 빈 행만 id 로 link 를 다시 읽고(최근 9일 72,000행 중 0행), 화면 카드(≤limit)의 원장 title·link 만 따로 읽는다 | 운영 원장 실측(11-14): 오늘치 와이어 2.84 MB → 1.14 MB, 직전 관측 JSON 3.47 MB → 1.49 MB — 요청당 ≈5.6 MB → ≈2.3 MB (**−60%**) |
 | 4 | `api/hotdeals.js` | `loadTodayDropsMemo()` — 같은 인스턴스에서 원장으로 만든 목록(canonical 묶기 «전»)을 60초 재사용, 동시 요청은 한 번을 같이 기다림. canonical 묶기는 요청마다 그대로(롤백 스위치 즉시 반영). `HOME_DROP_MEMO_MS=0` 이면 끔 | 따뜻한 인스턴스의 반복 방문은 0 MB |

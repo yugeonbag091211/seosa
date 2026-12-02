@@ -53,7 +53,7 @@
 --    (유효 가격 13,763행, 0원·음수 0건). 지금 규칙에서는 다시는 갱신되지
 --    않으므로 그 값이 그대로 굳는다.
 --  이 둘은 카탈로그 확대 정책의 문제이지 이 함수의 버그가 아니다.
---  바꿀 때는 쿠팡/ADPICK 호출 예산을 먼저 계산하고 바꿀 것.
+--  바꿀 때는 쿠팡/제휴몰 호출 예산을 먼저 계산하고 바꿀 것.
 
 -- ★ products 와 조인한다 — 카탈로그에 «지금 있는» 상품만 대상이다.
 --   price_history 에는 카탈로그에서 사라진 상품의 이력이 남아 있다
@@ -80,4 +80,4 @@ notify pgrst, 'reload schema';
 -- ── 확인 ───────────────────────────────────────────────────────────
 --  select count(*) from collector_eligible_products();          -- 2026-09-20: 2965
 --  select mall, count(*) from collector_eligible_products()
---   group by mall;                                              -- 쿠팡 1838 / ADPICK 1127
+--   group by mall;                                              -- 쿠팡 1838 / 제휴몰 1127

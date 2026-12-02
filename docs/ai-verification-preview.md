@@ -67,9 +67,9 @@ node scripts/verify-ai-live.js --env .env.local --out reports/live.json
 ```
 
 - `api/ai.js` 핸들러를 **그대로** 불러 쓴다. 네트워크로 Vercel 에 가지 않으므로 SSO 가 필요 없다.
-- LLM·쿠팡·ADPICK 호출은 **실제** 다. 비용과 공급자 쿼터를 쓴다. `npm test` 에는 넣지 않았다.
+- LLM·쿠팡·제휴몰 호출은 **실제** 다. 비용과 공급자 쿼터를 쓴다. `npm test` 에는 넣지 않았다.
 - `SEOSA_DB_READONLY=1` 을 스스로 설정하고, 그 없이는 실행하지 않는다.
-- `--delay`(기본 7500ms) — ADPICK 간격 제한·쿠팡 분당 창 때문에 붙여 던지면 두 번째 질문부터
+- `--delay`(기본 7500ms) — 제휴몰 간격 제한·쿠팡 분당 창 때문에 붙여 던지면 두 번째 질문부터
   검색이 SKIP 된다(실측).
 
 ### Mode B 에서 돌지 않는 것 (실측 2026-10-23)
@@ -86,7 +86,7 @@ node scripts/verify-ai-live.js --env .env.local --out reports/live.json
 2. 운영자가 판단해 `SEOSA_DB_READONLY_RPC=coupang_acquire_v2` 로 **그 하나만** 허용한다.
    운영 쿼터 카운터에 쓰기가 생기고 호출 한 칸을 쓴다. 상품 원장에는 쓰지 않는다.
 
-ADPICK 경로는 Mode B 에서 그대로 돈다(간격을 띄우면).
+제휴몰 경로는 Mode B 에서 그대로 돈다(간격을 띄우면).
 
 ## Mode A — Preview 배포를 격리하기
 
@@ -98,7 +98,7 @@ Preview 를 운영과 분리하는 것은 **Vercel 환경변수 scope** 로 한�
    - Supabase 경로: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
    - Neon 경로: `SEOSA_DB_BACKEND=neon`, `SEOSA_NEON_EXPERIMENTAL=1`, 그 분기의 연결 문자열
    - `SEOSA_NEON_PRODUCTION_APPROVED` 는 **설정하지 않는다**.
-3. 공급자 키는 Preview 전용 값이 있으면 그것을 쓴다. 없으면 쿠팡·ADPICK 호출이 운영과 같은
+3. 공급자 키는 Preview 전용 값이 있으면 그것을 쓴다. 없으면 쿠팡·제휴몰 호출이 운영과 같은
    쿼터를 쓴다는 것을 알고 호출 수를 제한한다.
 4. 첫 검색 한 건 뒤에 행 수 변화를 **그 분기에서** 확인한다. 운영 테이블의 행 수는 변하지 않아야 한다.
 5. Preview 접근 인증은 운영자 본인의 정상 권한으로 한다. SSO 보호를 우회하지 않는다.

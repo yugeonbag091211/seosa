@@ -75,7 +75,7 @@ IDENTITY_SHADOW_ENABLED=true node scripts/run-offer-identity-shadow.js --dry-run
 
 | 항목 | 값 |
 |---|---|
-| source products | 71,207 (쿠팡 23,613 · ADPICK 47,594) |
+| source products | 71,207 (쿠팡 23,613 · 제휴몰 47,594) |
 | parse 실패 | 0 |
 | 후보 쌍 판정 | MATCH 536 · REVIEW 3,771 · NO_MATCH 78,223 (비교 82,530) |
 | 그룹 (저장 대상, ≥2인) | 403 |

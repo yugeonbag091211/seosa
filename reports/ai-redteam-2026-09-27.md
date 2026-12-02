@@ -4,7 +4,7 @@
 
 - 기준 커밋: `origin/main` / PR #105 병합본 `45f737db3f7fffc0a7c1f86fee8b0e2ece428b58`
 - 작업 브랜치: `codex/ai-redteam-2026-09-27`
-- 운영 Vercel, Supabase, Coupang, ADPICK에는 연결하거나 쓰기 요청을 보내지 않았다. Production 배포와 main 병합도 하지 않았다.
+- 운영 Vercel, Supabase, Coupang, 제휴몰에는 연결하거나 쓰기 요청을 보내지 않았다. Production 배포와 main 병합도 하지 않았다.
 - 실제 모델 응답은 호출하지 않았다. 파이프라인 테스트의 OpenRouter 응답, 쇼핑 검색, `price_history` 조회는 로컬 fixture이며 외부 API 호출 비용은 `$0`이다.
 
 ## 기존 테스트가 검증하는 경로
@@ -37,14 +37,14 @@
 
 ## PR #106 후속 대화와 검색 호출 보강
 
-- 로컬 코드에서 확인한 쿠팡·ADPICK 경로는 둘 다 검색어 키 기준 6시간 서버 캐시를 먼저 읽는다. 캐시 payload는 공급자 응답을 통해 만들어지고, 쿠팡 `productId`와 `vendorItemId`가 보존된다. `price_history`는 과거 관측이며 현재 가격의 대체 근거가 아니므로 재사용하지 않는다. Supabase 운영 데이터는 읽거나 쓰지 않았다.
+- 로컬 코드에서 확인한 쿠팡·제휴몰 경로는 둘 다 검색어 키 기준 6시간 서버 캐시를 먼저 읽는다. 캐시 payload는 공급자 응답을 통해 만들어지고, 쿠팡 `productId`와 `vendorItemId`가 보존된다. `price_history`는 과거 관측이며 현재 가격의 대체 근거가 아니므로 재사용하지 않는다. Supabase 운영 데이터는 읽거나 쓰지 않았다.
 - `이 중에서 가장 싼 것`과 일반 후속 질문은 이전의 명확한 **사용자 검색 요청**으로만 검색어를 연결한다. 첫 상세 페이지 질문처럼 대화가 없을 때는 브라우저 문맥에서 `productId`, `vendorItemId`, 상품명만 selector로 읽어 기존 서버 검색 경로를 호출하고, 서버 응답의 미압축 옵션 집합에서 ID 쌍이 정확히 한 건 일치할 때만 사용한다. 브라우저 가격·정가·할인·이력은 여전히 근거로 쓰지 않는다. 같은 productId의 다른 vendorItemId, 검색 차단, 또는 ID 미확인 시 상품을 선택하지 않는다.
 - `아까 추천한 그 제품`은 assistant 대화 문장이나 브라우저 상품 목록을 추천 이력으로 신뢰하지 않는다. 서버가 이전 응답의 실제 ranked top 상품에서 `productId + vendorItemId + 검색어`를 뽑아 기존 서버 전용 서명 키(AUTH_SECRET, 없으면 SUPABASE_SECRET_KEY에서 파생)로 24시간 유효한 HMAC reference를 발급한다. 프론트는 이 opaque reference만 다음 요청에 돌려주며, 서버는 서명·만료를 확인한 뒤 같은 검색어의 `api|cache` 원본 옵션 집합에서 ID 쌍을 다시 일치시킨다. 참조가 없거나 변조됐거나 정확한 옵션이 현재 검색 결과에 없으면 임의 후보를 고르지 않는다. 이전 대화는 DB에 저장하지 않는다.
-- AI 가격 답변에서는 항목별 `_source=api|cache`만 현재 가격 근거로 허용한다. `stale-cache`만 있으면 상품·가격을 답변 근거에서 제외한다. 쿠팡이 stale-cache이거나 차단돼도 ADPICK에 신선한 API 응답이 있으면 그 항목만 남긴다. 따라서 API가 차단되거나 호출 한도를 다 써서 stale 값만 남는 경우 과거 값을 오늘 가격으로 올리지 않는다.
+- AI 가격 답변에서는 항목별 `_source=api|cache`만 현재 가격 근거로 허용한다. `stale-cache`만 있으면 상품·가격을 답변 근거에서 제외한다. 쿠팡이 stale-cache이거나 차단돼도 제휴몰에 신선한 API 응답이 있으면 그 항목만 남긴다. 따라서 API가 차단되거나 호출 한도를 다 써서 stale 값만 남는 경우 과거 값을 오늘 가격으로 올리지 않는다.
 
 ### AI 요청당 외부 검색 호출 — 로컬 fixture replay
 
-아래 “수정 전”은 패치 전 `_intent.classify`가 내던 검색어(`이 중에서…`는 이전 검색어, `아까 추천한 상품`은 해당 문구, `그 제품…`은 `제품`)와 공급자별 exact-query 6시간 캐시를 같은 로컬 fixture에 replay한 값이다. 실제 운영 요청/공급자 호출 측정이 아니다. “수정 후”는 실제 handler에 local server-cache fixture를 연결해 센 공급자 검색 경계 mock 횟수다. 각 칸은 `쿠팡 / ADPICK` 외부 검색 수다.
+아래 “수정 전”은 패치 전 `_intent.classify`가 내던 검색어(`이 중에서…`는 이전 검색어, `아까 추천한 상품`은 해당 문구, `그 제품…`은 `제품`)와 공급자별 exact-query 6시간 캐시를 같은 로컬 fixture에 replay한 값이다. 실제 운영 요청/공급자 호출 측정이 아니다. “수정 후”는 실제 handler에 local server-cache fixture를 연결해 센 공급자 검색 경계 mock 횟수다. 각 칸은 `쿠팡 / 제휴몰` 외부 검색 수다.
 
 | AI 요청 | 수정 전 fixture replay | 수정 후 handler fixture |
 |---|---:|---:|
@@ -54,9 +54,9 @@
 | `그 제품 지금 사도 돼?` | 1 / 1 | 0 / 0 |
 | **4회 대화 합계** | **3 / 3** | **1 / 1** |
 
-세 후속 질문은 `3/3`개 성공했고, 캐시가 있는 대화에서 공급자 호출은 공급자별 `3 → 1`회로 줄었다. `searchAll`/서버 캐시 조회는 네 요청 모두에서 실행되지만 외부 검색은 최초 cache miss에만 발생했다. 운영에서는 두 캐시 TTL이 끝났거나 캐시가 없으면 기존 quota gate를 거쳐 공급자 호출을 시도하며, 차단/한도 소진으로 stale 값만 돌아오면 현재가 응답은 거부한다. 이번 횟수는 전부 로컬 모의 값이고 실제 Coupang·ADPICK 호출은 0회다.
+세 후속 질문은 `3/3`개 성공했고, 캐시가 있는 대화에서 공급자 호출은 공급자별 `3 → 1`회로 줄었다. `searchAll`/서버 캐시 조회는 네 요청 모두에서 실행되지만 외부 검색은 최초 cache miss에만 발생했다. 운영에서는 두 캐시 TTL이 끝났거나 캐시가 없으면 기존 quota gate를 거쳐 공급자 호출을 시도하며, 차단/한도 소진으로 stale 값만 돌아오면 현재가 응답은 거부한다. 이번 횟수는 전부 로컬 모의 값이고 실제 Coupang·제휴몰 호출은 0회다.
 
-- 새 회귀 테스트는 productId는 같고 `vendorItemId`가 다른 옵션 둘을 캐시에 둬 매 요청의 `price_history` 키를 검사한다. 위조된 브라우저 가격·이력은 응답 프롬프트에 들어가지 않는다. stale-only 및 stale Coupang + fresh ADPICK 혼합 결과도 각각 검증한다.
+- 새 회귀 테스트는 productId는 같고 `vendorItemId`가 다른 옵션 둘을 캐시에 둬 매 요청의 `price_history` 키를 검사한다. 위조된 브라우저 가격·이력은 응답 프롬프트에 들어가지 않는다. stale-only 및 stale Coupang + fresh 제휴몰 혼합 결과도 각각 검증한다.
 - 추가된 상세 페이지 첫 질문 fixture에서는 cache miss 때 기존 `searchAll` 경계를 공급자별 1회씩 호출하고, 요청 옵션이 서버의 원본 결과와 일치할 때만 현재가를 내보낸다. 같은 키의 cache hit 직전 추천 재확인은 추가 공급자 호출 `0 / 0`이며, `price_history` key 하나만 직전 top의 `productId + vendorItemId`와 일치한다. 옵션 불일치·차단·누락 또는 변조된 reference는 전부 후보를 비운다.
 - Supabase `products`의 오래된 현재가 필드를 추가 경로로 읽지 않았다. 서버의 공식 검색 응답 캐시가 이미 현재 조회용 경로이고, `price_history`는 이력 전용이기 때문이다. ID/옵션 동일성은 검색 payload에서 이어지는 `productId + vendorItemId` 조합으로 확인한다.
 

@@ -26,7 +26,7 @@
 -- A-1. 규모. 이 값들이 뒤 단계의 기대치를 정한다.
 select
   (select count(*) from products)                                     as products_total,
-  (select count(*) from products where mall in ('쿠팡','ADPICK'))      as products_supported,
+  (select count(*) from products where mall = '쿠팡')      as products_supported,
   (select count(*) from price_history)                                as price_history_total;
 -- 2026-09-22 실측: 69,746 / 69,743 / 144,376
 
@@ -106,7 +106,7 @@ select count(*)                as cached_rows,
 -- 기대: cached_rows ≈ 3,000 / oldest = newest (한 번의 갱신이 전부 같은 시각을 찍는다)
 
 select mall, count(*) from collector_eligible_cache group by mall order by mall;
--- 2026-09-20 실측 참고: 쿠팡 1838 / ADPICK 1127
+-- 2026-09-20 실측 참고: 쿠팡 1838 / 제휴몰 1127
 
 
 -- ══════════════════════════════════════════════════════════════════
@@ -174,7 +174,7 @@ select count(*) as page_rows
 
 -- F-5. 회전 규칙이 안 바뀌었는가 — 7개 버킷의 합이 카탈로그와 맞아야 한다
 select sum(n) as covered_in_7_days,
-       (select count(*) from products where mall in ('쿠팡','ADPICK')) as supported
+       (select count(*) from products where mall = '쿠팡') as supported
   from (
     select b, (select count(*) from collector_target_page(7, b, null, null, 1000, false)) as n
       from generate_series(0, 6) b

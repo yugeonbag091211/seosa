@@ -46,7 +46,7 @@ Actual GPT calls: **0**. Actual AI API spend: **$0.00**. Offline tests recorded 
 
 The new Preview is behind Vercel Deployment Protection. A request to create a temporary share link that would allow anyone with the link to access the Preview for 23 hours was rejected by automatic approval review because it would widen access. No alternate protection bypass was attempted. The normal browser inspection also stopped when Computer Use could not establish the current browser URL with sufficient confidence to enforce policy.
 
-Therefore, live GPT, actual Coupang/ADPICK search, option/price correctness, live follow-up behavior, and actual API usage/cost are unverified. The PR must stay Draft and Production must not be updated until an authorized, normally authenticated Preview session or another approved access method permits the E2E checks.
+Therefore, live GPT, actual Coupang/제휴몰 search, option/price correctness, live follow-up behavior, and actual API usage/cost are unverified. The PR must stay Draft and Production must not be updated until an authorized, normally authenticated Preview session or another approved access method permits the E2E checks.
 
 ## Scheduled price collection and email
 

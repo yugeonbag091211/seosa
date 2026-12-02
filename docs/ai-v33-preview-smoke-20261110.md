@@ -40,6 +40,6 @@
 - 개발 PC의 완전한 로컬 원본: `reports/ai-v33-readonly-preview-20261110/smoke10-2558604.jsonl`, 동일 접두어 `-graded.jsonl` 및 `-graded-summary.json`.
 - 담당 코드: `api/_ai-v3-catalog.js`, `api/_ai-v3-core.js`, `api/_ai-v3-route.js`.
 - 제품 API 연동 여부를 증명할 출처/제한 로그가 없으므로, 이 결과로 실시간 우선 검색의 실제 FAIL 감소를 주장하면 안 된다.
-- 별도 독립 Preview 환경에서 공급자 quota lease를 안전하게 사용하도록 분리한 뒤 실제 쿠팡·ADPICK API 검색 및 paired DB-first/live-first 비교가 다음 단계다.
+- 별도 독립 Preview 환경에서 공급자 quota lease를 안전하게 사용하도록 분리한 뒤 실제 쿠팡·제휴몰 API 검색 및 paired DB-first/live-first 비교가 다음 단계다.
 
 **Production 배포는 진행하지 않음.** v3.3 PR은 Draft이고 feature flag는 기본 꺼짐 상태로 유지.
