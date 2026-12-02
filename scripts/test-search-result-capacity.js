@@ -2,8 +2,8 @@
 
 /**
  * Expanded result-capacity regression.  No real marketplace/API/DB calls.
- * Verifies that a single combined search can expose all 10 Coupang + 20
- * ADPICK slots and that a fresh AI search can inspect/display 12, without
+ * Verifies that a single search can expose all 10 active provider slots
+ * and that the AI can inspect/display 12 mocked catalogue candidates, without
  * violating the one-product-card follow-up behavior tested elsewhere.
  */
 const assert = require('node:assert/strict');
@@ -37,10 +37,10 @@ const originalSearchAll = shop.searchAll;
 shop.searchAll = async (keyword, options = {}) => {
   requests.push({
     keyword, source: options.coupangOpts && options.coupangOpts.source,
-    coupangLimit: options.coupangLimit, adpickLimit: options.adpickLimit
+    coupangLimit: options.coupangLimit
   });
   if (options.coupangOpts && options.coupangOpts.source === 'search') {
-    const requested = (options.coupangLimit || 6) + (options.adpickLimit || 10);
+    const requested = (options.coupangLimit || 6);
     const items = all.slice(0, requested);
     return { items, allItems: items, from: 'api', blocked: false, failed: false };
   }
@@ -64,10 +64,9 @@ const search = require('../api/search');
   await search({ method: 'GET', headers: {}, query: { keyword: KEYWORD } }, response);
   assert.equal(status, 200, 'search endpoint must succeed');
   assert.ok(Array.isArray(result), 'search endpoint must retain array response contract');
-  assert.equal(result.length, 30, 'one search should show all 10 + 20 matching provider results');
+  assert.equal(result.length, 10, 'one search should show all 10 matching provider results');
   assert.equal(requests.length, 1, 'one HTTP search must not trigger repeated searchAll calls');
   assert.equal(requests[0].coupangLimit, 10, 'Coupang per-request limit must stay <= 10');
-  assert.equal(requests[0].adpickLimit, 20, 'ADPICK per-request limit must stay <= 20');
 
   const before = requests.length;
   const reply = await H.ask({ question: '무선 이어폰 추천해 줘' }, {
@@ -79,7 +78,6 @@ const search = require('../api/search');
     'one AI search must not trigger extra searchAll calls');
   assert.equal(requests.at(-1).source, 'ai');
   assert.equal(requests.at(-1).coupangLimit, 10);
-  assert.equal(requests.at(-1).adpickLimit, 20);
   assert.equal(reply.searches, 1, 'mocked shopping search must run once');
   assert.equal((reply.body.items || []).length, 12,
     'AI should expose 12 identity-gated candidates for a broad first-turn request');
@@ -87,5 +85,5 @@ const search = require('../api/search');
     'additional cards may not be unrelated merchandise');
   assert.equal(H.counters.external, 0, 'no real marketplace calls');
   assert.equal(H.counters.dbWrites, 0, 'no production DB writes');
-  console.log('SEARCH_CAPACITY_PASS: web 30 cards, AI first turn 12 cards, 1 combined provider search each, external 0, DB writes 0');
+  console.log('SEARCH_CAPACITY_PASS: web 10 cards, AI first turn 12 cards, 1 combined provider search each, external 0, DB writes 0');
 })().catch(err => { console.error('SEARCH_CAPACITY_FAIL', err); process.exitCode = 1; });

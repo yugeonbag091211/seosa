@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /**
  * Offline tests for *browser-reported* click channel evidence.
@@ -54,7 +56,7 @@ check(classify(valid)==='SEOSA2026','configured Coupang search click is labeled'
 check(classify({...valid,source:'product'})==='SEOSA2026','future product-page clicks can be labeled');
 check(classify({...valid,source:'hotdeal'})==='SEOSA2026','future hotdeal clicks can be labeled');
 check(classify({...valid,source:'no-such-source'})==='','unknown click source is not labeled');
-check(classify({...valid,mall:'ADPICK'})==='','other merchants not labeled');
+check(classify({...valid,mall:'TEST_MALL'})==='','other merchants not labeled');
 check(classify({...valid,event:'radar_save'})==='','only purchase-link click events labeled');
 check(classify({...valid,channelSubId:'FAKE2026'})==='','arbitrary browser SUBID discarded');
 delete process.env.COUPANG_CHANNEL_SUBID;
@@ -81,7 +83,7 @@ process.env.COUPANG_CHANNEL_SUBID = 'SEOSA2026';
     source:'search',sub_id:'SEOSA2026'});
   eventRows.push({event:'affiliate_click',product_id:'PID-2',mall:'쿠팡',price:45000,
     source:'hotdeal',sub_id:''});
-  eventRows.push({event:'affiliate_click',product_id:'PID-3',mall:'ADPICK',price:20000,
+  eventRows.push({event:'affiliate_click',product_id:'PID-3',mall:'TEST_MALL',price:20000,
     source:'product',sub_id:''});
   eventRows.push({event:'buy_wait_watch_view',product_id:'PID-1',mall:'쿠팡',price:299000,
     source:'product',sub_id:''});
@@ -94,7 +96,7 @@ process.env.COUPANG_CHANNEL_SUBID = 'SEOSA2026';
   check(observed.basis==='browser_unverified'
     && observed.byChannel.SEOSA2026===1 && observed.bySource.search===1,
     'admin report distinguishes client-observed channel clicks');
-  check(report.byMall['쿠팡']===2 && report.byMall['ADPICK']===1,
+  check(report.byMall['쿠팡']===2 && report.byMall['TEST_MALL']===1,
     'legacy affiliate click totals preserved');
   check(report.gmv===null && report.commissionRevenue===null
     && report.conversionsPending === true,

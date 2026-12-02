@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * 2026-09-13 전수 감사 후속 — 남은 P2 세 건의 회귀 고정. 외부 호출 0회 · 운영 DB 0회.
@@ -83,18 +85,18 @@ function callHandler(handler, req) {
       mall: '쿠팡', productId: `c${i}`, title: `소니 WH-CH730N 노이즈 캔슬링 헤드폰 쿠팡 ${i}`
     }));
     const adpick = [
-      { mall: 'ADPICK', productId: 'a0', title: '[해외] 소니 FX3 카메라 케이지' },
-      { mall: 'ADPICK', productId: 'canonical', title: '소니 WH-CH730N 노이즈캔슬링 블루투스 헤드폰' },
-      { mall: 'ADPICK', productId: 'a2', title: '소니 WH-CH730N 공식대리점 헤드폰' },
-      { mall: 'ADPICK', productId: 'a3', title: '소니 WH-CH730N 무선 헤드폰' }
+      { mall: 'TEST_MALL', productId: 'a0', title: '[해외] 소니 FX3 카메라 케이지' },
+      { mall: 'TEST_MALL', productId: 'canonical', title: '소니 WH-CH730N 노이즈캔슬링 블루투스 헤드폰' },
+      { mall: 'TEST_MALL', productId: 'a2', title: '소니 WH-CH730N 공식대리점 헤드폰' },
+      { mall: 'TEST_MALL', productId: 'a3', title: '소니 WH-CH730N 무선 헤드폰' }
     ];
     const ordered = realShop.orderAiSearchCandidates(q, coupang, adpick);
     const first8 = ordered.slice(0, 8);
     assert.equal(first8.some(x => x.productId === 'canonical'), true);
     assert.ok(first8.findIndex(x => x.productId === 'canonical') < 4,
-      '정확한 ADPICK 동일상품은 source-order 9번째가 아니라 앞 후보 창에 들어와야 한다');
+      '정확한 TEST_MALL 동일상품은 source-order 9번째가 아니라 앞 후보 창에 들어와야 한다');
     assert.equal(ordered[0].mall, '쿠팡');
-    assert.equal(ordered[1].mall, 'ADPICK');
+    assert.equal(ordered[1].mall, 'TEST_MALL');
   });
   let searchImpl = null;
   inject('api/_shop.js', Object.assign({}, realShop, {
@@ -103,7 +105,7 @@ function callHandler(handler, req) {
   }));
   const search = require('../api/search');
 
-  await check('searchAll: 쿠팡·ADPICK 둘 다 응답하지 못하면 failed=true', async () => {
+  await check('searchAll: 쿠팡·TEST_MALL 둘 다 응답하지 못하면 failed=true', async () => {
     searchImpl = null;
     const r = await realShop.searchAll('로지텍 마우스', { coupangLimit: 10 });
     assert.equal(r.items.length, 0);
@@ -127,7 +129,7 @@ function callHandler(handler, req) {
     searchImpl = async () => ({
       items: [{ title: '로지텍 G304 무선 마우스', lprice: 39000, mall: '쿠팡', productId: '101',
         link: 'https://www.coupang.com/vp/products/101?vendorItemId=202', _source: 'api' }],
-      errors: ['ADPICK 예외: timeout'], from: 'api', blocked: false, mismatch: false, failed: false
+      errors: ['TEST_MALL 예외: timeout'], from: 'api', blocked: false, mismatch: false, failed: false
     });
     const r = await callHandler(search, { query: { keyword: '로지텍 마우스' } });
     assert.equal(r.status, 200);

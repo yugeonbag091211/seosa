@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * Matcher evidence v2 (api/_offeridentity.js, 2026-10-14) — 외부 호출 0회, DB 0회.
@@ -31,9 +33,9 @@ function ok(cond, name, detail) {
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let seq = 0;
-const offer = (title, mall) => O.parseOffer({ key: `k${++seq}`, title, mall: mall || 'ADPICK/SSG', productId: `p${seq}` });
+const offer = (title, mall) => O.parseOffer({ key: `k${++seq}`, title, mall: mall || 'TEST_MALL/SSG', productId: `p${seq}` });
 const judge = (list, a, b) => O.matchOffers(a, b, O.contextFactory(list)(a, b));
-const pair = (ta, tb) => { const a = offer(ta, 'ADPICK/SSG'), b = offer(tb, 'ADPICK/Hmall'); return judge([a, b], a, b); };
+const pair = (ta, tb) => { const a = offer(ta, 'TEST_MALL/SSG'), b = offer(tb, 'TEST_MALL/Hmall'); return judge([a, b], a, b); };
 const brief = r => `${r.decision} c=[${r.conflicts.join(';')}] u=[${r.unknown.join(';')}] e=[${r.evidence.join(';')}]`;
 
 /* ==================================================================
@@ -41,10 +43,10 @@ const brief = r => `${r.decision} c=[${r.conflicts.join(';')}] u=[${r.unknown.jo
  * ================================================================== */
 console.log('=== A. HyperX ===');
 {
-  const lotte = offer('HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북', 'ADPICK/롯데홈쇼핑');
-  const hmall = offer('HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북', 'ADPICK/Hmall');
-  const ssg = offer('[HP] HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북[이마트몰] [16-AH1075TX]', 'ADPICK/SSG');
-  const house = offer('HP HyperX 오멘 MAX 16-AH1075TX 울트라7 RTX5070Ti 32G 1TB', 'ADPICK/오늘의집');
+  const lotte = offer('HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북', 'TEST_MALL/롯데홈쇼핑');
+  const hmall = offer('HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북', 'TEST_MALL/Hmall');
+  const ssg = offer('[HP] HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북[이마트몰] [16-AH1075TX]', 'TEST_MALL/SSG');
+  const house = offer('HP HyperX 오멘 MAX 16-AH1075TX 울트라7 RTX5070Ti 32G 1TB', 'TEST_MALL/오늘의집');
   const all = [lotte, hmall, ssg, house];
 
   ok(same(hmall.modelNumbers, ['16ah1075tx']), 'CPU·GPU 는 제품 모델번호가 아니다 — 모델번호는 16ah1075tx 하나', hmall.modelNumbers.join('/'));
@@ -148,28 +150,28 @@ console.log('=== C. RAM · 저장 용량 ===');
  * ================================================================== */
 console.log('=== D. 색 정책 ===');
 {
-  const black = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 블랙', 'ADPICK/SSG');
-  const white = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 화이트', 'ADPICK/GS SHOP');
-  const x = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스', 'ADPICK/Hmall');
-  const y = offer('로지텍코리아 G304 LIGHTSPEED 무선 게이밍 마우스', 'ADPICK/롯데홈쇼핑');
+  const black = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 블랙', 'TEST_MALL/SSG');
+  const white = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 화이트', 'TEST_MALL/GS SHOP');
+  const x = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스', 'TEST_MALL/Hmall');
+  const y = offer('로지텍코리아 G304 LIGHTSPEED 무선 게이밍 마우스', 'TEST_MALL/롯데홈쇼핑');
   const withColors = judge([black, white, x, y], x, y);
   ok(withColors.decision === 'REVIEW' && withColors.unknown.includes('color'),
     '같은 모델번호에 색이 둘 이상 관측되면 «양쪽 색 미표기» 는 REVIEW', brief(withColors));
   const alone = judge([x, y], x, y);
   ok(alone.decision === 'MATCH', '색 관측이 없으면 «양쪽 미표기» 를 과하게 떨어뜨리지 않는다', brief(alone));
-  const black2 = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 블랙', 'ADPICK/오늘의집');
+  const black2 = offer('로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 블랙', 'TEST_MALL/오늘의집');
   const bothBlack = judge([black, white, x, y, black2], black, black2);
   ok(bothBlack.decision === 'MATCH', '양쪽 모두 같은 색이면 문제 없다', brief(bothBlack));
 
   // 한 판매 글 안의 «그레이스 브라운» 은 색 이름 하나인데 두 색으로 읽힌다 — 그것만으로 «색이 여럿» 이라고 하지 않는다.
-  const grace = offer('쿠쿠 냄새 연기 걱정없는 전기 양면 멀티 그릴 생선구이기 CFR-332GB (그레이스 브라운)', 'ADPICK/더블유컨셉코리아');
-  const c1 = offer('쿠쿠 CFR-332GB 멀티양면그릴 생선구이기', 'ADPICK/Hmall');
-  const c2 = offer('쿠쿠 CFR-332GB 멀티양면그릴 생선구이기', 'ADPICK/SSG');
+  const grace = offer('쿠쿠 냄새 연기 걱정없는 전기 양면 멀티 그릴 생선구이기 CFR-332GB (그레이스 브라운)', 'TEST_MALL/더블유컨셉코리아');
+  const c1 = offer('쿠쿠 CFR-332GB 멀티양면그릴 생선구이기', 'TEST_MALL/Hmall');
+  const c2 = offer('쿠쿠 CFR-332GB 멀티양면그릴 생선구이기', 'TEST_MALL/SSG');
   ok(judge([grace, c1, c2], c1, c2).decision === 'MATCH', '여러 색이 읽히는 판매 글 하나는 색 차원의 근거가 아니다', brief(judge([grace, c1, c2], c1, c2)));
 
   // 본품과 그 모델용 부속은 다른 계열 — 본품 색이 부속 쌍의 문맥으로 번지지 않는다.
   const mainA = offer('소니 WH-1000XM6 블랙'), mainB = offer('소니 WH-1000XM6 플래티넘 실버');
-  const padA = offer('소니 WH-1000XM6 이어패드 교체용', 'ADPICK/Hmall'), padB = offer('WH-1000XM6 이어패드 교체용', 'ADPICK/SSG');
+  const padA = offer('소니 WH-1000XM6 이어패드 교체용', 'TEST_MALL/Hmall'), padB = offer('WH-1000XM6 이어패드 교체용', 'TEST_MALL/SSG');
   const dims = O.contextFactory([mainA, mainB, padA, padB])(padA, padB).lineDimensions;
   ok(!dims.has('color'), '부속 쌍의 문맥에는 본품 계열의 색 차원이 없다', [...dims].join('/'));
 }
@@ -229,7 +231,7 @@ console.log('=== G. 정규 식별 · 스냅숏 ===');
   const mouse = offer('로지텍 MX Master 3S 그래파이트');
   const json = P.stableJson(P.snapshotOf(mouse));
   ok(!json.includes('"cpu"') && !json.includes('"gpu"'), '컴퓨터가 아닌 상품의 스냅숏에는 cpu·gpu 키가 없다 (예전 스냅숏과 같다)', json);
-  const twin = offer('HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 노트북', 'ADPICK/Hmall');
+  const twin = offer('HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 노트북', 'TEST_MALL/Hmall');
   const identity = P.canonicalIdentity([laptop, twin], P.commonStrongIdentifier([laptop, twin]), 'A');
   ok(same(identity.cpu, ['ultra7-270hxplus']) && same(identity.gpu, ['rtx5070ti']), '정규 식별(키의 재료)에 CPU·GPU 가 들어간다', JSON.stringify(identity));
   ok(P.reasonFromConflict('cpu_mismatch:a!=b') === 'REJECT_CPU_CONFLICT' && P.reasonFromConflict('gpu_mismatch:a!=b') === 'REJECT_GPU_CONFLICT'

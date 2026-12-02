@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 
 /*
  * 점심·저녁 가격 재확인의 «예약 → 실행 → 상태 → 보고» 회귀.
@@ -232,7 +234,7 @@ check('⑬ 확인은 했고 변경이 0건이면 NO_CHANGE (실패가 아니다)
   assert.strictEqual(exitCodeFor(STATUS.NO_CHANGE), 0);
   assert.strictEqual(vol.shouldEmail(STATUS.NO_CHANGE, false), true);
   assert.match(subjectFor({ day: '2026-10-26', slot: 'evening', status: STATUS.NO_CHANGE,
-    results: { '쿠팡': { checked: 20 }, 'ADPICK': {} } }), /확인 20건 \/ 가격 변경 0건/);
+    results: { '쿠팡': { checked: 20 }, 'TEST_MALL': {} } }), /확인 20건 \/ 가격 변경 0건/);
 });
 
 check('변경이 있으면 COMPLETED', () => {
@@ -248,7 +250,7 @@ check('⑭ 옵션 불일치만 나와 기록 0건이면 NO_CHANGE + 사유가 �
     day: '2026-10-26', slot: 'noon', status: STATUS.NO_CHANGE,
     reason: '검색 응답에서 동일 상품·옵션이 매칭되지 않아 기록한 가격이 없습니다',
     scheduledAt: '2026-10-26 12:05 KST', startedAt: '2026-10-26 12:07 KST', delayMinutes: 2,
-    results: { '쿠팡': { spent: 6, checked: 0, optionMiss: 4 }, 'ADPICK': { spent: 0 } }
+    results: { '쿠팡': { spent: 6, checked: 0, optionMiss: 4 }, 'TEST_MALL': { spent: 0 } }
   });
   assert.match(html, /옵션 불일치/);
   assert.match(html, /동일 상품·옵션이 매칭되지 않아/);
@@ -292,9 +294,8 @@ check('메일에 예정 시각·실제 시작·지연·실제 API 호출 수가 
     day: '2026-10-26', slot: 'evening', status: STATUS.COMPLETED,
     scheduledAt: '2026-10-26 19:05 KST', startedAt: '2026-10-26 19:12 KST',
     finishedAt: '2026-10-26 19:31 KST', delayMinutes: 7,
-    usage: { '쿠팡': 3000, 'ADPICK': 2500 }, caps: { '쿠팡': 3400, 'ADPICK': 3000 },
-    results: { '쿠팡': { spent: 12, checked: 30, changedApplied: 2, optionMiss: 1 },
-      'ADPICK': { spent: 9, checked: 11, changedApplied: 1 } }
+    usage: { '쿠팡': 3000 }, caps: { '쿠팡': 3400 },
+    results: { '쿠팡': { spent: 12, checked: 30, changedApplied: 2, optionMiss: 1 } }
   });
   assert.match(html, /예정 시각 \(KST\)/);
   assert.match(html, /2026-10-26 19:05 KST/);
@@ -303,8 +304,6 @@ check('메일에 예정 시각·실제 시작·지연·실제 API 호출 수가 
   assert.match(html, /7분/);
   assert.match(html, /쿠팡 API 실제 호출/);
   assert.match(html, /12회/);
-  assert.match(html, /ADPICK API 실제 호출/);
-  assert.match(html, /9회/);
 });
 
 check('MISSED 메일도 같은 틀로 나온다 (호출 0회가 명시된다)', () => {
@@ -312,7 +311,7 @@ check('MISSED 메일도 같은 틀로 나온다 (호출 0회가 명시된다)', 
     day: '2026-10-26', slot: 'noon', status: STATUS.MISSED,
     scheduledAt: '2026-10-26 12:05 KST', startedAt: '2026-10-26 18:10 KST', delayMinutes: 365,
     reason: '예약 시각의 재확인이 창 안에 한 번도 실행되지 않았습니다',
-    results: { '쿠팡': { spent: 0 }, 'ADPICK': { spent: 0 } }
+    results: { '쿠팡': { spent: 0 }, 'TEST_MALL': { spent: 0 } }
   });
   assert.match(html, /예약 실행 누락/);
   assert.match(html, /365분/);
@@ -325,7 +324,7 @@ check('newReport 는 창 밖에서도 같은 모양을 만든다 (2026-10-26 의
   assert.strictEqual(out.day, '2026-10-26');
   assert.strictEqual(out.status, STATUS.SKIPPED, '기본값이 있어야 상태 없는 보고가 안 나온다');
   assert.ok(out.startedAt.endsWith('KST'));
-  assert.deepStrictEqual(Object.keys(out.results).sort(), ['ADPICK', '쿠팡'].sort());
+  assert.deepStrictEqual(Object.keys(out.results), ['쿠팡']);
   // 창을 아는 경우에는 예정 시각이 채워진다.
   const planned = vol.newReport(kst('2026-10-26 12:35'), slotWindow('2026-10-26', 'noon'), '');
   assert.ok(planned.scheduledAt.includes('12:05'), planned.scheduledAt);
@@ -489,7 +488,7 @@ function fakeDb(row, opts = {}) {
   assert.strictEqual(got.length, 2, '전날 점심·저녁 두 건');
   assert.strictEqual(sent.length, 2);
   assert.ok(sent.every(r => r.status === STATUS.MISSED));
-  assert.ok(sent.every(r => r.results['쿠팡'].spent === 0 && r.results.ADPICK.spent === 0),
+  assert.ok(sent.every(r => r.results['쿠팡'].spent === 0),
     'MISSED 는 외부 호출 0회여야 한다');
   const marks = sweepDb.state.last_result.volatileSlots['2026-10-26'];
   assert.ok(marks.noon.notifiedMissAt && marks.evening.notifiedMissAt);

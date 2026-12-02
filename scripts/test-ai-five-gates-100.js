@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 const assert=require('node:assert/strict');
 const C=require('../api/_ai-comparison');
 const AIID=require('../api/_aiidentity');
@@ -56,7 +58,7 @@ for(let i=0;i<20;i++)for(let k=0;k<5;k++){
  pass++;
 }
 assert.equal(questions.size,100);
-const mk=(title,price,id)=>({title,lprice:price,productId:id,mall:'ADPICK',isCoupang:false,link:'https://example.test/'+id});
+const mk=(title,price,id)=>({title,lprice:price,productId:id,mall:'TEST_MALL',isCoupang:false,link:'https://example.test/'+id});
 const toNorm=x=>({...x,price:x.lprice,mallId:x.mall});
 const sample=[
  mk(realDevice[0],621300,'ipad-real'),

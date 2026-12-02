@@ -71,9 +71,9 @@ async function handler(req, res, deps = {}) {
         liveSearch: async keyword => {
         const { searchAll } = require('./_shop');
         return searchAll(keyword, {
-          coupangLimit: 6, adpickLimit: 8,
+          coupangLimit: 6,
           coupangOpts: { source: 'ai', maxWaitMs: 1500 },
-          adpickOpts: { source: 'ai' }, identityQuery: keyword
+          identityQuery: keyword
         });
       } });
     });

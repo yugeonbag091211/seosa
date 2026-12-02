@@ -72,8 +72,6 @@ async function targets(bucket) {
     q => q.gte('recorded_at', since)));
   save('coupang_calls.json', await keyset('coupang_api_calls', 'id, called_at, source, keyword, items',
     q => q.gte('called_at', since8)));
-  save('adpick_calls.json', await keyset('adpick_api_calls', 'id, called_at, kst_date, source, query, http_status, items, latency_ms, external_call',
-    q => q.gte('called_at', since8)));
   const b = {};
   for (let k = 0; k < 7; k++) b[k] = await targets(k);
   save('targets_by_bucket.json', b);

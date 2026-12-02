@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 수집기 대상 행에서 사진 열을 빼고, 저장할 행의 사진만 저장 직전에 읽는다 (2026-10-21) — 외부 API·DB 0회.
  *
@@ -8,7 +10,7 @@
  * 고정하는 것:
  *   [1] PRODUCT_COLS 에 image 가 없고, 매칭에 필요한 열(vendor_item_id · link · keyword)은 그대로다
  *   [2] fillStoredImages — 카탈로그 사진 우선 → 없으면 응답 사진 (예전 addRow 식과 같다), 조회 실패면 응답 사진
- *   [3] runMallCollection — DB 모양 행(사진 열 없음)을 저장할 때 기존 사진이 그대로 들어간다(ADPICK 임시 사진으로
+ *   [3] runMallCollection — DB 모양 행(사진 열 없음)을 저장할 때 기존 사진이 그대로 들어간다(TEST_MALL 임시 사진으로
  *       덮어쓰지 않는다). 사진 열이 있는 행(옛 호출부·테스트)은 예전 그대로이고 조회하지 않는다.
  */
 'use strict';
@@ -53,7 +55,7 @@ const eq = (label, a, b) => check(label, JSON.stringify(a) === JSON.stringify(b)
     const rows = [
       { productId: 'A', mall: '쿠팡', image: '', freshImage: 'fresh-A', imagePending: true },
       { productId: 'B', mall: '쿠팡', image: '', freshImage: 'fresh-B', imagePending: true },
-      { productId: 'C', mall: 'ADPICK', image: '', freshImage: 'tmp-C', imagePending: true },
+      { productId: 'C', mall: 'TEST_MALL', image: '', freshImage: 'tmp-C', imagePending: true },
       { productId: 'D', mall: '쿠팡', image: 'kept-D', freshImage: 'fresh-D' }
     ];
     const asked = [];
@@ -63,9 +65,9 @@ const eq = (label, a, b) => check(label, JSON.stringify(a) === JSON.stringify(b)
     });
     eq('카탈로그 사진이 있으면 그것 (A)', rows[0].image, 'stored-A');
     eq('카탈로그 사진이 비었으면 응답 사진 (B)', rows[1].image, 'fresh-B');
-    eq('★ ADPICK 임시 사진으로 기존 사진을 덮지 않는다 (C)', rows[2].image, 'stored-C');
+    eq('★ TEST_MALL 임시 사진으로 기존 사진을 덮지 않는다 (C)', rows[2].image, 'stored-C');
     eq('사진 열이 있던 행은 건드리지 않는다 (D)', rows[3].image, 'kept-D');
-    eq('몰마다 한 번, 저장할 상품만 묻는다', asked, [['쿠팡', ['A', 'B']], ['ADPICK', ['C']]]);
+    eq('몰마다 한 번, 저장할 상품만 묻는다', asked, [['쿠팡', ['A', 'B']], ['TEST_MALL', ['C']]]);
     check('표식은 저장 전에 지운다', rows.every(r => !('imagePending' in r)));
     eq('집계', out, { looked: 3, stored: 2, failed: false });
   }
@@ -86,7 +88,7 @@ const eq = (label, a, b) => check(label, JSON.stringify(a) === JSON.stringify(b)
     const saved = [];
     const asked = [];
     await C.runMallCollection({
-      mallName: 'ADPICK', rows, savedState: null, deadlineTs: Date.now() + 8000,
+      mallName: 'TEST_MALL', rows, savedState: null, deadlineTs: Date.now() + 8000,
       fetchAllFn: async () => ({ ok: true, reason: '', items: rows.map(r => ({
         productId: r.product_id, productName: r.title, lprice: 12000, link: 'https://example.com/' + r.product_id, image: 'tmp-' + r.product_id
       })) }),
@@ -101,8 +103,8 @@ const eq = (label, a, b) => check(label, JSON.stringify(a) === JSON.stringify(b)
   {
     // DB 에서 읽은 모양 — PRODUCT_COLS 에 image 가 없으니 행에도 없다.
     const rows = [
-      { product_id: 'P1', mall: 'ADPICK', title: '상품 1', keyword: '검색어', link: '', vendor_item_id: '', item_id: '' },
-      { product_id: 'P2', mall: 'ADPICK', title: '상품 2', keyword: '검색어', link: '', vendor_item_id: '', item_id: '' }
+      { product_id: 'P1', mall: 'TEST_MALL', title: '상품 1', keyword: '검색어', link: '', vendor_item_id: '', item_id: '' },
+      { product_id: 'P2', mall: 'TEST_MALL', title: '상품 2', keyword: '검색어', link: '', vendor_item_id: '', item_id: '' }
     ];
     const { saved, asked } = await runWith(rows, { P1: 'https://cdn/stored-P1.jpg' });
     const img = id => (saved.find(o => o.productId === id) || {}).image;
@@ -114,7 +116,7 @@ const eq = (label, a, b) => check(label, JSON.stringify(a) === JSON.stringify(b)
   }
   {
     // 사진 열이 있는 옛 모양 — 예전과 같은 식이고 조회하지 않는다.
-    const rows = [{ product_id: 'Q1', mall: 'ADPICK', title: '상품 Q', keyword: '검색어', link: '', image: 'catalog-Q1', vendor_item_id: '', item_id: '' }];
+    const rows = [{ product_id: 'Q1', mall: 'TEST_MALL', title: '상품 Q', keyword: '검색어', link: '', image: 'catalog-Q1', vendor_item_id: '', item_id: '' }];
     const { saved, asked } = await runWith(rows, {});
     eq('사진 열이 있으면 예전 식 그대로', saved[0] && saved[0].image, 'catalog-Q1');
     eq('그때는 조회하지 않는다', asked.length, 0);

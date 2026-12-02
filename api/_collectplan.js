@@ -68,10 +68,6 @@ const PRIOR = Object.freeze({
   '쿠팡': Object.freeze({
     daily:    Object.freeze({ fresh: 0.93,  lapsed: 0.50, stale: 0.077, never: 0.025 }),
     rotation: Object.freeze({ fresh: 0.49,  lapsed: 0.29, stale: 0.15,  never: 0.10 })
-  }),
-  'ADPICK': Object.freeze({
-    daily:    Object.freeze({ fresh: 0.955, lapsed: 0.635, stale: 0.01, never: 0.031 }),
-    rotation: Object.freeze({ fresh: 0.725, lapsed: 0.10,  stale: 0.02, never: 0.03 })
   })
 });
 
@@ -235,7 +231,6 @@ function expectedWithin(ordered, n) {
  */
 const RECOVERY_PRIOR = Object.freeze({
   '쿠팡': Object.freeze({ recent: 0.587, stale: 0.071 }),
-  'ADPICK': Object.freeze({ recent: 0.48, stale: 0.06 }),
 });
 const RECOVERY_RECENT_DAYS = 7;
 

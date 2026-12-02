@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 
 /* Offline intent/ranking regression: no provider, database, or HTTP clients.
@@ -163,10 +165,10 @@ for (const [name, groups] of Object.entries({
 
 console.log('\nMall/price/trust cannot reverse different relevance');
 const main = F.item('bias-main', '삼성전자 갤럭시 S26 자급제', 'A', 1000000);
-const part = F.item('bias-part', 'HP LaserJet 삼성 K7용 스캐너 어셈블리', 'C', 1000, 'ADPICK');
+const part = F.item('bias-part', 'HP LaserJet 삼성 K7용 스캐너 어셈블리', 'C', 1000, 'TEST_MALL');
 for (const swap of [false, true]) {
   const g = { query: '삼성', items: [main, part].map(it => ({ ...it })) };
-  if (swap) { g.items[0].mall = 'ADPICK'; g.items[0].mallLabel = '알리'; g.items[1].mall = '쿠팡'; g.items[1].mallLabel = '쿠팡'; }
+  if (swap) { g.items[0].mall = 'TEST_MALL'; g.items[0].mallLabel = '알리'; g.items[1].mall = '쿠팡'; g.items[1].mallLabel = '쿠팡'; }
   g.items[0].trust = { level: 'low', score: 10 };
   g.items[1].trust = { level: 'high', score: 100 };
   const r = rank(g, swap ? 'mall-swapped' : 'mall-original');

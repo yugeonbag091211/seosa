@@ -114,13 +114,10 @@ jobs:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
           COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
-          ADPICK_API_KEY: ${{ secrets.ADPICK_API_KEY }}
           # 기존 아침 가격 리포트와 같은 발신자·수신자·Resend 계정 사용.
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_FROM: ${{ secrets.RESEND_FROM }}
           PRICE_REPORT_EMAIL: ${{ vars.PRICE_REPORT_EMAIL }}
-          ADPICK_MAX_PER_MIN: '5'
-          ADPICK_MIN_GAP_MS: '12000'
           # Emergency kill switch: Settings -> Variables -> Actions PRICE_VOLATILE_OFF=1
           PRICE_VOLATILE_OFF: ${{ vars.PRICE_VOLATILE_OFF }}
           # ★ schedule 에서는 슬롯을 지정하지 않는다 — 칸이 23개이고 어느 칸이
@@ -132,7 +129,6 @@ jobs:
           # 기존 일일 수집: 쿠팡 3300/ADPICK 2900; 여기서만 3400/3000까지 허용.
           # 매 실행은 45호출 이내, 실시간 DB 사용량 조회 실패 시 안전 중단.
           PRICE_VOLATILE_COUPANG_DAY_CAP: '3400'
-          PRICE_VOLATILE_ADPICK_DAY_CAP: '3000'
           PRICE_VOLATILE_SLOT_CALLS: '45'
         run: |
           node scripts/collect-volatile-prices.js 2>&1 | tee /tmp/volatile.log
@@ -169,7 +165,6 @@ jobs:
           DAY: ${{ steps.recheck.outputs.day }}
           DELAY: ${{ steps.recheck.outputs.delay_minutes }}
           COUPANG: ${{ steps.recheck.outputs.coupang_calls }}
-          ADPICK: ${{ steps.recheck.outputs.adpick_calls }}
           CHECKED: ${{ steps.recheck.outputs.checked }}
           SAVED: ${{ steps.recheck.outputs.saved }}
           CHANGED: ${{ steps.recheck.outputs.changed }}
@@ -186,7 +181,6 @@ jobs:
             echo "| 예정 시각 대비 지연 | ${DELAY:-0}분 |"
             echo "| 실제 시작 (UTC) | $(date -u '+%Y-%m-%d %H:%M') |"
             echo "| 쿠팡 API 호출 | ${COUPANG:-0}회 |"
-            echo "| ADPICK API 호출 | ${ADPICK:-0}회 |"
             echo "| 확인한 상품 | ${CHECKED:-0}개 |"
             echo "| 현재가 저장 | ${SAVED:-0}개 |"
             echo "| 실제 가격 변경 | ${CHANGED:-0}개 |"

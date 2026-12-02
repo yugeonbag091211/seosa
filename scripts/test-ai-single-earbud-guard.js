@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /* 2026-11-02 live partial-unit listing must never be priced as a full earbud set. */
 const assert=require('node:assert/strict');
 const I=require('../api/_aiidentity'),H=require('./_ai-chat-harness');
@@ -31,7 +33,7 @@ for(const [pid,title,price]of [
  ['FULL','Apple 에어팟 프로 2세대 USB-C 무선 이어폰 본품',429000],
  ['LEFT','(새제품) 에어팟 프로 2세대 C타입 왼쪽 이어폰 유닛 프로2 한쪽 단품',125000],
  ['RIGHT','(새제품) 에어팟 프로 2세대 C타입 오른쪽 이어폰 유닛 프로2 한쪽 단품',120000]])H.addProduct({
- pid:'SINGLE-'+pid,vid:'SINGLE-'+pid,mall:'ADPICK',title,price,
+ pid:'SINGLE-'+pid,vid:'SINGLE-'+pid,mall:'TEST_MALL',title,price,
  keys:['에어팟 프로 2'],history:[[0,price]]});
 (async()=>{
  const r=await H.ask({question:'에어팟 프로 2 지금 사도 좋을까?'},
@@ -52,7 +54,7 @@ for(const [pid,title,price]of [
  assert.ok((right.body.items||[]).some(c=>c.productId==='SINGLE-RIGHT'),JSON.stringify(right.body));
  assert.ok((right.body.items||[]).every(c=>c.productId==='SINGLE-RIGHT'),'full pair or left unit contaminates right request');
  H.addProduct({
-   pid:'SINGLE-BUDS3PRO',vid:'SINGLE-BUDS3PRO',mall:'ADPICK',
+   pid:'SINGLE-BUDS3PRO',vid:'SINGLE-BUDS3PRO',mall:'TEST_MALL',
    title:'[해외직구] Galaxy Buds3 Pro 버즈3 프로 오른쪽 한쪽 낱개 유닛 정품 단품 이어폰 SM-R630',
    price:81830,keys:['갤럭시 버즈3'],history:[[0,81830]]
  });
@@ -63,7 +65,7 @@ for(const [pid,title,price]of [
  assert.equal((proOnly.body.items||[]).length,0,
    'Buds3 Pro must never be offered as Buds3 standard right-only unit');
  H.addProduct({
-   pid:'SINGLE-BUDS3BASE',vid:'SINGLE-BUDS3BASE',mall:'ADPICK',
+   pid:'SINGLE-BUDS3BASE',vid:'SINGLE-BUDS3BASE',mall:'TEST_MALL',
    title:'삼성 갤럭시 버즈3 오른쪽 한쪽 유닛 단품 SM-R530',
    price:99900,keys:['갤럭시 버즈3'],history:[[0,99900]]
  });

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 하루 캐시(scripts/_daycache.js) 회귀 테스트 (2026-10-22) — 외부 API·운영 DB 0회.
  *
@@ -94,13 +96,13 @@ const mapView = m => [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
     const f = tmp('targets.json.gz');
     const meta = { mode: 'rotation', rotationDays: 7, rotationBucket: 3, signature: `rotation-v1:${TODAY}:7:3` };
     const target = {
-      keys: new Set(['A|쿠팡', 'B|ADPICK', 'C|쿠팡']),
-      dailyKeys: new Set(['A|쿠팡']), rotationKeys: new Set(['B|ADPICK', 'C|쿠팡']),
+      keys: new Set(['A|쿠팡', 'B|TEST_MALL', 'C|쿠팡']),
+      dailyKeys: new Set(['A|쿠팡']), rotationKeys: new Set(['B|TEST_MALL', 'C|쿠팡']),
       rotationDays: 7, rotationBucket: 3, source: 'keyset'
     };
     const products = [
       { product_id: 'A', mall: '쿠팡', title: '가', keyword: '가', link: 'https://x/a', vendor_item_id: '1', item_id: '' },
-      { product_id: 'B', mall: 'ADPICK', title: '나', keyword: '나', link: '', vendor_item_id: '', item_id: '' }
+      { product_id: 'B', mall: 'TEST_MALL', title: '나', keyword: '나', link: '', vendor_item_id: '', item_id: '' }
     ];
     C.saveTargetDayCache(meta, target, products, f);
     const got = C.loadTargetDayCache(meta, f);

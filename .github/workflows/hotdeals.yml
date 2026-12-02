@@ -81,7 +81,6 @@ jobs:
           SEOSA_DB_BACKEND: ${{ vars.SEOSA_DB_BACKEND }}
           SEOSA_NEON_EXPERIMENTAL: ${{ vars.SEOSA_NEON_EXPERIMENTAL }}
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-          ADPICK_AFFILIATE_ID: ${{ secrets.ADPICK_AFFILIATE_ID }}
           # 어제까지 기록의 하루 캐시 파일 (위 «Restore …» · 아래 «Save …» 와 짝)
           HOTDEAL_HISTORY_CACHE_FILE: ${{ github.workspace }}/.day-cache/hotdeal-history.json.gz
         run: |
@@ -117,7 +116,6 @@ jobs:
           # 기존 _coupang/_adpick 리미터·캐시를 그대로 거치며 secret 값은 로그에 쓰지 않는다.
           COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
           COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
-          ADPICK_API_KEY: ${{ secrets.ADPICK_API_KEY }}
           EXTERNAL_HOTDEAL_PPOMPPU_ENABLED: ${{ vars.EXTERNAL_HOTDEAL_PPOMPPU_ENABLED }}
           EXTERNAL_HOTDEAL_SHADOW: ${{ vars.EXTERNAL_HOTDEAL_SHADOW }}
           EXTERNAL_HOTDEAL_PUBLIC_SOURCES: ${{ vars.EXTERNAL_HOTDEAL_PUBLIC_SOURCES }}
@@ -148,7 +146,6 @@ jobs:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
           COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
-          ADPICK_API_KEY: ${{ secrets.ADPICK_API_KEY }}
           EXTERNAL_IMAGE_BACKFILL_ROWS: '12'
         run: |
           node scripts/backfill-external-hotdeal-images.js \

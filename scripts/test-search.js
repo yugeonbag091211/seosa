@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 검색 품질 회귀 테스트 — 쿠팡 호출 0회 / Supabase 접근 0회.
  *
@@ -592,9 +594,9 @@ const mk = (id, mall, label, price, rel, trust) => ({
 const names = list => list.map(x => x.mallLabel || x.mall);
 
 const same = S.sortByRelevance([
-  mk('a', 'ADPICK', 'SSG', 100000),
+  mk('a', 'TEST_MALL', 'SSG', 100000),
   mk('b', '쿠팡', '', 100000),
-  mk('c', 'ADPICK', '알리', 100000)
+  mk('c', 'TEST_MALL', '알리', 100000)
 ]);
 check(names(same)[0] === '쿠팡', '값이 같으면 쿠팡이 먼저', names(same));
 check(names(same)[1] === '알리', '그 다음이 알리', names(same));
@@ -602,34 +604,34 @@ check(names(same)[2] === 'SSG', '표에 없는 몰은 보너스 없이 뒤', nam
 
 const cheaper = S.sortByRelevance([
   mk('a', '쿠팡', '', 129000),
-  mk('b', 'ADPICK', 'G마켓', 89000)
+  mk('b', 'TEST_MALL', 'G마켓', 89000)
 ]);
 check(names(cheaper)[0] === 'G마켓',
   '★★ 쿠팡 129,000 vs G마켓 89,000 → 싼 쪽이 1위. 몰 순서가 가격을 이기지 않는다',
   names(cheaper).map((n, i) => n + ' ' + cheaper[i].lprice));
 
 // 경계: 우선순위로 깎아 줄 수 있는 최대치는 가격 3% 다.
-const within = S.sortByRelevance([mk('a', '쿠팡', '', 102000), mk('b', 'ADPICK', 'SSG', 100000)]);
+const within = S.sortByRelevance([mk('a', '쿠팡', '', 102000), mk('b', 'TEST_MALL', 'SSG', 100000)]);
 check(names(within)[0] === '쿠팡', '2% 비싸도 1순위 몰이 위 (3% 안)', names(within));
-const beyond = S.sortByRelevance([mk('a', '쿠팡', '', 106000), mk('b', 'ADPICK', 'SSG', 100000)]);
+const beyond = S.sortByRelevance([mk('a', '쿠팡', '', 106000), mk('b', 'TEST_MALL', 'SSG', 100000)]);
 check(names(beyond)[0] === 'SSG', '★ 6% 비싸면 몰 순서로도 못 뒤집는다', names(beyond));
 
 const relWins = S.sortByRelevance([
   mk('a', '쿠팡', '', 100000, 0.5),
-  mk('b', 'ADPICK', 'SSG', 100000, 0.9)
+  mk('b', 'TEST_MALL', 'SSG', 100000, 0.9)
 ]);
 check(names(relWins)[0] === 'SSG',
   '★ 관련도가 다르면 몰 순서는 보지도 않는다', names(relWins));
 
 const trustWins = S.sortByRelevance([
   mk('a', '쿠팡', '', 100000, 0.9, 10),
-  mk('b', 'ADPICK', 'SSG', 100000, 0.9, 80)
+  mk('b', 'TEST_MALL', 'SSG', 100000, 0.9, 80)
 ]);
 check(names(trustWins)[0] === 'SSG',
   '★ 신뢰도가 다르면 몰 순서보다 신뢰도가 먼저', names(trustWins));
 
 // 결정론 — 같은 입력이면 언제나 같은 순서. 입력 순서가 달라져도 결과는 같다.
-const base = [mk('a', '쿠팡', '', 50000), mk('b', 'ADPICK', '알리', 50000), mk('c', 'ADPICK', 'SSG', 50000)];
+const base = [mk('a', '쿠팡', '', 50000), mk('b', 'TEST_MALL', '알리', 50000), mk('c', 'TEST_MALL', 'SSG', 50000)];
 const s1 = names(S.sortByRelevance(base));
 const s2 = names(S.sortByRelevance(base.slice().reverse()));
 check(JSON.stringify(s1) === JSON.stringify(s2),
@@ -640,14 +642,14 @@ const twin = [mk('z', '쿠팡', '', 50000), mk('a', '쿠팡', '', 50000)];
 check(S.sortByRelevance(twin)[0].productId === 'a', '모든 값이 같으면 식별자 순 (안정 정렬)');
 
 check(S.mallRank({ mall: '쿠팡' }) === 0, 'mallRank: 쿠팡이 0');
-check(S.mallRank({ mall: 'ADPICK', mallLabel: '알리' }) === 1, 'mallRank: 알리는 mallLabel 로 본다');
-check(S.mallRank({ mall: 'ADPICK', mallLabel: 'SSG' }) === null, 'mallRank: 표에 없으면 null');
+check(S.mallRank({ mall: 'TEST_MALL', mallLabel: '알리' }) === 1, 'mallRank: 알리는 mallLabel 로 본다');
+check(S.mallRank({ mall: 'TEST_MALL', mallLabel: 'SSG' }) === null, 'mallRank: 표에 없으면 null');
 check(S.mallRank(null) === null, 'mallRank: null 안전');
-check(S.mallNameOf({ mall: 'ADPICK', mallLabel: '알리' }) === '알리',
+check(S.mallNameOf({ mall: 'TEST_MALL', mallLabel: '알리' }) === '알리',
   '★ 사용자에게 보이는 이름(mallLabel)으로 판단한다 — raw mall 이 아니다');
 
 // 가격을 못 읽는 상품이 몰 보너스로 앞에 오면 안 된다.
-const noPrice = S.sortByRelevance([mk('a', '쿠팡', '', 0), mk('b', 'ADPICK', 'SSG', 90000)]);
+const noPrice = S.sortByRelevance([mk('a', '쿠팡', '', 0), mk('b', 'TEST_MALL', 'SSG', 90000)]);
 check(names(noPrice)[0] === 'SSG', '★ 가격을 못 읽는 상품은 1순위 몰이어도 뒤로', names(noPrice));
 
 /* ================================================================ *
@@ -820,7 +822,7 @@ check(score('아이폰 16', '아이폰 16 강화유리 필름 (케이스 포함)
 
 {
   const items = [
-    { productId: 'resell', mall: 'ADPICK', title: AP_RESELL, lprice: 440000 },
+    { productId: 'resell', mall: 'TEST_MALL', title: AP_RESELL, lprice: 440000 },
     { productId: 'case', mall: '쿠팡', title: AP_CASE, lprice: 3000 },
     { productId: 'main', mall: '쿠팡', title: AP_MAIN, lprice: 209000 },
     { productId: 'ring', mall: '쿠팡', title: AP_RING, lprice: 12900 }

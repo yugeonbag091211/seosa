@@ -85,9 +85,7 @@ const SITEMAP_CACHE_S = 12 * 60 * 60; // 12시간
 /** 실제 수집 경로와 일치하는 출처 설명. ADPICK 상품에 쿠팡 API 출처를 붙이지 않는다. */
 function priceSourceNote(mall) {
   const raw = String(mall || '');
-  const source = /^ADPICK$/i.test(raw)
-    ? 'ADPICK 제휴몰 상품 정보'
-    : /쿠팡|COUPANG/i.test(raw) ? '쿠팡 파트너스 검색 API' : '연동 판매처 상품 정보';
+  const source = /쿠팡|COUPANG/i.test(raw) ? '쿠팡 파트너스 검색 API' : '연동 판매처 상품 정보';
   return `SEOSA 가 ${source}를 통해 확인해 기록한 가격이에요. `
     + '이 가격에 할인·쿠폰·배송비가 어떻게 반영됐는지는 제공 정보만으로 확인할 수 없어요. '
     + '실제 결제 금액은 판매처에서 확인해 주세요.';

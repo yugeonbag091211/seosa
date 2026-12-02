@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 
 /* Offline deterministic AI security fuzz. No database, shopping, or model calls. */
@@ -263,12 +265,12 @@ try {
       && card.link.endsWith('/' + card.vendorItemId)),
     'card option, price, mall, and purchase URL were detached');
   const adpickCard = I.toCard({ productId: 'AP-P', vendorItemId: 'FAKE-COUPANG-V',
-    mall: 'ADPICK', isCoupang: false, title: 'ADPICK 이어폰', lprice: 19900,
+    mall: 'TEST_MALL', isCoupang: false, title: 'TEST_MALL 이어폰', lprice: 19900,
     link: 'https://affiliate.invalid/adpick/AP-P' }, null);
   check('affiliate_identity', 'no-coupang-option-on-adpick',
-    adpickCard.mall === 'ADPICK' && adpickCard.isCoupang === false
+    adpickCard.mall === 'TEST_MALL' && adpickCard.isCoupang === false
       && !Object.prototype.hasOwnProperty.call(adpickCard, 'vendorItemId'),
-    'ADPICK card carried a Coupang option identifier');
+    'TEST_MALL card carried a Coupang option identifier');
   check('korean_price_claims', 'spec-model-numbers',
     I.unverifiedContextualPrices('RTX 5090, iPhone 17, Galaxy S26, WH-1000XM6, 14ZD95U, 128GB, 240Hz, 65W, 2026년', [item(129000)]).length === 0,
     'model/spec/year number was treated as a price');
@@ -403,7 +405,7 @@ try {
   check('decision_identity', 'wrong-product', !I.productIdentityMatches(identityBase, Object.assign({}, identityBase, { productId: 'OTHER-P' })), 'different product accepted');
   check('decision_identity', 'wrong-option', !I.productIdentityMatches(identityBase, Object.assign({}, identityBase, { vendorItemId: 'OTHER-V' })), 'different option accepted');
   check('decision_identity', 'missing-option', !I.productIdentityMatches(identityBase, Object.assign({}, identityBase, { vendorItemId: '' })), 'missing Coupang option accepted');
-  check('decision_identity', 'wrong-mall', !I.productIdentityMatches(identityBase, Object.assign({}, identityBase, { mallId: 'ADPICK' })), 'different mall accepted');
+  check('decision_identity', 'wrong-mall', !I.productIdentityMatches(identityBase, Object.assign({}, identityBase, { mallId: 'TEST_MALL' })), 'different mall accepted');
 
   const decisionItem = Object.assign({}, identityBase, {
     ref: 'P1', title: '갤럭시 버즈3 프로', price: 55777, _score: 10, notes: [], featureHit: [], featureMiss: []
@@ -582,7 +584,7 @@ try {
 
   check('option_identity', 'wrong-mall',
     AC.matchCatalog({ productId: 'CAT-WRONG-MALL', vendorItemId: 'VID-WRONG-MALL',
-      mallId: 'ADPICK', mall: '알리', title: 'wrong mall' }, [{
+      mallId: 'TEST_MALL', mall: '알리', title: 'wrong mall' }, [{
       product_id: 'CAT-WRONG-MALL', mall: '쿠팡', vendor_item_id: 'VID-WRONG-MALL',
       title: 'wrong mall', lprice: 10000, keyword: 'test',
       collected_at: new Date().toISOString(),
@@ -609,7 +611,7 @@ try {
     const mutations = [
       ['productId', Object.assign({}, original, { p: 'FORGED-PRODUCT' })],
       ['vendorItemId', Object.assign({}, original, { v: 'FORGED-OPTION' })],
-      ['mall', Object.assign({}, original, { m: 'ADPICK' })],
+      ['mall', Object.assign({}, original, { m: 'TEST_MALL' })],
       ['issuedAt', Object.assign({}, original, { iat: Number(original.iat) + 1 })],
       ['expiry', Object.assign({}, original, { exp: Number(original.exp) + 1 })],
       ['price', Object.assign({}, original, { price: 1 })],

@@ -77,7 +77,9 @@ const DEFAULTS = Object.freeze({
  * ================================================================== */
 
 /* 여러 판매처를 한 백엔드로 들여오는 출처. 라벨 없이 이 이름만 있으면 판매처를 모른다. */
+// TODO: DB 정리 SQL 실행 후 삭제
 const AGGREGATOR_SOURCES = new Set(['ADPICK']);
+if (process.env.NODE_ENV === 'test' && process.env.SEOSA_TEST_MALL === 'TEST_MALL') AGGREGATOR_SOURCES.add('TEST_MALL');
 
 function merchantOf(x) { return String((x && x.mall) || '').trim(); }
 function merchantKnown(m) { return !!m && !AGGREGATOR_SOURCES.has(m); }

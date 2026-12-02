@@ -47,11 +47,10 @@ const load = (...names) => {
   for (const n of names) { const p = path.join(dir, n); if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8')); }
   throw new Error(`스냅숏 파일 없음: ${names.join(' / ')}`);
 };
-const products = load('products.json');
-const ph = load('price_history.json', 'price_history_14d.json');
+const products = load('products.json').filter(r => r.mall === '쿠팡');
+const ph = load('price_history.json', 'price_history_14d.json').filter(r => r.mall === '쿠팡');
 const cc = load('coupang_calls.json', 'coupang_calls_8d.json');
-const ac = load('adpick_calls.json', 'adpick_calls_8d.json');
-const tb = load('targets_by_bucket.json');
+const tb = Object.fromEntries(Object.entries(load('targets_by_bucket.json')).map(([bucket, rows]) => [bucket, rows.filter(r => r.mall === '쿠팡')]));
 
 const DAY = 86400000;
 const kst = iso => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
@@ -67,10 +66,9 @@ for (const r of ph) if (r.source === 'collect') {
   const k = `${r.product_id}|${r.mall}`;
   (hitDays.get(k) || hitDays.set(k, new Set()).get(k)).add(kst(r.recorded_at));
 }
-const calledKw = { '쿠팡': new Map(), 'ADPICK': new Map() };
+const calledKw = { '쿠팡': new Map() };
 cc.filter(r => r.source === 'collect').forEach(r => { const d = kst(r.called_at); (calledKw['쿠팡'].get(d) || calledKw['쿠팡'].set(d, new Set()).get(d)).add(r.keyword); });
-ac.filter(r => r.source === 'collect' && r.external_call && Number(r.http_status) === 200).forEach(r => { const d = kst(r.called_at); (calledKw.ADPICK.get(d) || calledKw.ADPICK.set(d, new Set()).get(d)).add(r.query); });
-const everCalled = { '쿠팡': new Set(), 'ADPICK': new Set() };
+const everCalled = { '쿠팡': new Set() };
 Object.entries(calledKw).forEach(([m, byDay]) => byDay.forEach(s => s.forEach(kw => everCalled[m].add(kw))));
 
 /* ── 보정 모드: PRIOR 재현 ─────────────────────────────────────── */
@@ -105,7 +103,7 @@ if (process.argv.includes('--calibrate')) {
 
 /* ── 세계 ─────────────────────────────────────────────────────── */
 function u01(s) { return Planner.hash32(s) / 4294967296; }
-const FIRST_TRY = { '쿠팡': 0.49, 'ADPICK': 0.725 };
+const FIRST_TRY = { '쿠팡': 0.49 };
 const dailyKeys = new Set(tb[0].filter(t => t.tier === 'daily').map(t => `${t.product_id}|${t.mall}`));
 const tierOf = new Map();
 for (let b = 0; b < 7; b++) tb[b].forEach(t => tierOf.set(`${t.product_id}|${t.mall}`, t.tier));
@@ -131,22 +129,22 @@ function makeWorld(seed) {
 }
 
 /* ── 한 전략 실행 ─────────────────────────────────────────────── */
-const LIMIT = { '쿠팡': 10, 'ADPICK': 20 };
+const LIMIT = { '쿠팡': 10 };
 function simulate({ seed, world, order, budget }) {
   const collectedAt = new Map(universe.map(k => [k, prod.get(k).collected_at || null]));
   const lastAttempt = new Map();
   const attemptsPerKey = new Map();
   const scheduled = new Map();
-  const cursor = { '쿠팡': null, 'ADPICK': null };
-  const m = { calls: { '쿠팡': 0, 'ADPICK': 0 }, hits: { '쿠팡': 0, 'ADPICK': 0 }, targets: { '쿠팡': 0, 'ADPICK': 0 },
-    zeroCalls: { '쿠팡': 0, 'ADPICK': 0 }, dailyFresh: [], rot7: [], rot7Reach: [] };
+  const cursor = { '쿠팡': null };
+  const m = { calls: { '쿠팡': 0 }, hits: { '쿠팡': 0 }, targets: { '쿠팡': 0 },
+    zeroCalls: { '쿠팡': 0 }, dailyFresh: [], rot7: [], rot7Reach: [] };
   const lastHitDay = new Map();
   universe.forEach(k => { const t = Date.parse(collectedAt.get(k) || ''); if (Number.isFinite(t)) lastHitDay.set(k, Math.floor((t - dayStartOf(START)) / DAY)); });
 
   for (let d = 0; d < DAYS; d++) {
     const date = addDays(START, d), ds = dayStartOf(date);
     const today = tb[bucketOf(date)].filter(t => prod.has(`${t.product_id}|${t.mall}`) && prod.get(`${t.product_id}|${t.mall}`).keyword);
-    for (const mall of ['쿠팡', 'ADPICK']) {
+    for (const mall of ['쿠팡']) {
       const rows = today.filter(t => t.mall === mall).map(t => {
         const k = `${t.product_id}|${t.mall}`;
         scheduled.set(k, (scheduled.get(k) || 0) + 1);
@@ -189,7 +187,7 @@ function simulate({ seed, world, order, budget }) {
     }
   }
   /* 기아: 회전 대상으로 3번 이상 예정됐는데 한 번도 1차 호출을 못 받은 상품 */
-  const starved = { '쿠팡': 0, 'ADPICK': 0 }, eligible = { '쿠팡': 0, 'ADPICK': 0 };
+  const starved = { '쿠팡': 0 }, eligible = { '쿠팡': 0 };
   scheduled.forEach((n, k) => {
     if (n < 3) return;
     const mall = k.slice(k.lastIndexOf('|') + 1);
@@ -205,12 +203,10 @@ const sd = a => { const mu = mean(a); return Math.sqrt(mean(a.map(x => (x - mu) 
 const fmt = (a, digits = 2, pct = false) => { const k = pct ? 100 : 1; return `${(mean(a) * k).toFixed(digits)} ± ${(sd(a) * k).toFixed(digits)}`; };
 
 const STRATS = [
-  { name: 'A 레거시 순서 · ADPICK 600/일 (현재 운영)', order: 'legacy', budget: { '쿠팡': 2500, 'ADPICK': 600 } },
-  { name: 'B V3 순서   · ADPICK 600/일 (같은 예산)', order: 'v3', budget: { '쿠팡': 2500, 'ADPICK': 600 } },
-  { name: 'C 레거시 순서 · ADPICK 1800/일 (병렬만)', order: 'legacy', budget: { '쿠팡': 2500, 'ADPICK': 1800 } },
-  { name: 'D V3 순서   · ADPICK 1800/일 (V3 전체)', order: 'v3', budget: { '쿠팡': 2500, 'ADPICK': 1800 } },
-  { name: 'E 레거시 순서 · 쿠팡 1200/일 (장애일)', order: 'legacy', budget: { '쿠팡': 1200, 'ADPICK': 600 } },
-  { name: 'F V3 순서   · 쿠팡 1200/일 (장애일)', order: 'v3', budget: { '쿠팡': 1200, 'ADPICK': 600 } }
+  { name: 'A legacy 2500/day', order: 'legacy', budget: { '쿠팡': 2500 } },
+  { name: 'B V3 2500/day', order: 'v3', budget: { '쿠팡': 2500 } },
+  { name: 'C legacy 1200/day', order: 'legacy', budget: { '쿠팡': 1200 } },
+  { name: 'D V3 1200/day', order: 'v3', budget: { '쿠팡': 1200 } }
 ];
 
 console.log(`시뮬레이션: ${START} 부터 ${DAYS}일 · 씨앗 ${SEEDS}개 · 세계 ${WORLD} · 대상 우주 ${universe.length}개 (keyword 없는 상품 제외)`);
@@ -219,7 +215,7 @@ for (let s = 1; s <= SEEDS; s++) {
   const world = makeWorld(s);
   STRATS.forEach((st, i) => res[i].push(simulate({ seed: s, world, order: st.order, budget: st.budget })));
 }
-for (const mall of ['ADPICK', '쿠팡']) {
+for (const mall of ['쿠팡']) {
   console.log(`\n=== ${mall} (1차 패스, ${DAYS}일 합, 평균 ± 표준편차) ===`);
   console.log('전략'.padEnd(40) + '호출/일   호출당 확보      대상 대비 확보율   무수확 호출 비율   기아(3회+ 예정, 0회 호출)');
   STRATS.forEach((st, i) => {

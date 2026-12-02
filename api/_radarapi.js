@@ -234,7 +234,7 @@ async function radarHandler(req, res) {
       };
     });
 
-    // 2026-12-02: ADPICK 상품은 내보내지 않는다.
+    // TODO: DB 정리 SQL 실행 후 삭제
     const shown = require('./_shop').withoutRetiredMalls(out);
     return res.json({ items: shown, summary: R.summarize(shown), today, truncated });
   } catch (e) {
@@ -291,7 +291,7 @@ async function alternativesHandler(req, res) {
 
     const items = R.alternativesFor(
       { productId: b.product_id, title: b.title, price: int(b.lprice) },
-      // 2026-12-02: ADPICK 상품은 대안 후보에서 뺀다(표시 이름이 붙기 전 raw mall 로 거른다).
+      // TODO: DB 정리 SQL 실행 후 삭제
       require('./_shop').withoutRetiredMalls(pool || []).map(p => ({
         productId: p.product_id, title: p.title, price: int(p.lprice),
         mall: p.mall_label || p.mall, image: p.image, url: safeBuyLink(p.link, p)

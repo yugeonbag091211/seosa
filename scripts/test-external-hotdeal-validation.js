@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 
 /*
@@ -704,7 +706,7 @@ async function captureFailure(promise) {
       title: 'Samsung Galaxy S24 SM-S921N 256GB',
       lprice: 805000,
       link: 'https://adpick.example/gmarket-s24',
-      mall: 'ADPICK',
+      mall: 'TEST_MALL',
       mallLabel: 'G마켓',
       productId: 'gmarket-s24',
       vendorItemId: '',
@@ -781,7 +783,7 @@ async function captureFailure(promise) {
     assert.equal(row.metadata.affiliateSearchQuery, queries[1]);
   });
 
-  await check('affiliate enrichment: ADPICK is called only on the first query while Coupang retries', async () => {
+  await check('affiliate enrichment: Coupang retries without retired supplier', async () => {
     const deal = Normalize.normalizeExternalHotdeal({
       externalId: 'aff-budget',
       title: '테스트브랜드 ABC123 500ml 20개 50%할인',
@@ -803,16 +805,14 @@ async function captureFailure(promise) {
       lprice: 10000, link: 'https://link.coupang.com/a/right-budget',
       mall: '쿠팡', productId: 'right-budget', vendorItemId: '2', _source: 'api'
     };
-    let coupangCalls = 0, adpickCalls = 0;
+    let coupangCalls = 0;
     const stats = await Collector.enrichAffiliateRows([deal], [row], {
       lookupLimit: 1,
       searchLimit: 3,
       fetchCoupang: async () => ({ items: [++coupangCalls === 1 ? wrong : right], from: 'api' }),
-      fetchAdpick: async () => { adpickCalls++; return { items: [], from: 'api' }; },
       saveProducts: async () => ({ saved: 1, errors: [] })
     });
     assert.equal(coupangCalls, 2);
-    assert.equal(adpickCalls, 1, 'ADPICK은 전체 제목 검색 한 번만 호출');
     assert.equal(stats.matched, 1);
     assert.equal(row.metadata.affiliateUrl, right.link);
   });
@@ -940,7 +940,7 @@ async function captureFailure(promise) {
     const foodPhoto = {
       title: '사누끼 포차 우동 4인분 면 4개 소스 4개',
       image: 'https://img.example/udon.jpg',
-      mall: 'ADPICK', mallLabel: '오늘의집',
+      mall: 'TEST_MALL', mallLabel: '오늘의집',
       productId: 'udon-photo', vendorItemId: '',
       link: 'https://example.com/udon', lprice: 10000
     };

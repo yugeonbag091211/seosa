@@ -69,11 +69,7 @@ function encodeList(list) {
  * 쿠팡 검색 API 의 limit 상한은 10 이다. 더 올리려면 쿠팡이 상한을 바꾼 뒤에.
  * 이 값만 올리면 소용없다 — 실제 요청 크기는 FETCH_LIMIT 이 정한다.
  */
-// Coupang still caps a *single request* at 10. ADPICK already fetches
-// 20 per request by default; use all of those verified search hits without
-// increasing the number of external search requests.
 const RESULT_LIMIT = 10;
-const ADPICK_RESULT_LIMIT = 20;
 
 async function handler(req, res) {
   if (!applyCors(req, res, 'public')) return;
@@ -149,18 +145,7 @@ async function handler(req, res) {
     // 캐시 결과로 응답한다. 사용자를 무한정 세워두지 않는다.
     const result = await searchAll(keyword, {
       coupangLimit: RESULT_LIMIT,
-      adpickLimit: ADPICK_RESULT_LIMIT,
-      coupangOpts: { source: 'search', maxWaitMs: 1500 },
-      /*
-       * ADPICK 쪽에도 호출 주체를 붙인다 — 이름표뿐이고 동작은 그대로다.
-       *
-       * source 는 로그와 adpick_api_calls.source 에만 쓰인다. maxWaitMs 를
-       * 함께 넣지 않는 것이 중요하다: 넣으면 대기 정책이 바뀐다. 여기서는
-       * 기본값(0)을 그대로 두므로 이 줄 이전과 호출 동작이 한 자리도 다르지
-       * 않다. 이걸 안 붙이면 사이트 실시간 검색이 쓴 ADPICK 쿼터가 전부
-       * source='unknown' 으로 뭉쳐서, "어느 경로가 쿼터를 썼나" 를 못 가른다.
-       */
-      adpickOpts: { source: 'search' }
+      coupangOpts: { source: 'search', maxWaitMs: 1500 }
     });
 
     /*
@@ -404,7 +389,7 @@ async function handler(req, res) {
       noStore(res);
     }
     // 구매 링크는 공통 관문(_affiliate)을 지난 값만 내보낸다. 저장(saveProducts)은 위에서 원본으로 끝났다.
-    // 2026-12-02: ADPICK 상품은 DB 에 남은 것까지 내보내지 않는다.
+    // TODO: DB 정리 SQL 실행 후 삭제
     ranked = ranked.filter(it => !(it && it.mall === 'ADPICK'));
     res.json(sanitizeItemLinks(ranked));
   } catch (e) {

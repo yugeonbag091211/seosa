@@ -6,7 +6,6 @@
  * 이 모듈을 require해도 전송은 일어나지 않는다 (테스트 안전).
  */
 
-const MALLS = ['쿠팡', 'ADPICK'];
 const num = v => Math.max(0, Number(v) || 0);
 const won = v => num(v).toLocaleString('ko-KR');
 const esc = v => String(v == null ? '' : v)
@@ -47,7 +46,7 @@ function totals(results = {}) {
   const fields = ['candidates', 'groups', 'spent', 'checked', 'saved', 'observedDifferences',
     'changedApplied', 'suspect', 'rejected', 'optionMiss', 'cacheSkip', 'failed'];
   const sum = Object.fromEntries(fields.map(k => [k, 0]));
-  for (const mall of MALLS) {
+  for (const mall of Object.keys(results)) {
     for (const k of fields) sum[k] += num(results[mall]?.[k]);
   }
   return sum;
@@ -66,6 +65,7 @@ function subjectFor(report) {
 function buildVolatileReportHtml(report) {
   const t = totals(report.results);
   const slot = slotName(report.slot);
+  const malls = Object.keys(report.results || {});
   const state = statusName(report.status);
   const reason = report.reason
     ? `<div style="margin-top:16px;padding:12px 16px;border-radius:8px;background:#faf4ed;color:#68431c;font-size:13px">사유: ${esc(String(report.reason).slice(0, 600))}</div>`
@@ -82,7 +82,6 @@ function buildVolatileReportHtml(report) {
     ['지연', `${won(report.delayMinutes)}분`],
     ['완료 시각 (KST)', esc(report.finishedAt || '-')],
     ['쿠팡 API 실제 호출', `${won(report.results?.['쿠팡']?.spent)}회`],
-    ['ADPICK API 실제 호출', `${won(report.results?.ADPICK?.spent)}회`]
   ].map(([name, val]) => `<tr><td style="padding:9px 0;border-bottom:1px solid #eee;color:#666">${name}</td>
     <td style="text-align:right;padding:9px 0;border-bottom:1px solid #eee;font-weight:700">${val}</td></tr>`).join('');
 
@@ -96,7 +95,7 @@ function buildVolatileReportHtml(report) {
   ].map(([name, val]) => `<tr><td style="padding:9px 0;border-bottom:1px solid #eee;color:#666">${name}</td>
     <td style="text-align:right;padding:9px 0;border-bottom:1px solid #eee;font-weight:700">${val}</td></tr>`).join('');
 
-  const mallRows = MALLS.map(mall => {
+  const mallRows = malls.map(mall => {
     const m = report.results?.[mall] || {};
     return `<tr>
       <td style="padding:10px 6px;border-bottom:1px solid #eee">${esc(mall)}</td>
@@ -107,13 +106,13 @@ function buildVolatileReportHtml(report) {
     </tr>`;
   }).join('');
 
-  const diagnostics = MALLS.map(mall => {
+  const diagnostics = malls.map(mall => {
     const m = report.results?.[mall] || {};
     return `<tr><td style="padding:8px 0;color:#666">${esc(mall)} — 옵션 불일치 / 캐시·호출 실패 / 기타 거부</td>
       <td style="padding:8px 0;text-align:right">${won(m.optionMiss)} / ${won(m.cacheSkip)} / ${won(m.failed)}</td></tr>`;
   }).join('');
 
-  const apiUsage = MALLS.map(mall => {
+  const apiUsage = malls.map(mall => {
     const m = report.results?.[mall] || {};
     const before = report.usage?.[mall];
     const cap = report.caps?.[mall];

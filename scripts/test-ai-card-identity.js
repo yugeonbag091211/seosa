@@ -1,3 +1,5 @@
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 카드는 요청한 상품만 — 다른 모델·형제 모델은 카드에서 뺀다 (CO-04, 2026-10-23 실호출 관측).
  *
@@ -94,7 +96,7 @@ function section(t) { console.log(`\n── ${t}`); }
 
 function item(id, title, price, mall) {
   return {
-    productId: id, title, lprice: price, mall: mall || 'ADPICK', mallLabel: mall || 'ADPICK',
+    productId: id, title, lprice: price, mall: mall || 'TEST_MALL', mallLabel: mall || 'TEST_MALL',
     link: `https://example.com/${id}`, image: 'https://example.com/i.png',
     vendorItemId: id, isCoupang: false, isRocket: false
   };

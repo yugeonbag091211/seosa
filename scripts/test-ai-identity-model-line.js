@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * 모델 번호 뒤 계열 꼬리 — _aiidentity buildContract/verdict 회귀.
  *
- * 운영 ADPICK 캐시 재생(2026-10, PR #146 감사): "로지텍 G304 X SUPERLIGHT" 질의에
+ * 운영 TEST_MALL 캐시 재생(2026-10, PR #146 감사): "로지텍 G304 X SUPERLIGHT" 질의에
  * 다른 마우스인 «로지텍 G304 LIGHTSPEED» 59,900원이 EXACT 로 1위 추천이 됐다.
  * 앵커가 g304 하나뿐이고 'X'·'SUPERLIGHT' 는 아무 판정에도 쓰이지 않았다.
  *

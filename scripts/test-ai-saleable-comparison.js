@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 const assert=require('node:assert/strict');
 const C=require('../api/_ai-comparison');
 const AIID=require('../api/_aiidentity');
@@ -45,7 +47,7 @@ const good=[
 ];
 for(const title of bad)assert.equal(C.isComparableOffer(/아이패드|ipad/i.test(title)?'아이패드':'갤럭시탭',title),false,title);
 for(const title of good)assert.equal(C.isComparableOffer(/아이패드|ipad/i.test(title)?'아이패드':'갤럭시탭',title),true,title);
-const mk=(title,price,id)=>({title,lprice:price,productId:id,mall:'ADPICK',isCoupang:false,link:'https://merchant.example/'+id});
+const mk=(title,price,id)=>({title,lprice:price,productId:id,mall:'TEST_MALL',isCoupang:false,link:'https://merchant.example/'+id});
 const normalize=x=>({...x,price:x.lprice,mallId:x.mall});
 const polluted=[
  mk(bad[0],15700,'GLASS'),mk(good[0],429000,'TABLET'),
@@ -154,7 +156,7 @@ assert.equal(C.pickExact([...competingModels,lateDevice],'갤럭시탭 S10 FE',A
   'REAL-LATE','model identity must be checked before the final candidate cap');
 const partialText=C.formatComparison(['아이패드','갤럭시탭'],[
  {title:good[2],price:621300,mall:'쿠팡'},
- {title:good[0],price:429000,mall:'ADPICK'}],'search',{partialResults:true});
+ {title:good[0],price:429000,mall:'TEST_MALL'}],'search',{partialResults:true});
 assert.match(partialText,/일부 판매처의 응답을 받지 못했어요/);
 assert.match(partialText,/전체 판매처의 최저가나 최종 결제금액이라고 볼 수 없어요/);
 

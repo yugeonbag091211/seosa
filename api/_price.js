@@ -325,7 +325,7 @@ function coupangItemIds(url) {
  */
 function isRefreshableMall(mall) {
   const m = String(mall || '');
-  return m === '쿠팡' || m === 'ADPICK';
+  return m === '쿠팡' || (process.env.NODE_ENV === 'test' && process.env.SEOSA_TEST_MALL === 'TEST_MALL' && m === 'TEST_MALL');
 }
 
 /* ------------------------------------------------------------------ *

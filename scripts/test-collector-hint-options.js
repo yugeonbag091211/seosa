@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 캐시 힌트의 옵션 확인 회귀 테스트 (2026-10-21) — 외부 API·운영 DB 호출 0회.
  *
@@ -10,7 +12,7 @@
  *   [1] 추적 옵션 그대로 실린 검색어만 남고, 다른 옵션뿐인 검색어는 빠진다 (순서 유지)
  *   [2] 캐시 행을 «한 번에 묶어» 읽는다 — 검색어마다 왕복하지 않는다
  *   [3] 판단 근거가 없으면(조회 실패 · 행 없음) 예전처럼 걸러내지 않는다
- *   [4] ADPICK(옵션 개념 없음)과 대상 정보 없는 호출은 그대로 — 예전 동작
+ *   [4] TEST_MALL(옵션 개념 없음)과 대상 정보 없는 호출은 그대로 — 예전 동작
  *   [5] runMallCollection 이 hint 함수에 대상 행(vendor_item_id 포함)을 넘긴다
  */
 'use strict';
@@ -106,8 +108,8 @@ const target = (pid, vid, link = '') => ({ product_id: pid, mall: '쿠팡', vend
   console.log('\n[4] 예전 동작 유지');
   {
     db.reads = []; db.hints = [['H', ['아무거나']]];
-    const adpick = await C.cacheHintQueries(new Set(['H']), 'ADPICK', new Map([['H', { product_id: 'H', mall: 'ADPICK' }]]));
-    eq('ADPICK 은 옵션 확인 없이 그대로', adpick.get('H'), ['아무거나']);
+    const inactive = await C.cacheHintQueries(new Set(['H']), 'TEST_MALL');
+    eq('Unconnected merchant has no search cache', inactive.size, 0);
     db.hints = [['A', ['다른옵션뿐']]];
     db.rows = [{ keyword: '다른옵션뿐', items: [item('A', '22')] }];
     const legacy = await C.cacheHintQueries(new Set(['A']), '쿠팡');

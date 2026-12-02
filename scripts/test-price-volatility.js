@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 const assert = require('assert');
 const { keyOf, volatilityRanking, slotPlan, pickSearchGroups } = require('./_price-volatility');
 const day = n => new Date(Date.parse('2026-10-01T00:00:00Z') + n * 86400000).toISOString();
@@ -20,7 +22,7 @@ assert.strictEqual(slotPlan(new Date('2026-10-25T03:05:00Z'),'noon').slot,'noon'
 assert.strictEqual(slotPlan(new Date('2026-10-25T10:05:00Z'),'evening').minChanges,1);
 assert.strictEqual(slotPlan(new Date('2026-10-25T10:05:00Z'),'noon'),null);
 assert.strictEqual(slotPlan(new Date('2026-10-25T02:59:00Z'),'noon'),null);
-const groups = pickSearchGroups([{mall:'쿠팡',keyword:'버즈',id:1},{mall:'쿠팡',keyword:'버즈',id:2},{mall:'ADPICK',keyword:'버즈',id:3}],5);
+const groups = pickSearchGroups([{mall:'쿠팡',keyword:'버즈',id:1},{mall:'쿠팡',keyword:'버즈',id:2},{mall:'TEST_MALL',keyword:'버즈',id:3}],5);
 assert.strictEqual(groups.length,2);
 assert.strictEqual(groups[0].targets.length,2);
 console.log('Adaptive volatility regression PASS (12 assertions)');

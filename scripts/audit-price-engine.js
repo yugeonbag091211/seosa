@@ -126,7 +126,7 @@ function reconcile(products, elig, historyByKey) {
       byMall[b][p.mall] = (byMall[b][p.mall] || 0) + 1;
     };
     if (elig && elig.has(k)) { bump('ELIGIBLE'); continue; }
-    if (p.mall !== '쿠팡' && p.mall !== 'ADPICK') { bump('X1_지원하지_않는_몰'); continue; }
+    if (!P.isRefreshableMall(p.mall)) { bump('X1_지원하지_않는_몰'); continue; }
     if (!p.product_id) { bump('X2_식별자_없음'); continue; }
     if (p.mall === '쿠팡' && !String(p.vendor_item_id || '').trim()) { bump('X3_쿠팡인데_옵션id_없음'); continue; }
     if (!rows.length) { bump('X4_이력이_아예_없음'); continue; }

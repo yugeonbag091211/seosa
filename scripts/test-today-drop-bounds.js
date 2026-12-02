@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * 오늘의 하락(view=today-drop) — 서버리스 시간·동시성 상한 (2026-10-04 독립 리뷰 측정 기준).
@@ -124,7 +126,7 @@ const hotdealsPath = MEASURE || path.join(__dirname, '..', 'api', 'hotdeals.js')
 const H = require(hotdealsPath)._internal;
 const { kstToday, kstDayStartUtc } = require('../api/_price');
 
-/* ── 데이터: 쿠팡(숫자 id) 40% · ADPICK(64자 hex) 60% — 운영 비율 근사 ── */
+/* ── 데이터: 쿠팡(숫자 id) 40% · TEST_MALL(64자 hex) 60% — 운영 비율 근사 ── */
 const DAY = 86400000;
 function hex64(i) { return (i.toString(16).padStart(8, '0')).repeat(8); }
 function build(n, opts) {
@@ -134,7 +136,7 @@ function build(n, opts) {
   for (let i = 0; i < n; i++) {
     const coupang = (opts && opts.coupangOnly) || i % 5 < 2;
     const pid = coupang ? String(9000000000 + i) : hex64(i);
-    const mall = coupang ? '쿠팡' : 'ADPICK';
+    const mall = coupang ? '쿠팡' : 'TEST_MALL';
     const vid = coupang ? String(80000000000 + i) : '';
     const base = 20000 + (i % 50) * 1000;
     // 직전 관측 2개(3일 전 · 1일 전) + 오늘 1개. 3개 중 1개는 오늘 10% 내린다.

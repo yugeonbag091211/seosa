@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * 일일 가격 하락(api/_dailydrop.js) 회귀 시험. 완전 오프라인 — DB·외부 호출 0회.
@@ -167,7 +169,7 @@ section('8) 계열 키 — 몰·옵션이 다르면 같은 계열이 아니다')
 {
   const base = { product_id: 'p1', mall: '쿠팡', vendor_item_id: '111' };
   eq(DD.seriesKey(base), 'p1|쿠팡|111', '상품·몰·옵션이 키다');
-  ok(DD.seriesKey(base) !== DD.seriesKey({ product_id: 'p1', mall: 'ADPICK', vendor_item_id: '111' }),
+  ok(DD.seriesKey(base) !== DD.seriesKey({ product_id: 'p1', mall: 'TEST_MALL', vendor_item_id: '111' }),
     '몰이 다르면 다른 계열 — 비교 금지');
   ok(DD.seriesKey(base) !== DD.seriesKey({ product_id: 'p1', mall: '쿠팡', vendor_item_id: '222' }),
     '옵션(vid)이 다르면 다른 계열 — 비교 금지');

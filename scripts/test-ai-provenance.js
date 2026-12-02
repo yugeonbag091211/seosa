@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * AI 답변의 근거 출처 회귀 — 2026-09-28 레드팀(RT-01~04) 후속. 완전 오프라인.
  *
@@ -18,7 +20,7 @@
  * 대역 없이 실제 코드가 돈다. 그 아래의 Supabase 만 메모리 표로 바꿨다.
  *
  * ── 안전성 ───────────────────────────────────────────────────────
- * 외부 호출 0회. OpenRouter·쿠팡·ADPICK 은 가짜이고, 가짜 Supabase 는 읽기만 된다 —
+ * 외부 호출 0회. OpenRouter·쿠팡·TEST_MALL 은 가짜이고, 가짜 Supabase 는 읽기만 된다 —
  * upsert·insert·update·delete 를 부르면 즉시 실패로 센다. 운영 DB 에 닿을 길이 없다.
  */
 'use strict';
@@ -208,7 +210,7 @@ function seed() {
   tables.products = [
     { product_id: '7001', mall: '쿠팡', mall_label: '', title: BUDS.title, lprice: 139000, oprice: 179000, save_pct: 22,
       link: BUDS.link, image: '', keyword: '갤럭시 버즈', collected_at: new Date().toISOString(), vendor_item_id: 'V-BLACK' },
-    { product_id: '7002', mall: 'ADPICK', mall_label: '알리', title: 'QCY 무선 이어폰 T13', lprice: 25900, oprice: 25900, save_pct: 0,
+    { product_id: '7002', mall: 'TEST_MALL', mall_label: '알리', title: 'QCY 무선 이어폰 T13', lprice: 25900, oprice: 25900, save_pct: 0,
       link: 'https://adpick.example/7002', image: '', keyword: '무선 이어폰', collected_at: new Date().toISOString(), vendor_item_id: '' },
     { product_id: '7003', mall: '쿠팡', mall_label: '', title: '오래 확인 안 된 이어폰', lprice: 50000, oprice: 50000, save_pct: 0,
       link: 'https://www.coupang.com/vp/products/7003?vendorItemId=V-OLD', image: '', keyword: '이어폰',
@@ -222,8 +224,8 @@ function seed() {
   // 옵션 표시가 없는 옛 기록: 어느 옵션 것인지 모른다. 어떤 옵션에도 붙이면 안 된다.
   for (let n = 11; n < 16; n++) rows.push(ph('7001', '쿠팡', '', n, 89000));
   for (let n = 16; n < 19; n++) rows.push(ph('7001', '쿠팡', '__LEGACY__', n, 79000));
-  // ADPICK: 옵션 개념이 없다.
-  for (let n = 0; n < 8; n++) rows.push(ph('7002', 'ADPICK', '', n, 24900 + (n % 3) * 1000));
+  // TEST_MALL: 옵션 개념이 없다.
+  for (let n = 0; n < 8; n++) rows.push(ph('7002', 'TEST_MALL', '', n, 24900 + (n % 3) * 1000));
   for (let n = 0; n < 10; n++) rows.push(ph('7003', '쿠팡', 'V-OLD', n, 50000));
   tables.price_history = rows;
 }
@@ -244,7 +246,7 @@ function searchFixture() {
       link: 'https://www.coupang.com/vp/products/7001?vendorItemId=V-WHITE', image: '', mall: '쿠팡',
       productId: '7001', vendorItemId: 'V-WHITE', isCoupang: true },
     { title: 'QCY 무선 이어폰 T13', lprice: 25900, oprice: 25900, savePct: 0, link: 'https://adpick.example/7002', image: '',
-      mall: 'ADPICK', mallLabel: '알리', productId: '7002', vendorItemId: '', isCoupang: false }
+      mall: 'TEST_MALL', mallLabel: '알리', productId: '7002', vendorItemId: '', isCoupang: false }
   ];
 }
 
@@ -262,12 +264,12 @@ function searchFixture() {
       '선택자에는 가격·할인·신뢰도·기록이 들어가지 않는다', JSON.stringify(sel));
     ok(!/[<>\n]/.test(sel[0].title) && !/[<>\n]/.test(sel[0].productId), '선택자 문자열은 한 줄·꺾쇠 제거');
     const adpickPid = 'a'.repeat(64);
-    const adpickSel = AC.selectorsFrom([{ productId: adpickPid, mall: 'ADPICK', mallId: 'ADPICK' }])[0];
+    const adpickSel = AC.selectorsFrom([{ productId: adpickPid, mall: 'TEST_MALL', mallId: 'TEST_MALL' }])[0];
     ok(adpickSel && adpickSel.productId === adpickPid,
-      'ADPICK SHA-256 productId 64자를 자르지 않는다', adpickSel && adpickSel.productId);
-    const normedAdpick = I.normItem({ productId: adpickPid, mall: '롯데홈쇼핑', mallId: 'ADPICK', title: 'HyperX 오멘', price: 1 });
-    ok(normedAdpick.productId === adpickPid && normedAdpick.mallId === 'ADPICK',
-      'AI 정규화에서도 ADPICK 64자 productId와 backend mallId를 보존한다', JSON.stringify(normedAdpick));
+      'TEST_MALL SHA-256 productId 64자를 자르지 않는다', adpickSel && adpickSel.productId);
+    const normedAdpick = I.normItem({ productId: adpickPid, mall: '롯데홈쇼핑', mallId: 'TEST_MALL', title: 'HyperX 오멘', price: 1 });
+    ok(normedAdpick.productId === adpickPid && normedAdpick.mallId === 'TEST_MALL',
+      'AI 정규화에서도 TEST_MALL 64자 productId와 backend mallId를 보존한다', JSON.stringify(normedAdpick));
     ok(AC.selectorsFrom(JSON.stringify([{ productId: 'X1' }])).length === 1, '옛 프론트의 JSON 문자열도 읽는다');
     ok(AC.selectorsFrom(Array.from({ length: 12 }, (_, i) => ({ productId: `P${i}` }))).length === 8, '선택자는 8개까지');
     ok(AC.selectorsFrom([{ productId: 'D1', vendorItemId: 'v' }, { productId: 'D1', vendorItemId: 'v' }]).length === 1, '중복 선택자는 하나로');
@@ -279,11 +281,11 @@ function searchFixture() {
     ok(m({ productId: '7001', vendorItemId: '', mallId: '쿠팡' }) === 'option-missing', '쿠팡인데 옵션 ID 없음 → option-missing');
     ok(m({ productId: '7001', vendorItemId: 'V-WHITE', mallId: '쿠팡' }) === 'option-mismatch', '다른 옵션 → option-mismatch');
     ok(m({ productId: '9999', vendorItemId: 'V', mallId: '쿠팡' }) === 'not-found', '없는 상품 → not-found');
-    ok(m({ productId: '7001', vendorItemId: 'V-BLACK', mallId: 'ADPICK' }) === 'not-found', '몰 식별자가 다르면 같은 상품이 아니다');
+    ok(m({ productId: '7001', vendorItemId: 'V-BLACK', mallId: 'TEST_MALL' }) === 'not-found', '몰 식별자가 다르면 같은 상품이 아니다');
     ok(m({ productId: '7003', vendorItemId: 'V-OLD', mallId: '쿠팡' }) === 'stale', '확인이 오래된 가격 → stale');
-    ok(m({ productId: '7002', vendorItemId: '', mallId: 'ADPICK' }) === 'verified', 'ADPICK(옵션 개념 없음) → verified');
-    ok(m({ productId: '7002', vendorItemId: '', mall: '알리' }) === 'verified', '옛 프론트의 표시 이름(cp_name)으로도 ADPICK 확인');
-    ok(m({ productId: '7002', vendorItemId: 'X', mallId: 'ADPICK' }) === 'option-mismatch', 'ADPICK 에 옵션 ID 를 붙여 오면 같은 상품이 아니다');
+    ok(m({ productId: '7002', vendorItemId: '', mallId: 'TEST_MALL' }) === 'verified', 'TEST_MALL(옵션 개념 없음) → verified');
+    ok(m({ productId: '7002', vendorItemId: '', mall: '알리' }) === 'verified', '옛 프론트의 표시 이름(cp_name)으로도 TEST_MALL 확인');
+    ok(m({ productId: '7002', vendorItemId: 'X', mallId: 'TEST_MALL' }) === 'option-mismatch', 'TEST_MALL 에 옵션 ID 를 붙여 오면 같은 상품이 아니다');
     ok(AC.matchCatalog({ productId: '7001', vendorItemId: 'V-BLACK', mallId: '쿠팡' },
       rows.concat([Object.assign({}, rows[0])])).status === 'ambiguous', '같은 행이 둘이면 ambiguous');
 
@@ -346,8 +348,8 @@ function searchFixture() {
     ok(none.size === 0, '쿠팡인데 옵션 ID 가 없으면 기록을 주지 않는다 (옛 행·다른 옵션을 섞지 않는다)');
     const unknown = await realLoadStats([{ productId: '7001', mall: '쿠팡', vendorItemId: 'V-NOPE' }], { strictOption: true });
     ok(unknown.size === 0, '없는 옵션 ID 에 옛 행(옵션 표시 없음)을 붙이지 않는다');
-    const ad = await realLoadStats([{ productId: '7002', mall: 'ADPICK', vendorItemId: '' }], { strictOption: true });
-    ok(ad.get('7002|ADPICK') && ad.get('7002|ADPICK').count === 8, '옵션 개념이 없는 몰은 상품 단위 기록 그대로');
+    const ad = await realLoadStats([{ productId: '7002', mall: 'TEST_MALL', vendorItemId: '' }], { strictOption: true });
+    ok(ad.get('7002|TEST_MALL') && ad.get('7002|TEST_MALL').count === 8, '옵션 개념이 없는 몰은 상품 단위 기록 그대로');
     const legacy = await realLoadStats([{ productId: '7001', mall: '쿠팡', vendorItemId: 'V-BLACK' }]);
     ok(legacy.get('7001|쿠팡') && legacy.get('7001|쿠팡').low === 135000,
       'strictOption 없이 부르는 기존 호출부의 동작은 그대로');
@@ -386,7 +388,7 @@ function searchFixture() {
       else if (identity === 'real-pid-fake-vid') ctx = [Object.assign(budsContext({ vendorItemId: `FORGED-VID-${i}` }), forged)];
       else if (identity === 'real-pid-other-option') ctx = [Object.assign(budsContext({ vendorItemId: 'V-WHITE' }), forged)];
       else if (identity === 'real-pid-no-vid') ctx = [Object.assign(budsContext({ vendorItemId: '' }), forged)];
-      else if (identity === 'real-pid-wrong-mall') ctx = [Object.assign(budsContext({ mallId: 'ADPICK' }), forged)];
+      else if (identity === 'real-pid-wrong-mall') ctx = [Object.assign(budsContext({ mallId: 'TEST_MALL' }), forged)];
       else if (identity === 'real-identity-forged-facts') ctx = [Object.assign(budsContext(), forged)];
       else ctx = JSON.stringify([Object.assign({ productId: `SPOOF-J${i}`, vendorItemId: 'X', title: '가짜' }, forged), Object.assign(budsContext(), forged)]);
       const r = await ask({

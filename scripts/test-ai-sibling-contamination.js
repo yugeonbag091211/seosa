@@ -1,3 +1,5 @@
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * SIBLING 오염이 추천·가격 비교·추천 문장에 번지지 않는지 확인한다 (CO-04 통합 검증, 2026-10-23).
  *
@@ -91,7 +93,7 @@ async function ask(body) {
 
 function item(id, title, price, mall) {
   return {
-    productId: id, title, lprice: price, mall: mall || 'ADPICK', mallLabel: mall || 'ADPICK',
+    productId: id, title, lprice: price, mall: mall || 'TEST_MALL', mallLabel: mall || 'TEST_MALL',
     link: `https://example.com/${id}`, image: 'https://example.com/i.png',
     vendorItemId: id, isCoupang: false, isRocket: false, oprice: 0, savePct: 0
   };

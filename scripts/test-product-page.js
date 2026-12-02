@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * 상품 페이지 · 상품 JSON · 상품 사이트맵 — 완전 오프라인 (외부 호출 0회).
  *
@@ -115,7 +117,7 @@ function seed() {
     { id: 3, product_id: '1003', mall: '쿠팡', keyword: '무선 이어폰', title: '브리츠 BZ-TWS6 이어폰 (기록 짧음)', lprice: 19900, oprice: 19900, save_pct: 0, link: 'https://link.coupang.com/a/1003', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
     { id: 4, product_id: '1004', mall: '쿠팡', keyword: '무선 이어폰', title: '오래된 이어폰', lprice: 9900, oprice: 9900, save_pct: 0, link: 'https://link.coupang.com/a/1004', image: '', collected_at: daysAgoIso(40), item_id: '', vendor_item_id: '' },
     { id: 5, product_id: '1005', mall: '쿠팡', keyword: '무선 이어폰', title: '링크 없는 이어폰', lprice: 9900, oprice: 9900, save_pct: 0, link: '', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
-    { id: 6, product_id: 'a3f9c2', mall: 'ADPICK', mall_label: '알리', keyword: '무선 이어폰', title: '알리 이어폰', lprice: 12000, oprice: 12000, save_pct: 0, link: 'https://adpick.example/x', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
+    { id: 6, product_id: 'a3f9c2', mall: 'TEST_MALL', mall_label: '알리', keyword: '무선 이어폰', title: '알리 이어폰', lprice: 12000, oprice: 12000, save_pct: 0, link: 'https://adpick.example/x', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
   );
   let id = 1;
   const series = (pid, mall, n, base) => {
@@ -129,7 +131,7 @@ function seed() {
   series('1003', '쿠팡', 3, 19900);
   series('1004', '쿠팡', 30, 9900);
   series('1005', '쿠팡', 20, 9900);
-  series('a3f9c2', 'ADPICK', 9, 12000);
+  series('a3f9c2', 'TEST_MALL', 9, 12000);
 }
 
 function seedCanonicalDisplay() {
@@ -137,10 +139,10 @@ function seedCanonicalDisplay() {
   const P = require('../api/_identitypromotion');
   const title = 'HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북';
   const rows = [
-    { id: 21, product_id: '5f6cd0192af9a21b26db684e1d5e0da9f3c275bcd9ff7a4a2284eef0e310eec8', mall: 'ADPICK', mall_label: 'Hmall', keyword: 'canonical-test-a', title,
+    { id: 21, product_id: '5f6cd0192af9a21b26db684e1d5e0da9f3c275bcd9ff7a4a2284eef0e310eec8', mall: 'TEST_MALL', mall_label: 'Hmall', keyword: 'canonical-test-a', title,
       lprice: 6206000, oprice: 0, save_pct: 0, link: 'https://biz.adpick.co.kr/preview/hmall-offer?fixture=1',
       image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
-    { id: 22, product_id: '5270e8af7873b4b9c4d4e75cf31ae62e4a3f1d7e4be3936c4d95dc7de8ae9f4a', mall: 'ADPICK', mall_label: '롯데홈쇼핑', keyword: 'canonical-test-b', title,
+    { id: 22, product_id: '5270e8af7873b4b9c4d4e75cf31ae62e4a3f1d7e4be3936c4d95dc7de8ae9f4a', mall: 'TEST_MALL', mall_label: '롯데홈쇼핑', keyword: 'canonical-test-b', title,
       lprice: 5884990, oprice: 0, save_pct: 0, link: 'https://biz.adpick.co.kr/preview/lotte-offer?fixture=1',
       image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
   ];
@@ -197,7 +199,7 @@ function seedCanonicalDisplay() {
     const bad = await call({ __route: 'product', pid: '<img src=x>' });
     ok(bad.status === 400, '이상한 식별자 → 400', String(bad.status));
     const ad = await call({ __route: 'product', pid: 'a3f9c2' });
-    ok(ad.status === 200 && ad.body.product.mallLabel === '알리', 'ADPICK 은 표시 이름(알리)이 실린다', ad.body && ad.body.product && ad.body.product.mallLabel);
+    ok(ad.status === 200 && ad.body.product.mallLabel === '알리', 'TEST_MALL 은 표시 이름(알리)이 실린다', ad.body && ad.body.product && ad.body.product.mallLabel);
   }
 
   section('2. __route=page (HTML)');
@@ -334,7 +336,7 @@ function seedCanonicalDisplay() {
     const bad = await call({ __route: 'page', pid: '../../etc' });
     ok(bad.status === 404, '이상한 식별자 → 404', String(bad.status));
     const ad = await call({ __route: 'page', pid: 'a3f9c2' });
-    ok(ad.status === 200 && /알리에서 보기/.test(ad.text), 'ADPICK 상품은 표시 몰 이름으로 버튼을 만든다');
+    ok(ad.status === 200 && /알리에서 보기/.test(ad.text), 'TEST_MALL 상품은 표시 몰 이름으로 버튼을 만든다');
   }
   {
     /*
@@ -361,7 +363,7 @@ function seedCanonicalDisplay() {
     ok(/<urlset/.test(r.text) && /<\/urlset>/.test(r.text), 'urlset');
     ok(/<loc>https:\/\/seosa\.ai\.kr\/p\/1001<\/loc>/.test(r.text), '1001 (20일·live·링크) 포함');
     ok(/\/p\/1002<\/loc>/.test(r.text), '1002 (12일) 포함');
-    ok(/\/p\/a3f9c2<\/loc>/.test(r.text), 'ADPICK 9일 포함');
+    ok(/\/p\/a3f9c2<\/loc>/.test(r.text), 'TEST_MALL 9일 포함');
     ok(!/\/p\/1003<\/loc>/.test(r.text), `★ 기록 ${INDEX_MIN_DAYS}일 미만 제외`);
     ok(!/\/p\/1004<\/loc>/.test(r.text), '★ stale 제외');
     ok(!/\/p\/1005<\/loc>/.test(r.text), '★ 링크 없음 제외');

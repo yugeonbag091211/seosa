@@ -26,7 +26,7 @@ export const palette = {
     brand: '#8A6D1C',       // --brand
     brandBg: '#FAF5E7',     // --brand-bg
     caution: '#B45309',     // web .mini .mnote-id — "다른 옵션·다른 모델" card label
-    coupang: '#C81B25', adpick: '#3D6BE0', ali: '#E0560C',
+    coupang: '#C81B25', ali: '#E0560C',
     control: '#15171B',     // primary button (ink, like the web .buy)
     onControl: '#FFFFFF',
     chartLine: '#15171B',
@@ -38,7 +38,7 @@ export const palette = {
     line: '#292E35', line2: '#3B414B',
     down: '#3ECF8E', downBg: '#0F2A1E', up: '#F0685B', upBg: '#2B1512',
     brand: '#CBAA4B', brandBg: '#251F10', caution: '#F59E4B',
-    coupang: '#E8555F', adpick: '#6E8EF0', ali: '#F0803C',
+    coupang: '#E8555F', ali: '#F0803C',
     control: '#EAEDF1', onControl: '#16181C',
     chartLine: '#EAEDF1',
     chartFill: 'rgba(234,237,241,0.08)',
@@ -80,7 +80,6 @@ export const type = {
 /** Display colour per backend mall id (the web's Fmt.mall classes). */
 export function mallColor(theme: Theme, mall: string): string {
   if (mall === '쿠팡') return theme.coupang;
-  if (mall === 'ADPICK') return theme.adpick;
   if (mall === '알리익스프레스') return theme.ali;
   return theme.soft;
 }

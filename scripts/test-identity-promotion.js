@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 
 /* Product Identity Phase 3 tests. No external service and no production DB. */
@@ -21,7 +23,7 @@ function ok(condition, name, detail) {
 function makeProducts(titles, malls) {
   return titles.map((title, i) => ({
     id: i + 1, product_id: `p${i + 1}`, mall: malls[i],
-    mall_label: malls[i] === 'ADPICK' ? 'SSG' : null,
+    mall_label: malls[i] === 'TEST_MALL' ? 'SSG' : null,
     title, vendor_item_id: `v${i + 1}`
   }));
 }
@@ -172,7 +174,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   const tierARows = makeProducts([
     'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 신품',
     '삼성 갤럭시 버즈3 프로 SMR630 화이트 4006381333931 새상품'
-  ], ['쿠팡', 'ADPICK']);
+  ], ['쿠팡', 'TEST_MALL']);
   const tierA = shadowFixture(tierARows);
   const allTierA = OI.contextFactory(tierA.ids);
   const promoteA = P.evaluateGroup({ run: { status: 'completed' }, group: tierA.group, members: tierA.ids, contextFactory: allTierA, observedRuns: 1, minRuns: 1 });
@@ -181,10 +183,10 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   ok(!('unknown' in promoteA.canonicalIdentity) && !Object.values(promoteA.canonicalIdentity).includes(''), 'canonical key omits unknown fields instead of serializing empty values');
   ok(P.canonicalKeyOf(promoteA.canonicalIdentity) === promoteA.canonicalKey, 'canonical key is stable');
 
-  /* Bare ADPICK is an affiliate source with unknown underlying merchant. It must never auto-promote. */
+  /* Bare TEST_MALL is an affiliate source with unknown underlying merchant. It must never auto-promote. */
   const bareAdpickVsLabeled = [
-    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'ADPICK|u1', 'ADPICK', 'u1', ''),
-    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'ADPICK|u2', 'ADPICK/Hmall', 'u2', '')
+    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u1', 'TEST_MALL', 'u1', ''),
+    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u2', 'TEST_MALL/Hmall', 'u2', '')
   ];
   const unknownMerchantHeld = P.evaluateGroup({
     run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2, confidence_tier: 'A' },
@@ -192,10 +194,10 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   });
   ok(unknownMerchantHeld.decision === 'HOLD' && unknownMerchantHeld.reasonCodes.includes('HOLD_UNKNOWN_MERCHANT')
     && unknownMerchantHeld.merchantCount === 1 && unknownMerchantHeld.unknownMerchantCount === 1,
-  'bare ADPICK cannot satisfy promotion cross-merchant evidence');
+  'bare TEST_MALL cannot satisfy promotion cross-merchant evidence');
 
   const bareAdpickVsKnown = [
-    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'ADPICK|u3', 'ADPICK', 'u3', ''),
+    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u3', 'TEST_MALL', 'u3', ''),
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'KNOWN|u4', 'KNOWN_MERCHANT', 'u4', '')
   ];
   const unknownSourceHeld = P.evaluateGroup({
@@ -203,22 +205,22 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
     members: bareAdpickVsKnown, observedRuns: 1, minRuns: 1
   });
   ok(unknownSourceHeld.decision === 'HOLD' && unknownSourceHeld.reasonCodes.includes('HOLD_UNKNOWN_MERCHANT'),
-  'bare ADPICK plus a known external merchant stays HOLD');
+  'bare TEST_MALL plus a known external merchant stays HOLD');
 
   const explicitAdpickMerchants = [
-    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'ADPICK|u5', 'ADPICK/Hmall', 'u5', ''),
-    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'ADPICK|u6', 'ADPICK/Lotte', 'u6', '')
+    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u5', 'TEST_MALL/Hmall', 'u5', ''),
+    freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u6', 'TEST_MALL/Lotte', 'u6', '')
   ];
   const explicitMerchantsPromote = P.evaluateGroup({
     run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2, confidence_tier: 'A' },
     members: explicitAdpickMerchants, observedRuns: 1, minRuns: 1
   });
   ok(explicitMerchantsPromote.decision === 'PROMOTE' && explicitMerchantsPromote.merchantCount === 2,
-  'two labeled ADPICK merchants remain promotable');
+  'two labeled TEST_MALL merchants remain promotable');
 
   const tierBIds = [
     freshIdentity('Apple AirPods Pro 3 White 신품', '쿠팡|b1', '쿠팡', 'b1', 'v1'),
-    freshIdentity('애플 에어팟 프로 3 White 새상품', 'ADPICK|b2', 'ADPICK/SSG', 'b2', 'v2')
+    freshIdentity('애플 에어팟 프로 3 White 새상품', 'TEST_MALL|b2', 'TEST_MALL/SSG', 'b2', 'v2')
   ];
   const tierBGroup = { member_count: 2, merchant_count: 2, confidence_tier: 'B' };
   const promoteB = P.evaluateGroup({ run: { status: 'completed' }, group: tierBGroup, members: tierBIds, observedRuns: 1, minRuns: 1 });
@@ -230,7 +232,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   /* Missing important evidence remains a hold even when Phase 1 MATCH accepts defaults. */
   const oneCode = [
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 신품', '쿠팡|m1', '쿠팡', 'm1', ''),
-    freshIdentity('Samsung Galaxy Buds3 Pro White 4006381333931 신품', 'ADPICK|m2', 'ADPICK/SSG', 'm2', '')
+    freshIdentity('Samsung Galaxy Buds3 Pro White 4006381333931 신품', 'TEST_MALL|m2', 'TEST_MALL/SSG', 'm2', '')
   ];
   const oneCodeGroup = { member_count: 2, merchant_count: 2, confidence_tier: 'A' };
   const modelHeld = P.evaluateGroup({ run: { status: 'completed' }, group: oneCodeGroup, members: oneCode, observedRuns: 1, minRuns: 1 });
@@ -238,7 +240,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
 
   const missingStorage = [
     freshIdentity('Apple iPhone 17 Pro 256GB Black 4006381333931 신품', '쿠팡|s1', '쿠팡', 's1', ''),
-    freshIdentity('Apple iPhone 17 Pro Black 4006381333931 신품', 'ADPICK|s2', 'ADPICK/SSG', 's2', '')
+    freshIdentity('Apple iPhone 17 Pro Black 4006381333931 신품', 'TEST_MALL|s2', 'TEST_MALL/SSG', 's2', '')
   ];
   const storageMatch = OI.matchOffers;
   OI.matchOffers = () => ({ decision: 'MATCH', tier: 'A', evidence: ['same_gtin'], unknown: [], conflicts: [] });
@@ -254,12 +256,12 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   ];
   const run1Decision = P.evaluateGroup({ run: { status: 'completed' }, group: { member_count: 2, merchant_count: 1, confidence_tier: 'B' }, members: liveRun1, observedRuns: 1 });
   ok(run1Decision.decision === 'REJECT' && run1Decision.reasonCodes.includes('REJECT_NOT_CROSS_MERCHANT'), 'real run_id=1 is rejected by cross-merchant gate');
-  const run1CrossMerchant = liveRun1.map((x, i) => Object.assign({}, x, { mall: i ? 'ADPICK/SSG' : '쿠팡', key: `${i ? 'ADPICK' : '쿠팡'}|${x.productId}` }));
+  const run1CrossMerchant = liveRun1.map((x, i) => Object.assign({}, x, { mall: i ? 'TEST_MALL/SSG' : '쿠팡', key: `${i ? 'TEST_MALL' : '쿠팡'}|${x.productId}` }));
   const run1ModelDecision = P.evaluateGroup({ run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2, confidence_tier: 'B' }, members: run1CrossMerchant, observedRuns: 1 });
   ok(run1ModelDecision.decision === 'HOLD' && run1ModelDecision.reasonCodes.includes('HOLD_MISSING_MODEL_NUMBER'), 'real run_id=1 model-number omission remains a hold even if merchants differ');
   const generationOnly = [
     Object.assign({}, run1CrossMerchant[1], { productId: 'generation-only-a', key: '쿠팡|generation-only-a', mall: '쿠팡' }),
-    Object.assign({}, run1CrossMerchant[1], { productId: 'generation-only-b', key: 'ADPICK|generation-only-b', mall: 'ADPICK/SSG' })
+    Object.assign({}, run1CrossMerchant[1], { productId: 'generation-only-b', key: 'TEST_MALL|generation-only-b', mall: 'TEST_MALL/SSG' })
   ];
   const generationDecision = P.evaluateGroup({ run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2, confidence_tier: 'B' }, members: generationOnly, observedRuns: 1 });
   ok(run1CrossMerchant[0].flags.includes('generation_anchor') && generationDecision.reasonCodes.includes('HOLD_GENERATION_ONLY_ANCHOR'), 'generation-only anchor cannot qualify Tier B');
@@ -281,7 +283,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   /* Hard conflicts and all-pairs are rechecked during promotion. */
   const bridge = [
     freshIdentity('Apple iPhone 17 Pro 256GB Black 4006381333931 신품', '쿠팡|a', '쿠팡', 'a', ''),
-    freshIdentity('Apple iPhone 17 Pro 256GB Black 4006381333931 신품', 'ADPICK|b', 'ADPICK/SSG', 'b', ''),
+    freshIdentity('Apple iPhone 17 Pro 256GB Black 4006381333931 신품', 'TEST_MALL|b', 'TEST_MALL/SSG', 'b', ''),
     freshIdentity('Apple iPhone 17 Pro 512GB Black 4006381333931 신품', '네이버|c', '네이버', 'c', '')
   ];
   const bridgeResult = P.evaluateGroup({ run: { status: 'completed' }, group: { member_count: 3, merchant_count: 3 }, members: bridge, observedRuns: 1 });
@@ -306,7 +308,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
 
   const accessoryPair = [
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 신품', '쿠팡|g1', '쿠팡', 'g1', ''),
-    freshIdentity('Samsung Galaxy Buds3 Pro 케이스 SMR630 White 4006381333931 신품', 'ADPICK|g2', 'ADPICK/SSG', 'g2', '')
+    freshIdentity('Samsung Galaxy Buds3 Pro 케이스 SMR630 White 4006381333931 신품', 'TEST_MALL|g2', 'TEST_MALL/SSG', 'g2', '')
   ];
   const accessoryResult = P.evaluateGroup({ run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2 }, members: accessoryPair, observedRuns: 1 });
   ok(accessoryResult.decision === 'REJECT' && accessoryResult.reasonCodes.includes('REJECT_ACCESSORY_CONFLICT'), 'accessory hard conflict rejected');
@@ -324,7 +326,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
     ['genuine vs compatible/OEM/replica', 'Apple AirPods Pro 3 White 4006381333931 정품', 'Apple AirPods Pro 3 호환 OEM replica White 4006381333931']
   ];
   promotionAttacks.forEach(([name, left, right]) => {
-    const pair = [freshIdentity(left, '쿠팡|left', '쿠팡', 'left', ''), freshIdentity(right, 'ADPICK|right', 'ADPICK/SSG', 'right', '')];
+    const pair = [freshIdentity(left, '쿠팡|left', '쿠팡', 'left', ''), freshIdentity(right, 'TEST_MALL|right', 'TEST_MALL/SSG', 'right', '')];
     const attacked = P.evaluateGroup({ run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2 }, members: pair, observedRuns: 1 });
     ok(attacked.decision !== 'PROMOTE', `promotion negative attack blocked: ${name}`, attacked.reasonCodes.join(','));
   });
@@ -357,7 +359,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   const promotableProducts = makeProducts([
     'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 신품',
     '삼성 갤럭시 버즈3 프로 SMR630 화이트 4006381333931 새상품'
-  ], ['쿠팡', 'ADPICK']);
+  ], ['쿠팡', 'TEST_MALL']);
   const fixture = shadowFixture(promotableProducts);
   const source = fakeDb({ products: promotableProducts, groups: [fixture.group], members: fixture.members });
   const dry = await W.run(source, { runId: 1, dryRun: true, write: false, log: () => {} });
@@ -409,7 +411,7 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
     'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 신품',
     '삼성 갤럭시 버즈3 프로 SMR630 화이트 4006381333931 새상품',
     'Samsung Galaxy Buds3 Pro 케이스 SMR630 White 4006381333931 신품'
-  ], ['쿠팡', 'ADPICK', '네이버']);
+  ], ['쿠팡', 'TEST_MALL', '네이버']);
   const pids = shadowFixture(poisonedProducts, { memberKeys: ['쿠팡|p1', '네이버|p3'], groupKey: 'poison-candidate' });
   const poisonDb = fakeDb({
     products: poisonedProducts,

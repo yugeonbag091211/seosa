@@ -40,8 +40,7 @@ const zlib = require('zlib');
 const db = require('../api/_supabase');
 const { kstDayStartUtc, vendorIdOf } = require('../api/_price');
 const { searchCoupang } = require('../api/_coupang');
-const { searchAdpick } = require('../api/_adpick');
-const { recordPrices, adpickProductId } = require('../api/_shop');
+const { recordPrices } = require('../api/_shop');
 const { pickOption, acquireLock, loadState, releaseLock, loadStateHead, lockHeldReason } = require('./collect-all-prices');
 const {
   keyOf, volatilityRanking, slotPlan, pickSearchGroups,
@@ -56,7 +55,6 @@ const HISTORY_PAGE = 1000;
 const CACHE_PATH = process.env.PRICE_VOLATILE_CACHE_FILE || '';
 const DAY_CAP = {
   '쿠팡': Number(process.env.PRICE_VOLATILE_COUPANG_DAY_CAP) || 3400,
-  'ADPICK': Number(process.env.PRICE_VOLATILE_ADPICK_DAY_CAP) || 3000
 };
 const SLOT_CAP = Math.max(1, Math.min(50, Number(process.env.PRICE_VOLATILE_SLOT_CALLS) || 45));
 
@@ -123,16 +121,11 @@ async function getRanking(day) {
 }
 
 async function getUsage(mall, day) {
-  let q;
-  if (mall === '쿠팡') {
-    const start = kstDayStartUtc(day);
-    const end = new Date(Date.parse(start) + 86400000).toISOString();
-    q = db.from('coupang_api_calls').select('*', { count: 'exact', head: true })
-      .gte('called_at', start).lt('called_at', end).eq('source', 'collect');
-  } else {
-    q = db.from('adpick_api_calls').select('id', { count: 'exact', head: true })
-      .eq('kst_date', day).eq('source', 'collect').eq('external_call', true);
-  }
+  if (mall !== '쿠팡') throw new Error('Unsupported provider: ' + mall);
+  const start = kstDayStartUtc(day);
+  const end = new Date(Date.parse(start) + 86400000).toISOString();
+  const q = db.from('coupang_api_calls').select('*', { count: 'exact', head: true })
+    .gte('called_at', start).lt('called_at', end).eq('source', 'collect');
   const { count, error } = await q;
   if (error || count == null || !Number.isSafeInteger(Number(count))) {
     throw new Error(mall + ' 하루 API 호출량 확인 불가(안전 중단): ' + (error?.message || 'count=null'));
@@ -222,9 +215,9 @@ function observation(target, match, query) {
 }
 
 async function fetchFresh(mall, keyword) {
-  const opts = { source: 'collect', forceRefresh: true, minGapMs: mall === '쿠팡' ? 6000 : 12000,
-    maxWaitMs: 60000, limit: mall === '쿠팡' ? 10 : 20 };
-  return mall === '쿠팡' ? searchCoupang(keyword, opts) : searchAdpick(keyword, opts);
+  if (mall !== '쿠팡') throw new Error('Unsupported provider: ' + mall);
+  const opts = { source: 'collect', forceRefresh: true, minGapMs: 6000, maxWaitMs: 60000, limit: 10 };
+  return searchCoupang(keyword, opts);
 }
 
 /**
@@ -278,7 +271,7 @@ function newReport(now, window, wantedSlot) {
     delayMinutes: delayMinutes(window, ms),
     finishedAt: '',
     usage: {}, caps: DAY_CAP,
-    results: { '쿠팡': emptyMallStats(), 'ADPICK': emptyMallStats() }
+    results: { '쿠팡': emptyMallStats() }
   };
 }
 
@@ -290,7 +283,7 @@ function publishOutputs(report) {
   const t = totals(report.results);
   const line = `status=${report.status} slot=${report.slot || '-'} day=${report.day}`
     + ` delayMin=${report.delayMinutes} coupangCalls=${report.results['쿠팡'].spent}`
-    + ` adpickCalls=${report.results.ADPICK.spent} checked=${t.checked}`
+    + ` checked=${t.checked}`
     + ` saved=${t.saved} changed=${t.changedApplied} optionMiss=${t.optionMiss}`
     + (report.reason ? ` reason=${JSON.stringify(report.reason)}` : '');
   console.log('[adaptive] RESULT ' + line);
@@ -303,7 +296,6 @@ function publishOutputs(report) {
       `day=${report.day}`,
       `delay_minutes=${report.delayMinutes}`,
       `coupang_calls=${report.results['쿠팡'].spent}`,
-      `adpick_calls=${report.results.ADPICK.spent}`,
       `checked=${t.checked}`,
       `saved=${t.saved}`,
       `changed=${t.changedApplied}`,
@@ -499,7 +491,6 @@ async function run() {
 
       const usage = {
         '쿠팡': await getUsage('쿠팡', plan.day),
-        'ADPICK': await getUsage('ADPICK', plan.day)
       };
       report.usage = usage;
       const allowances = Object.fromEntries(Object.keys(DAY_CAP).map(mall => [
@@ -508,17 +499,17 @@ async function run() {
       console.log(`[adaptive] ${plan.day} ${plan.slot}, 예정 ${report.scheduledAt},`
         + ` 실제 ${report.startedAt}, 지연 ${report.delayMinutes}분,`
         + ` 지난 30일 가격변동 최소 ${plan.minChanges}회`);
-      console.log(`[adaptive] API 사용량: 쿠팡 ${usage['쿠팡']}/${DAY_CAP['쿠팡']}, ADPICK ${usage.ADPICK}/${DAY_CAP.ADPICK}`);
+      console.log(`[adaptive] API 사용량: 쿠팡 ${usage['쿠팡']}/${DAY_CAP['쿠팡']}`);
 
       if (!Object.values(allowances).some(Boolean)) {
         report.status = STATUS.QUOTA_EXHAUSTED;
-        report.reason = '두 판매처 모두 추가 검증용 하루 API 호출 예산 소진';
+        report.reason = 'Active provider daily API quota exhausted';
         console.log('[adaptive] ' + report.reason);
         return;
       }
 
       const ranking = await getRanking(plan.day);
-      for (const mall of ['쿠팡', 'ADPICK']) {
+      for (const mall of Object.keys(DAY_CAP)) {
         const stats = report.results[mall];
         if (!allowances[mall]) { stats.reason = 'quota'; continue; }
 
@@ -544,21 +535,12 @@ async function run() {
             continue;
           }
 
-          const sourceItems = mall === '쿠팡' ? (r.allItems || r.items || []) : (r.items || []);
+          const sourceItems = r.allItems || r.items || [];
           const observations = [];
           for (const p of group.targets) {
-            let match;
-            if (mall === '쿠팡') {
-              const picked = pickOption(p, sourceItems);
-              match = picked.item;
-              if (!match && picked.reason === 'OPTION_MISMATCH') stats.optionMiss++;
-            } else {
-              match = sourceItems.find(it => adpickProductId(it.commissionlink) === String(p.product_id));
-              if (match) match = {
-                lprice: match.price, oprice: match.price, link: match.commissionlink,
-                image: match.photo || '', itemId: '', vendorItemId: '', mallLabel: match.mallLabel || ''
-              };
-            }
+            const picked = pickOption(p, sourceItems);
+            const match = picked.item;
+            if (!match && picked.reason === 'OPTION_MISMATCH') stats.optionMiss++;
             if (!match) continue;
             const obs = observation(p, match, group.keyword);
             if (!obs) continue;

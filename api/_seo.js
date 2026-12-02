@@ -22,7 +22,7 @@
  *   · 판매자 문자열(상품명·이미지 URL)은 출력 직전에 이스케이프한다.
  */
 
-const { kstToday } = require('./_price');
+const { kstToday, isRefreshableMall } = require('./_price');
 
 /** 절대 URL 의 기준. _product-page.js 와 같은 값이다. */
 const SITE = String(process.env.SITE_ORIGIN || 'https://seosa.ai.kr').replace(/\/+$/, '');
@@ -537,9 +537,9 @@ const BRAND_MIN_TRACKED = 3;
 function sellerOf(row) {
   if (!row) return '';
   if (row.mall === '쿠팡') return '쿠팡';
-  if (row.mall === 'ADPICK') {
+  if (isRefreshableMall(row.mall)) {
     const label = cleanText(row.mall_label);
-    return label && label.toUpperCase() !== 'ADPICK' ? label : '';
+    return label && label.toUpperCase() !== String(row.mall).toUpperCase() ? label : '';
   }
   return '';
 }

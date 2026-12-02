@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 수집기 규모·내구성 테스트 (2026-09-22).
  *
@@ -198,7 +200,7 @@ eq('대상 페이지 크기가 PostgREST db-max-rows(1,000)를 넘지 않는다'
    *   from().gte(...) 가 운영에서 매번 "gte is not a function" 으로 실패하는 것을 놓쳤다.
    */
   const rows = Array.from({ length: 2500 }, (_, i) => ({
-    id: i + 1, mall: i % 2 ? 'ADPICK' : '쿠팡', recorded_at: new Date(Date.UTC(2026, 8, 22, 0, 0, i * 30)).toISOString()
+    id: i + 1, mall: i % 2 ? 'TEST_MALL' : '쿠팡', recorded_at: new Date(Date.UTC(2026, 8, 22, 0, 0, i * 30)).toISOString()
   }));
   const strict = () => ({
     select(cols) {
@@ -228,12 +230,12 @@ eq('대상 페이지 크기가 PostgREST db-max-rows(1,000)를 넘지 않는다'
   const from = '2026-09-22T00:05:00.000Z', to = '2026-09-22T00:15:00.000Z';
   const got = await keysetScan({
     build: strict,
-    filter: q => q.gte('recorded_at', from).lt('recorded_at', to).eq('mall', 'ADPICK'),
+    filter: q => q.gte('recorded_at', from).lt('recorded_at', to).eq('mall', 'TEST_MALL'),
     columns: 'id, mall, recorded_at', label: '필터 스캔'
   });
-  const want = rows.filter(r => r.recorded_at >= from && r.recorded_at < to && r.mall === 'ADPICK');
+  const want = rows.filter(r => r.recorded_at >= from && r.recorded_at < to && r.mall === 'TEST_MALL');
   eq('★ filter 인자: select 뒤에 걸려 범위·몰 조건을 지킨다', got.length, want.length);
-  check('filter 인자: 페이지를 넘어도 누락·중복 없음', new Set(got.map(r => r.id)).size === want.length && got.every(r => r.mall === 'ADPICK'));
+  check('filter 인자: 페이지를 넘어도 누락·중복 없음', new Set(got.map(r => r.id)).size === want.length && got.every(r => r.mall === 'TEST_MALL'));
 }
 
 /* ================================================================
@@ -247,7 +249,7 @@ const TARGET_PAGE = C.TARGET_PAGE;
 function targetRpcStub(total, { dailyEvery = 10, failAt = null, failWith = null } = {}) {
   const all = Array.from({ length: total }, (_, i) => ({
     product_id: `p${String(i).padStart(6, '0')}`,
-    mall: i % 2 === 0 ? 'ADPICK' : '쿠팡',
+    mall: i % 2 === 0 ? 'TEST_MALL' : '쿠팡',
     tier: i % dailyEvery === 0 ? 'daily' : 'rotation'
   }));
   /*
@@ -377,12 +379,12 @@ const REASON_CASES = [
   ['쿠팡 API 403: Access denied', 'blocked'],
   ['쿠팡 API 401: {', 'blocked'],
   ['차단 상태 — 서킷 브레이커', 'blocked'],
-  ['ADPICK API 429: 사용 횟수를 초과하였습니다', 'rate_limited'],
+  ['TEST_MALL API 429: 사용 횟수를 초과하였습니다', 'rate_limited'],
   ['분당 상한 도달 — 대기 중', 'rate_limited'],
   ['쿠팡 네트워크 응답 시간 초과 (10000ms)', 'timeout'],
   ['실행 예산 소진 (budget)', 'budget'],
   ['쿠팡 응답 파싱 실패', 'api_error'],
-  ['ADPICK 네트워크 오류: fetch failed', 'api_error'],
+  ['쿠팡 네트워크 오류: fetch failed', 'api_error'],
   ['OPTION_MISMATCH', 'option_mismatch'],
   ['RESPONSE_VID_MISSING', 'option_mismatch'],
   ['TARGET_VID_UNKNOWN', 'option_mismatch'],
@@ -443,7 +445,7 @@ function outcomeSum(o) { return OUTCOME_KEYS.reduce((t, k) => t + (Number(o[k]) 
   let i = 0;
   const r = await runOnce(rows, async () => {
     i++;
-    if (i % 3 === 0) return { ok: false, items: [], reason: 'ADPICK API 429: 사용 횟수를 초과하였습니다' };
+    if (i % 3 === 0) return { ok: false, items: [], reason: 'TEST_MALL API 429: 사용 횟수를 초과하였습니다' };
     if (i % 3 === 1) return { ok: false, items: [], reason: '쿠팡 네트워크 응답 시간 초과 (10000ms)' };
     return { ok: true, items: [], allItems: [] };
   });

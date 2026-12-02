@@ -721,33 +721,12 @@ var Fmt = {
       if (want && got && want !== got) return '';
       return s;
     }
-    if (host === 'biz.adpick.co.kr') return u.protocol === 'https:' ? s : '';
     return s;
   },
 
   mall: function(it) {
     if (it.isCoupang || it.mall === '쿠팡') return { name: it.mall || '쿠팡', tag: 'COUPANG', cls: 'b-coupang' };
     if (it.mall === '알리익스프레스') return { name: '알리익스프레스', tag: 'ALIEXPRESS', cls: 'b-ali' };
-    /*
-     * ADPICK 제휴 상품. mall(백엔드 식별자)은 서버가 항상 상수 'ADPICK'으로 준다
-     * (api/_shop.js ADPICK_MALL) — 절대 여기서 바뀌면 안 된다(가격 이력 조회 키).
-     *
-     * name(화면 표시)은 mall과 다르다 — 실제 제휴몰 이름(cp_name, 예: '알리')을
-     * 보여준다(api/_adpick.js mallLabelFromCpName). 2026-08-26에는 name이
-     * mall과 같은 문자열이어야 한다고 여기 적었었는데, 그건 "표시 이름 = 식별자"라는
-     * 잘못된 전제였다(가격 그래프가 항상 비는 버그의 원인). 지금은 Card.html/Card.read,
-     * Drop.rowHTML/Drop.read가 raw mall(data-mall)과 표시 이름(mallLabel)을
-     * 따로 들고 다니므로 이름이 달라도 식별자 조회는 어긋나지 않는다.
-     *
-     * cls는 여전히 'b-adpick' 하나로 고정한다 — 표시 이름이 '쿠팡'/'알리'와 같아
-     * 보여도 실제 쿠팡·알리익스프레스 직접 연동과는 다른 소스이므로 필터/배지
-     * 색상에서 섞이면 안 된다(사용자 요청: 기존 표시 로직과 충돌 금지).
-     */
-    if (it.mall === 'ADPICK') {
-      var adpickLabel = it.mallLabel || 'ADPICK';
-      // 썸네일 배지(tag)와 .mall-line(name) 모두 같은 실제 판매처 이름을 보여준다.
-      return { name: adpickLabel, tag: adpickLabel, cls: 'b-adpick' };
-    }
     return { name: it.mall || '네이버쇼핑', tag: 'N-SHOP', cls: 'b-naver' };
   },
 
@@ -2617,7 +2596,6 @@ var Filters = {
     var m = Fmt.mall(it);
     if (f.mall === '쿠팡')           return m.cls === 'b-coupang';
     if (f.mall === '알리익스프레스') return m.cls === 'b-ali';
-    if (f.mall === 'adpick')         return m.cls === 'b-adpick';
     return m.cls === 'b-naver';
   },
 
@@ -3222,19 +3200,17 @@ var Search = {
 
   /** 몰별 개수 표시 + 알리 버튼 노출 여부 */
   updateFilterCounts: function() {
-    var counts = { '네이버쇼핑': 0, '쿠팡': 0, '알리익스프레스': 0, 'adpick': 0 };
+    var counts = { '네이버쇼핑': 0, '쿠팡': 0, '알리익스프레스': 0 };
     AppState.results.forEach(function(it) {
       var m = Fmt.mall(it);
       if (m.cls === 'b-coupang')   counts['쿠팡']++;
       else if (m.cls === 'b-ali')  counts['알리익스프레스']++;
-      else if (m.cls === 'b-adpick') counts['adpick']++;
       else                         counts['네이버쇼핑']++;
     });
 
     setText('fcNaver',   counts['네이버쇼핑'] ? counts['네이버쇼핑'] : '');
     setText('fcCoupang', counts['쿠팡'] ? counts['쿠팡'] : '');
     setText('fcAli',     counts['알리익스프레스'] ? counts['알리익스프레스'] : '');
-    setText('fcAdpick',  counts['adpick'] ? counts['adpick'] : '');
 
     /*
      * 결과가 0건인 몰 버튼은 숨긴다.
@@ -3250,7 +3226,6 @@ var Search = {
     };
     toggle('fbNaver',  counts['네이버쇼핑']);
     toggle('fbAli',    counts['알리익스프레스']);
-    toggle('fbAdpick', counts['adpick']);
 
     // 고를 몰이 하나뿐이면 필터 줄 자체가 의미 없다.
     var mallsWithResults = Object.keys(counts).filter(function(k) { return counts[k] > 0; }).length;
@@ -6589,7 +6564,7 @@ var Compare = {
       var p = Fmt.int(it.lprice);
       var diff = p - minPrice;
       var mallCls = m.cls === 'b-coupang' ? 'm-coupang' : m.cls === 'b-ali' ? 'm-ali'
-        : m.cls === 'b-adpick' ? 'm-adpick' : 'm-naver';
+        : 'm-naver';
 
       /*
        * ★ 강조는 순서가 아니라 값으로 정한다.

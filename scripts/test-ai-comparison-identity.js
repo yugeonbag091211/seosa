@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 
 // The real handler is exercised with mock GPT and offline search fixtures.
 const assert = require('node:assert/strict');
@@ -32,14 +34,14 @@ const AC = require('../api/_aicontext');
   assert.deepEqual((noProduct.body.items || []).map(x => x.productId), ['PAIR-TAB']);
   assert.ok(!noProduct.body.text.includes('410,000원'));
 
-  ipad.productId = 'ADPICK-IPAD';
+  ipad.productId = 'TEST_MALL-IPAD';
   ipad.vendorItemId = '';
-  ipad.mall = 'ADPICK';
+  ipad.mall = 'TEST_MALL';
   ipad.isCoupang = false;
-  ipad.link = 'https://biz.adpick.co.kr/link/ADPICK-IPAD';
+  ipad.link = 'https://biz.adpick.co.kr/link/TEST_MALL-IPAD';
   const adpick = await H.ask({ question: q }, { classify: 'B', answer: '사용 목적을 확인해 보세요.' });
   assert.equal(adpick.body.comparison.complete, true, JSON.stringify(adpick.body));
-  assert.deepEqual(new Set((adpick.body.items || []).map(x => x.productId)), new Set(['ADPICK-IPAD', 'PAIR-TAB']));
+  assert.deepEqual(new Set((adpick.body.items || []).map(x => x.productId)), new Set(['TEST_MALL-IPAD', 'PAIR-TAB']));
   assert.equal(H.counters.external, 0);
   assert.equal(H.counters.dbWrites, 0);
   console.log('AI_COMPARISON_IDENTITY: 4/4 PASS; mock GPT, external API 0, DB writes 0');

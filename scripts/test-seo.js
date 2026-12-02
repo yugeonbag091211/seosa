@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * 기술 SEO 회귀 — 완전 오프라인 (외부 호출 0회).
  *
@@ -221,14 +223,14 @@ function seed() {
   // 브랜드 함정 — LG 가 첫 낱말이지만 다른 회사 · 호환품 · 몰 이름 머리
   db.products.push(product({ product_id: '4001', keyword: '샴푸', title: 'LG생활건강 엘라스틴 샴푸 1L', lprice: 12000 }));
   db.products.push(product({ product_id: '4002', keyword: '리모컨', title: 'LG 호환 TV 리모컨 만능', lprice: 8000 }));
-  db.products.push(product({ product_id: '4003', keyword: '세탁기', title: '[보리보리] LG전자 세탁기', lprice: 500000, mall: 'ADPICK', mall_label: '보리보리', link: 'https://biz.adpick.co.kr/r1', image: 'https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=1' }));
+  db.products.push(product({ product_id: '4003', keyword: '세탁기', title: '[보리보리] LG전자 세탁기', lprice: 500000, mall: 'TEST_MALL', mall_label: '보리보리', link: 'https://biz.adpick.co.kr/r1', image: 'https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=1' }));
   ['4004', '4005', '4006', '4007', '4008', '4009', '4010'].forEach((pid, i) =>
     db.products.push(product({ product_id: pid, keyword: '세탁기', title: `LG전자 트롬 드럼세탁기 ${21 + i}kg 방문설치`, lprice: 900000 + i * 10000 })));
   // LG전자 브랜드 색인 문턱 ②: 그램(20일) + 세탁기 둘(7일) = 3
   series('4004', Array(7).fill(900000));
   series('4005', Array(7).fill(910000));
-  db.products.push(product({ product_id: '4011', keyword: '냉장고', title: '[LG] [LG구독인증점]LG냉장고렌탈/구독 디오스 김치톡톡 327L', lprice: 1, mall: 'ADPICK', mall_label: '', link: 'https://biz.adpick.co.kr/r2', image: 'https://shop2.daumcdn.net/shophow/p/A1.jpg' }));
-  series('4011', [1, 1, 1, 1, 1, 1, 1, 1], { mall: 'ADPICK' });
+  db.products.push(product({ product_id: '4011', keyword: '냉장고', title: '[LG] [LG구독인증점]LG냉장고렌탈/구독 디오스 김치톡톡 327L', lprice: 1, mall: 'TEST_MALL', mall_label: '', link: 'https://biz.adpick.co.kr/r2', image: 'https://shop2.daumcdn.net/shophow/p/A1.jpg' }));
+  series('4011', [1, 1, 1, 1, 1, 1, 1, 1], { mall: 'TEST_MALL' });
   // 가격 없는 상품 · XSS 제목
   db.products.push(product({ product_id: '5001', keyword: '노트북 거치대', title: '가격 없는 상품', lprice: 0 }));
   db.products.push(product({ product_id: '5002', keyword: '마우스', title: '마우스 </script><script>alert(1)</script> & "따옴표"', lprice: 19900 }));
@@ -247,11 +249,11 @@ function seed() {
   for (let n = 1; n <= 8; n++) db.products.push(product({ product_id: String(6200 + n), keyword: '필립스 전동칫솔', title: `필립스 소닉케어 전동칫솔 HX${n}000`, lprice: 50000 + n * 1000 }));
   series('6201', Array(7).fill(51000));
 
-  // 판매처 — ADPICK + 실제 몰 이름 / ADPICK + 몰 이름 없음
-  db.products.push(product({ product_id: '7101', keyword: '러닝화', title: '하프클럽 테스트 러닝화 270', lprice: 59000, mall: 'ADPICK', mall_label: '하프클럽', link: 'https://biz.adpick.co.kr/r7101', image: 'https://shop2.daumcdn.net/shophow/p/R1.jpg' }));
-  db.products.push(product({ product_id: '7102', keyword: '블루투스 스피커', title: '라벨 없는 제휴몰 블루투스 스피커', lprice: 39000, mall: 'ADPICK', mall_label: '', link: 'https://biz.adpick.co.kr/r7102', image: 'https://shop2.daumcdn.net/shophow/p/R2.jpg' }));
-  series('7101', Array(7).fill(59000), { mall: 'ADPICK' });
-  series('7102', Array(7).fill(39000), { mall: 'ADPICK' });
+  // 판매처 — TEST_MALL + 실제 몰 이름 / TEST_MALL + 몰 이름 없음
+  db.products.push(product({ product_id: '7101', keyword: '러닝화', title: '하프클럽 테스트 러닝화 270', lprice: 59000, mall: 'TEST_MALL', mall_label: '하프클럽', link: 'https://biz.adpick.co.kr/r7101', image: 'https://shop2.daumcdn.net/shophow/p/R1.jpg' }));
+  db.products.push(product({ product_id: '7102', keyword: '블루투스 스피커', title: '라벨 없는 제휴몰 블루투스 스피커', lprice: 39000, mall: 'TEST_MALL', mall_label: '', link: 'https://biz.adpick.co.kr/r7102', image: 'https://shop2.daumcdn.net/shophow/p/R2.jpg' }));
+  series('7101', Array(7).fill(59000), { mall: 'TEST_MALL' });
+  series('7102', Array(7).fill(39000), { mall: 'TEST_MALL' });
 
   // 구조화 데이터 신선도 — 마지막 관측이 0·1·3·4·10일 전 (전부 8일 기록 · live · index)
   [0, 1, 3, 4, 10].forEach(d => {
@@ -412,7 +414,7 @@ let KST_LASTMOD_AT = 0;
 
   section('5. 이미지 · 검증 메타');
   {
-    ok(!SEO.isDurableImage('https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=487542438'), '★ ADPICK 임시 토큰 이미지는 밖으로 내지 않는다');
+    ok(!SEO.isDurableImage('https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=487542438'), '★ TEST_MALL 임시 토큰 이미지는 밖으로 내지 않는다');
     ok(SEO.isDurableImage('https://ads-partners.coupang.com/image1/abc.jpg') && SEO.isDurableImage('https://shop2.daumcdn.net/shophow/p/V1.jpg'), '쿠팡·다음 CDN 이미지는 낸다');
     ok(!SEO.isDurableImage('http://a.b/c.jpg') && !SEO.isDurableImage('javascript:alert(1)'), 'https 가 아니면 내지 않는다');
     ok(SEO.verificationMeta({}) === '', '환경변수가 없으면 확인 메타를 만들지 않는다');
@@ -506,10 +508,10 @@ let KST_LASTMOD_AT = 0;
     ok(/<a rel="nofollow" href="\/\?q=/.test(t), '검색 URL 링크는 nofollow');
     const sourceNote = productPage._internal.priceSourceNote;
     ok(sourceNote('쿠팡').includes('쿠팡 파트너스 검색 API')
-      && !sourceNote('쿠팡').includes('ADPICK'), '★ 쿠팡 상품은 쿠팡 가격 출처를 설명한다');
-    ok(sourceNote('ADPICK').includes('ADPICK 제휴몰 상품 정보')
-      && !sourceNote('ADPICK').includes('쿠팡 파트너스'), '★ 제휴몰 상품은 쿠팡 API 출처로 잘못 설명하지 않는다');
-    ok(sourceNote('ADPICK').includes('실제 결제 금액은 판매처에서 확인'), '★ 외부 가격과 결제 금액의 차이를 숨기지 않는다');
+      && !sourceNote('쿠팡').includes('TEST_MALL'), '★ 쿠팡 상품은 쿠팡 가격 출처를 설명한다');
+    ok(sourceNote('TEST_MALL').includes('연동 판매처 상품 정보')
+      && !sourceNote('TEST_MALL').includes('쿠팡 파트너스'), '★ 제휴몰 상품은 쿠팡 API 출처로 잘못 설명하지 않는다');
+    ok(sourceNote('TEST_MALL').includes('실제 결제 금액은 판매처에서 확인'), '★ 외부 가격과 결제 금액의 차이를 숨기지 않는다');
     ok(!/google-site-verification|naver-site-verification/.test(t), '환경변수 없으면 확인 메타 없음');
 
     const variant = await call({ __route: 'page', pid: '2001', mall: '쿠팡', utm_source: 'x', m: '쿠팡' });
@@ -535,11 +537,11 @@ let KST_LASTMOD_AT = 0;
     const cp = await prod('2001');
     ok(cp.p && cp.p.offers.seller && cp.p.offers.seller.name === '쿠팡', '쿠팡 → seller «쿠팡»');
     const known = await prod('7101');
-    ok(known.p && known.p.offers.seller && known.p.offers.seller.name === '하프클럽', 'ADPICK + 몰 이름 → seller «하프클럽»', JSON.stringify(known.p && known.p.offers));
+    ok(known.p && known.p.offers.seller && known.p.offers.seller.name === '하프클럽', 'TEST_MALL + 몰 이름 → seller «하프클럽»', JSON.stringify(known.p && known.p.offers));
     const unknown = await prod('7102');
-    ok(unknown.p && unknown.p.offers && !('seller' in unknown.p.offers), '★ ADPICK + 몰 이름 없음 → seller 속성 자체가 없다', JSON.stringify(unknown.p && unknown.p.offers));
-    ok(!/"name":"ADPICK"/.test(unknown.r.text) && !/현재 ADPICK/.test(unknown.r.text), '★ "ADPICK" 을 판매자로 쓰지 않는다 (구조화 데이터·description)');
-    ok(SEO.sellerOf({ mall: 'ADPICK', mall_label: 'ADPICK' }) === '' && SEO.sellerOf({ mall: '네이버' }) === '', '라벨이 ADPICK 이거나 모르는 몰 → 판매자 없음');
+    ok(unknown.p && unknown.p.offers && !('seller' in unknown.p.offers), '★ TEST_MALL + 몰 이름 없음 → seller 속성 자체가 없다', JSON.stringify(unknown.p && unknown.p.offers));
+    ok(!/"name":"TEST_MALL"/.test(unknown.r.text) && !/현재 TEST_MALL/.test(unknown.r.text), '★ "TEST_MALL" 을 판매자로 쓰지 않는다 (구조화 데이터·description)');
+    ok(SEO.sellerOf({ mall: 'TEST_MALL', mall_label: 'TEST_MALL' }) === '' && SEO.sellerOf({ mall: '네이버' }) === '', '라벨이 TEST_MALL 이거나 모르는 몰 → 판매자 없음');
   }
 
   section('9-2. 부속 · 호환품 — brand · breadcrumb');

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * Candidate Discovery v2 의 안전장치를 하나씩 약하게 만들면 scripts/test-offer-discovery.js 가 잡는가.
@@ -35,9 +37,9 @@ const mutations = [
     expected: '같은 판매처(SSG↔SSG) 쌍은 v2 후보가 아니다'
   },
   {
-    name: '라벨 없는 ADPICK 을 하나의 알려진 판매처로 본다',
-    replace: s => s.replace("const AGGREGATOR_SOURCES = new Set(['ADPICK']);", 'const AGGREGATOR_SOURCES = new Set([]);'),
-    expected: '라벨 없는 ADPICK 은 판매처를 모른다'
+    name: '라벨 없는 TEST_MALL 을 하나의 알려진 판매처로 본다',
+    replace: s => s.replace("AGGREGATOR_SOURCES.add('TEST_MALL');", 'void 0;'),
+    expected: '라벨 없는 TEST_MALL 은 판매처를 모른다'
   },
   {
     name: '옵션 서명에서 용량을 뺀다',

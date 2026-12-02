@@ -31,7 +31,6 @@ const supabase = require('../api/_supabase');
 const {
   observedKstDate, kstToday, isRefreshableMall, productLifecycle, vendorIdOf
 } = require('../api/_price');
-const { adpickProductId } = require('../api/_shop');
 
 const JSON_OUT = process.argv.includes('--json');
 
@@ -101,18 +100,6 @@ function group(arr, keyOf) {
     [...group(P, r => r.product_id)].filter(([, v]) => new Set(v.map(x => x.mall)).size > 1).length,
     '같은 식별자가 두 몰에 걸치면 가격 이력 조회가 엉뚱한 몰로 나간다');
 
-  {
-    // ADPICK 은 product_id 가 commissionlink 의 sha256 이어야 한다.
-    const ap = P.filter(r => r.mall === 'ADPICK');
-    const mismatch = ap.filter(r => adpickProductId(r.link) !== r.product_id);
-    zero('ADPICK product_id ≠ sha256(link)', mismatch.length,
-      '링크에서 식별자를 다시 만들 수 없으면 재수집 때 같은 상품을 새 상품으로 저장한다',
-      mismatch.slice(0, 5).map(r => `${String(r.product_id).slice(0, 12)}… ${r.link}`));
-
-    zero('ADPICK 중복 link',
-      [...group(ap, r => r.link)].filter(([, v]) => v.length > 1).length,
-      '같은 제휴 링크가 두 상품 행에 붙으면 클릭이 어느 상품인지 모호해진다');
-  }
 
   {
     /*
@@ -253,10 +240,6 @@ function group(arr, keyOf) {
       [...byS].filter(([, v]) => new Set(v.map(x => x.mall)).size > 1).length,
       '같은 계열이 두 몰을 오가면 서로 다른 상품의 가격을 한 줄로 잇는 것이다');
 
-    const adSeries = [...byS].filter(([k]) => k.includes('|ADPICK|'));
-    zero('ADPICK 계열 안에서 link 가 바뀜',
-      adSeries.filter(([, v]) => new Set(v.map(x => x.link).filter(Boolean)).size > 1).length,
-      'ADPICK 은 link 가 곧 식별자다. 계열 안에서 바뀌면 다른 상품이 섞인 것');
   }
 
   /* ── 5. 중복 이력 ───────────────────────────────────────────── */

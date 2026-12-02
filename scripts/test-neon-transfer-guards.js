@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * Neon 공용망 전송량 가드 (2026-11-14) — 외부 호출 0회 · 운영 DB 접근 0회.
  *
@@ -27,9 +29,7 @@ const Module = require('module');
 /* ── 환경: 수집기 모듈은 require 시점에 env 를 읽는다 ── */
 process.env.COUPANG_ACCESS_KEY = 'test-access';
 process.env.COUPANG_SECRET_KEY = 'test-secret';
-process.env.ADPICK_API_KEY = 'test-adpick';
 process.env.COUPANG_DAY_BUDGET = '100';
-process.env.ADPICK_DAY_BUDGET = '50';
 delete process.env.PRICE_SEED_ONLY;
 delete process.env.HOME_DROP_MEMO_MS;
 global.fetch = async url => { throw new Error(`오프라인 테스트에서 외부 호출: ${url}`); };
@@ -166,14 +166,14 @@ const jobSelects = () => calls.filter(q => q.table === 'price_job_state' && q.op
 const fullJobReads = () => jobSelects().filter(q => /\blast_result\b(?!->)/.test(String(q.cols)));
 const jobWrites = () => calls.filter(q => q.table === 'price_job_state' && q.op !== 'select');
 
-/* 운영과 같은 모양의 큰 상태 — ADPICK 64자 키 13,000개 ≈ 1MB */
+/* 운영과 같은 모양의 큰 상태 — TEST_MALL 64자 키 13,000개 ≈ 1MB */
 function bigLastResult(extra) {
-  const keys = Array.from({ length: 13000 }, (_, i) => i.toString(16).padStart(64, 'a') + '|ADPICK');
+  const keys = Array.from({ length: 13000 }, (_, i) => i.toString(16).padStart(64, 'a') + '|TEST_MALL');
   return Object.assign({
     targetSignature: C.targetSignatureFor(C.collectorTargetMeta(TODAY)),
     malls: {
       '쿠팡': { status: 'running', collectorCovered: ['1|쿠팡'], collectorAttempted: ['1|쿠팡'] },
-      ADPICK: { status: 'running', collectorCovered: keys.slice(0, 5000), collectorAttempted: keys }
+      TEST_MALL: { status: 'running', collectorCovered: keys.slice(0, 5000), collectorAttempted: keys }
     }
   }, extra || {});
 }
@@ -194,18 +194,16 @@ function setUsage(coupang, adpick) {
   ok(C.lockHeldReason({ runId: 'r1', until: iso(now - 1000) }, now) === '', '만료된 잠금 → 이유 없음(회수는 예전 경로가 한다)');
   ok(C.lockHeldReason(null, now) === '' && C.lockHeldReason({ until: 'garbage' }, now) === '', '잠금 없음 · 깨진 값 → 이유 없음');
   ok(!/\blast_result\b(?!->)/.test(C.STATE_HEAD_COLS), '★ 상태 요약은 last_result 를 통째로 고르지 않는다', C.STATE_HEAD_COLS);
-  ok(/last_result->malls->ADPICK->>status/.test(C.STATE_HEAD_COLS) && /lock:last_result->lock/.test(C.STATE_HEAD_COLS),
-    '상태 요약은 잠금 · ADPICK 상태 · 대상 서명 · 재확인 원장만 JSON 경로로 고른다');
+  ok(/targetSignature:last_result->targetSignature/.test(C.STATE_HEAD_COLS) && /lock:last_result->lock/.test(C.STATE_HEAD_COLS), 'Only active state fields and lock are selected');
 
   section('A-2) idleRunReason — run()/runLocked 의 기존 조기 종료와 같은 조건만');
   const meta = C.collectorTargetMeta(TODAY);
   const sig = C.targetSignatureFor(meta);
-  const base = { job_date: TODAY, status: 'completed', adpickStatus: 'completed', targetSignature: sig, lock: null };
+  const base = { job_date: TODAY, status: 'completed', targetSignature: sig, lock: null };
   const idle = h => C.idleRunReason(h, { today: TODAY, nowMs: now, targetMeta: meta });
   ok(idle(base) && idle(base).kind === 'done', '오늘 · 두 몰 완료 · 같은 대상 서명 → done');
   ok(idle({ ...base, targetSignature: meta.signature }) && idle({ ...base, targetSignature: meta.signature }).kind === (C.V3_PLANNER ? 'done' : 'done'),
     'V3 는 레거시 서명 상태도 이어받는다(resumeCompatible) → done');
-  ok(idle({ ...base, adpickStatus: 'running' }) === null, 'ADPICK 이 아직 → 판정하지 않음(전체 경로)');
   ok(idle({ ...base, status: 'running' }) === null, '쿠팡이 아직 → 판정하지 않음');
   ok(idle({ ...base, job_date: '2000-01-01' }) === null, '다른 날 상태 → 판정하지 않음(새 날 시작은 전체 경로)');
   ok(idle({ ...base, targetSignature: 'other-v9:' + TODAY }) === null, '대상 서명이 다르면(정책 변경·V3→레거시) 판정하지 않음');
@@ -221,7 +219,7 @@ function setUsage(coupang, adpick) {
     jobSelects().map(q => q.cols));
   ok(jobSelects().length === 1 && jobSelects()[0].bytes < 2000, `  요약 한 번만 (${jobSelects()[0] && jobSelects()[0].bytes}B — 예전 ${bytesOf(db.price_job_state[0].last_result)}B×1)`);
   // (2) 오늘 두 몰 완료
-  setJobState({ status: 'completed', last_result: bigLastResult({ malls: { '쿠팡': { status: 'completed' }, ADPICK: { status: 'completed', collectorAttempted: bigLastResult().malls.ADPICK.collectorAttempted } } }) });
+  setJobState({ status: 'completed', last_result: bigLastResult({ malls: { '쿠팡': { status: 'completed' }, TEST_MALL: { status: 'completed', collectorAttempted: bigLastResult().malls.TEST_MALL.collectorAttempted } } }) });
   calls.length = 0;
   await C.run();
   ok(fullJobReads().length === 0 && jobWrites().length === 0, '★ 오늘 완료 실행: 전체 상태 읽기 0 · 쓰기 0(잠금도 안 잡는다)', jobSelects().map(q => q.cols));
@@ -230,7 +228,7 @@ function setUsage(coupang, adpick) {
   setUsage(100, 50); calls.length = 0;
   await C.run();
   ok(fullJobReads().length === 0 && jobWrites().length === 0, '★ 예산 소진 실행: 전체 상태 읽기 0 · 쓰기 0', calls.map(q => q.table + ':' + q.op));
-  ok(calls.filter(q => q.opts && q.opts.head).length === 2, '  사용량은 count 두 번(쿠팡 · ADPICK)');
+  ok(calls.filter(q => q.opts && q.opts.head).length === 1, 'Only one active provider usage count');
   // (4) 할 일이 있으면 예전처럼 전체 상태를 읽는다 (여기서는 그 읽기에서 멈춘다)
   setUsage(10, 0); calls.length = 0;
   jobStateFullError = { message: 'stop-here (test)', code: 'XX000' };
@@ -285,7 +283,7 @@ function setUsage(coupang, adpick) {
   for (let i = 0; i < 300; i++) {
     const coupang = i % 3 !== 0;
     const pid = coupang ? String(8000000000 + i) : (i.toString(16).padStart(64, 'b'));
-    const mall = coupang ? '쿠팡' : 'ADPICK';
+    const mall = coupang ? '쿠팡' : 'TEST_MALL';
     const link = coupang ? `https://link.coupang.com/re/AFFSDP?lptag=AF0000000&pageKey=${pid}&itemId=${9000 + i}&vendorItemId=${7000 + i}&traceid=${'x'.repeat(120)}` : `https://adpick.co.kr/?ac=${i}`;
     const title = `테스트 상품 ${i} 무선 블루투스 이어폰 노이즈캔슬링 화이트 정품 ${'가'.repeat(20)}`;
     const opt = coupang ? { vendor_item_id: String(7000 + i), item_id: String(9000 + i) } : { vendor_item_id: '', item_id: 'a' + i };
@@ -346,7 +344,7 @@ function setUsage(coupang, adpick) {
     meta: { tables: { price_job_state: { columns: ['id', 'job_date', 'status', 'last_run_at', 'last_result'], primaryKey: ['id'] } }, functions: {} } });
   await client.from('price_job_state').select(C.STATE_HEAD_COLS).eq('id', 1).maybeSingle();
   const sql = seen[0] || '';
-  ok(/"last_result"->'malls'->'ADPICK'->>'status' AS "adpickStatus"/.test(sql) && /"last_result"->'lock' AS "lock"/.test(sql), '★ JSON 경로는 서버에서 잘린다', sql);
+  ok(/"last_result"->'targetSignature' AS "targetSignature"/.test(sql) && /"last_result"->'lock' AS "lock"/.test(sql), 'JSON paths are projected by SQL', sql);
   ok(!/"last_result"\s*(,|FROM)/.test(sql), '★ last_result 전체 열은 SELECT 목록에 없다', sql);
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL`);

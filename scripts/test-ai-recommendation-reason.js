@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * "이거 왜 추천했어?" 멀티턴 + 추천 1위 카드 강조 회귀 — 2026-10-09. 완전 오프라인.
  *
@@ -204,7 +206,7 @@ const B = {
 };
 const C = {
   title: 'QCY 무선 이어폰 T20 블루투스', lprice: 79000, oprice: 79000, savePct: 0,
-  link: 'https://adpick.example/9103', image: '', mall: 'ADPICK', mallLabel: '알리',
+  link: 'https://adpick.example/9103', image: '', mall: 'TEST_MALL', mallLabel: '알리',
   productId: '9103', vendorItemId: '', isCoupang: false
 };
 function ph(pid, mall, vid, n, price) {

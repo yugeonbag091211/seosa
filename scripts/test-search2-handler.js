@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 // End-to-end search handler contract with in-memory merchant and DB stubs.
 // No live API calls, database writes, pricing/affiliate mutation or cloud cost.
 const assert=require('node:assert/strict');
@@ -19,8 +21,8 @@ require('../api/_trust').attachTrust=async()=>{};
 require('../api/_facets').attachPriceChange=async()=>{};
 const products=[
  {title:'무선 이어폰 클립형 블루투스 A1',mall:'쿠팡',lprice:53000,oprice:53000,_source:'api',productId:'a1',link:'https://example.test/01'},
- {title:'삼성 무선 이어폰 갤럭시 버즈2',mall:'ADPICK',lprice:130000,oprice:130000,_source:'api',productId:'b2',link:'https://example.test/02'},
- {title:'무선 이어폰 이어팁 교체용 세트',mall:'ADPICK',lprice:9000,oprice:9000,_source:'api',productId:'c3',link:'https://example.test/03'},
+ {title:'삼성 무선 이어폰 갤럭시 버즈2',mall:'TEST_MALL',lprice:130000,oprice:130000,_source:'api',productId:'b2',link:'https://example.test/02'},
+ {title:'무선 이어폰 이어팁 교체용 세트',mall:'TEST_MALL',lprice:9000,oprice:9000,_source:'api',productId:'c3',link:'https://example.test/03'},
  {title:'무선 이어폰 오픈형 Q2',mall:'쿠팡',lprice:21000,oprice:21000,_source:'api',productId:'d4',link:'https://example.test/04'}
 ];
 shop.searchAll=async()=>({items:products.map(x=>({...x})),allItems:products.map(x=>({...x})),

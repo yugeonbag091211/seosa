@@ -162,7 +162,7 @@ const ratio = (a, b) => {
 const bg = tokens.bg || '#FFFFFF';
 // 본문 텍스트로 쓰이는 토큰만. 배경·선 토큰(--page, --card-bg, --*-bg, --surface-*)은
 // 텍스트가 아니라 제외한다 — 흰 배경에 가까운 게 정상이다.
-const TEXT_TOKENS = ['ink', 'soft', 'faint', 'coupang', 'down', 'up', 'brand', 'adpick'];
+const TEXT_TOKENS = ['ink', 'soft', 'faint', 'coupang', 'down', 'up', 'brand'];
 check(Object.keys(tokens).length >= 10, `색 토큰을 읽었다 (${Object.keys(tokens).length}개)`);
 const lowContrast = TEXT_TOKENS
   .filter(t => tokens[t])

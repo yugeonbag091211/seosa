@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * SEOSA HOT — 판정 엔진 fixture 테스트.
  *
- * ★ 외부 호출 0회. OpenRouter·쿠팡·ADPICK·Supabase 를 한 번도 부르지 않는다.
+ * ★ 외부 호출 0회. OpenRouter·쿠팡·TEST_MALL·Supabase 를 한 번도 부르지 않는다.
  *   여기서 검증하는 것은 "같은 데이터면 같은 판정이 나오는가" 뿐이다.
  *
  * ★ 기대값을 통과시키려고 고치지 않는다. 판정이 바뀌어야 한다면 엔진을 고친다.
@@ -320,13 +322,13 @@ ok(!HS.sourceById('coupang-goldbox').enabled(), 'coupang-goldbox 는 꺼져 있�
 {
   const saved = process.env.ADPICK_HOTDEAL_FUNCTION;
   delete process.env.ADPICK_HOTDEAL_FUNCTION;
-  ok(HS.sourceById('adpick-hotdeal') === null, 'ADPICK 핫딜 공급원은 중단됐다(2026-12-02)');
+  ok(HS.sourceById('adpick-hotdeal') === null, 'TEST_MALL 핫딜 공급원은 중단됐다(2026-12-02)');
   if (saved) process.env.ADPICK_HOTDEAL_FUNCTION = saved;
 }
 ok(HS.activeSources().every(s => typeof s.id === 'string'), '켜진 source 는 모두 id 를 가진다');
 
-/* [8-b] ADPICK 핫딜 어댑터 — 2026-12-02 ADPICK 공급원 중단으로 모듈과 함께 제거. */
-ok(HS.sourceById('adpick-hotdeal') === null, '[8-b] ADPICK 핫딜 공급원은 없다');
+/* [8-b] TEST_MALL 핫딜 어댑터 — 2026-12-02 TEST_MALL 공급원 중단으로 모듈과 함께 제거. */
+ok(HS.sourceById('adpick-hotdeal') === null, '[8-b] TEST_MALL 핫딜 공급원은 없다');
 
 /* ─────────────────────────────────────────────────────────────
    [8-c] 보안 — 마이그레이션 RLS 계약 (SQL 실행 없이 파일로 검증)
@@ -466,7 +468,7 @@ console.log('\n[9] 결정론');
 }
 
 /* ───────────────────────────────────────────────────────────── */
-// 비동기 검사(ADPICK 자격증명 · 잠금 CAS)가 끝난 뒤에 집계한다.
+// 비동기 검사(TEST_MALL 자격증명 · 잠금 CAS)가 끝난 뒤에 집계한다.
 (async () => {
   await Promise.all(PENDING);
   console.log(`\n${'='.repeat(52)}`);

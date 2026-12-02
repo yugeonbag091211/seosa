@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -23,7 +25,7 @@ Module._load = function(id, parent) {
 const Backfill = require('./backfill-external-hotdeal-images');
 Module._load = real;
 
-// 죽은 사진 = dead.example (ADPICK search_img.php 404 대역), 나머지 https 는 열린다.
+// 죽은 사진 = dead.example (TEST_MALL search_img.php 404 대역), 나머지 https 는 열린다.
 const probe = async url => (/dead\.example/.test(url)
   ? { ok: false, status: 404, reason: 'http-404' }
   : /slow\.example/.test(url) ? { ok: false, status: 0, reason: 'probe-error', transient: true }
@@ -60,7 +62,7 @@ function fakeClient(rows) {
     { id: 3, title: 'C', price: 9000, source_url: 'https://example.com/3', image_url: '', metadata: { imageBackfillAttemptedAt: new Date(nowMs - 1000).toISOString() } },
     { id: 4, title: 'D', price: 9000, source_url: 'https://example.com/4', image_url: '', matched_product_id: 'matched' },
     { id: 5, title: 'E', price: 9000, source_url: 'https://example.com/5', image_url: '', metadata: { imageBackfillAttemptedAt: new Date(nowMs - 13 * 3600000).toISOString() } },
-    { id: 6, title: 'F 190ml', price: 9000, source_url: 'https://example.com/6', image_url: 'https://dead.example/search_img.php?code=1', metadata: { imageReference: true, imageSource: 'ADPICK' } },
+    { id: 6, title: 'F 190ml', price: 9000, source_url: 'https://example.com/6', image_url: 'https://dead.example/search_img.php?code=1', metadata: { imageReference: true, imageSource: 'TEST_MALL' } },
     { id: 7, title: 'G', price: 9000, source_url: 'https://example.com/7', image_url: 'https://slow.example/g.jpg', metadata: {} }
   ];
   const tokenRow = { id: 8, title: 'H', price: 9000, source_url: 'https://example.com/8', image_url: 'https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=496601772', metadata: {} };
@@ -143,7 +145,7 @@ function fakeClient(rows) {
   assert.equal(s3.affiliateMatched, 0, 'below 0.90 is never stored as an affiliate identity');
   assert.equal('matched_product_id' in client3.updates[0].patch, false);
 
-  // 5) ADPICK 임시 토큰 — 지금 열려도(프로브 ok) 저장된 사진으로 인정하지 않는다
+  // 5) TEST_MALL 임시 토큰 — 지금 열려도(프로브 ok) 저장된 사진으로 인정하지 않는다
   let probedToken = 0;
   const tokenClient = fakeClient([tokenRow]);
   const s5 = await Backfill.main({ db: tokenClient, nowMs, rowLimit: 1,
@@ -159,7 +161,7 @@ function fakeClient(rows) {
     probeImage: async () => { throw Error('dry-run must not probe'); },
     enrich: async () => { throw Error('dry-run must not search'); } });
   assert.equal(s6.before.unprobed, 1, 'a normal photo is unprobed, not dead');
-  assert.equal(s6.before.deadImage, 1, 'an ADPICK token is dead by its URL shape alone');
+  assert.equal(s6.before.deadImage, 1, 'an TEST_MALL token is dead by its URL shape alone');
   assert.equal(s6.before.validImage, 0);
   assert.equal(s6.selected, 2, 'token row + empty row would be filled');
   assert.equal(s6.searched, 0);

@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /* Concrete 2026-11-02 Production counterexample + cross-model holdout. */
 const assert=require('node:assert/strict');
 const AIID=require('../api/_aiidentity');
@@ -28,7 +30,7 @@ let passed=0;for(const [question,title,shouldAccept] of cases){
  ['FE',12100,'[해외] 삼성 갤럭시 탭 S10 FE 케이스 실리콘 범퍼'],
  ['PLUS',56900,'[기프트] 갤럭시탭S10 FE+ 분리형 블루투스키보드 케이스 CF-16'],
  ['OTHER',11900,'갤럭시탭 S9 FE 전용 케이스']
-].forEach(([id,price,title])=>H.addProduct({pid:'FE-MODEL-'+id,vid:'FE-OPT-'+id,mall:'ADPICK',
+].forEach(([id,price,title])=>H.addProduct({pid:'FE-MODEL-'+id,vid:'FE-OPT-'+id,mall:'TEST_MALL',
  title,price,keys:['갤럭시탭','갤럭시탭 S10 FE','갤럭시탭 S9 FE'],history:[[0,price]]}));
 (async()=>{
  const r=await H.ask({question:'갤럭시탭 S10 FE 케이스만 추천해줘'},

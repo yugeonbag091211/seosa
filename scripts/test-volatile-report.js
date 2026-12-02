@@ -1,16 +1,18 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 const assert = require('assert');
 const { confirmAppliedChanges } = require('./collect-volatile-prices');
 const { totals, subjectFor, buildVolatileReportHtml, sendVolatileReport } = require('./_volatile-report');
 
 const base = {
   day: '2026-10-26', slot: 'noon', status: 'completed', finishedAt: '2026-10-26 12:37 KST',
-  usage: { '쿠팡': 3300, 'ADPICK': 2800 },
-  caps: { '쿠팡': 3400, 'ADPICK': 3000 },
+  usage: { '쿠팡': 3300, 'TEST_MALL': 2800 },
+  caps: { '쿠팡': 3400, 'TEST_MALL': 3000 },
   results: {
     '쿠팡': { candidates: 100, spent: 6, checked: 12, saved: 10,
       changedApplied: 2, observedDifferences: 3, suspect: 1, rejected: 1, optionMiss: 1, cacheSkip: 0, failed: 1 },
-    'ADPICK': { candidates: 70, spent: 4, checked: 8, saved: 8,
+    'TEST_MALL': { candidates: 70, spent: 4, checked: 8, saved: 8,
       changedApplied: 1, observedDifferences: 1, suspect: 0, rejected: 0, optionMiss: 0, cacheSkip: 1, failed: 0 }
   }
 };

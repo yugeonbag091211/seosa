@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 const assert=require('node:assert/strict');
 const {applyFactGate}=require('../api/_ai-fact-gate');
 let pass=0,fail=0;
@@ -13,7 +15,7 @@ function check(name,body,opts,expect){
 check('valid',{text:'추천',items:[a]},null,'PASS');
 check('unknown product',{text:'추천',items:[{...a,productId:'fake'}]},null,'UNKNOWN_PRODUCT_ID');
 check('different option',{text:'추천',items:[{...a,vendorItemId:'bad'}]},null,'UNKNOWN_PRODUCT_ID');
-check('different merchant',{text:'추천',items:[{...a,mall:'ADPICK'}]},null,'UNKNOWN_PRODUCT_ID');
+check('different merchant',{text:'추천',items:[{...a,mall:'TEST_MALL'}]},null,'UNKNOWN_PRODUCT_ID');
 check('wrong price',{text:'추천',items:[{...a,lprice:1}]},null,'PRICE_MISMATCH');
 check('over budget',{text:'추천',items:[b]},{maxPrice:100000},'BUDGET_VIOLATION');
 check('price lookup bypass',{text:'가격',items:[b]},{enforceBudget:false},'PASS');
@@ -24,7 +26,7 @@ check('unsupported history',{text:'지난달 최저가 기록했습니다',items
 check('honest unknown history',{text:'지난달 최저가 자료가 부족해 확인할 수 없어요',items:[a]},{historyQuestion:true,historyVerified:false},'PASS');
 check('verified history',{text:'지난달 최저가 95000원',items:[a]},{historyQuestion:true,historyVerified:true},'PASS');
 check('wrong highlighted card',{text:'추천',items:[a],topRecommendation:{...b}},null,'CROSS_PRODUCT_EVIDENCE');
-const adpickCard={productId:'AD1',mall:'ADPICK',title:'일상용 무선 헤드셋',lprice:99000};
+const adpickCard={productId:'AD1',mall:'TEST_MALL',title:'일상용 무선 헤드셋',lprice:99000};
 const adpickInternal={...adpickCard,vendorItemId:'INTERNAL-OPTION'};
 check('non-Coupang private option ID is not required on public card',
  {text:'추천',items:[adpickCard]}, {trustedCards:[adpickCard],eligibleItems:[adpickInternal]}, 'PASS');

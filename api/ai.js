@@ -1341,7 +1341,6 @@ async function classifyIntent(q, hist, budget) {
  * 무한 호출 방지는 이 상수 하나로 충분하다 — 루프를 돌 구조 자체를 만들지 않는다.
  */
 const AI_SEARCH_LIMIT = 10; // Coupang API max per call, no extra request
-const AI_ADPICK_LIMIT = 20; // ADPICK max per call, same external request count
 
 /*
  * 검색에 쓸 수 있는 시간.
@@ -1450,17 +1449,9 @@ async function searchProducts(query, budgetMs) {
   try {
     const deadline = Date.now() + Math.max(1, Number(budgetMs) || AI_SEARCH_TIMEOUT_MS);
     const searchCap = Math.min(AI_SEARCH_TIMEOUT_MS, Math.max(1, deadline - Date.now()));
-    // One bounded wait for the existing ADPICK limiter avoids avoidable
-    // "search failed" results when a local window frees in a few seconds.
-    // Budget the HTTP timeout as well: wait + HTTP + reserve <= searchCap.
-    const adpickPacing = require('./_ai-search-pacing').pacingForSearchCap(searchCap);
     const searched = await settleWithin(searchAll(aiSearchKeyword(query), {
       coupangLimit: AI_SEARCH_LIMIT,
-      adpickLimit: AI_ADPICK_LIMIT,
       coupangOpts: { source: 'ai', maxWaitMs: AI_SEARCH_MAX_WAIT_MS },
-      // Do not increase 3/min local or 8/min global quotas. The existing
-      // ADPICK limiter alone grants a slot (or rejects us) within this bound.
-      adpickOpts: { source: 'ai', ...adpickPacing },
       // 후보 창 정렬(식별 등급)은 정규화 전 상품 구절로 — 모델 코드의 구분자를 보존한다.
       identityQuery: query
     }), searchCap);
@@ -2917,7 +2908,7 @@ function unverifiedWon(text, known) {
 
 const GENERIC_TITLE_WORDS = new Set([
   '무선', '유선', '블루투스', '이어폰', '노트북', '마우스', '키보드', '모니터',
-  '스마트폰', '휴대폰', '정품', '상품', '제품', '쿠팡', 'adpick'
+  '스마트폰', '휴대폰', '정품', '상품', '제품', '쿠팡'
 ]);
 
 function titleWords(item) {

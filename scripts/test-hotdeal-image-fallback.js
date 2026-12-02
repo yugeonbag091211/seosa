@@ -1,16 +1,18 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
- * 핫딜 썸네일 사진 실패 폴백 + ADPICK 판매처 이름(mall_label) 보존 (2026-10-09).
+ * 핫딜 썸네일 사진 실패 폴백 + TEST_MALL 판매처 이름(mall_label) 보존 (2026-10-09).
  *
- *   운영 실측: 홈 핫딜 ADPICK 54장 중 29장이 search_img.php 임시 토큰(몇 시간 뒤 404)이었고,
+ *   운영 실측: 홈 핫딜 TEST_MALL 54장 중 29장이 search_img.php 임시 토큰(몇 시간 뒤 404)이었고,
  *   .dthumb 는 오류 처리 갈래가 없어 사진만 숨긴 빈 칸으로 남았다. 같은 조사에서
- *   최근 ADPICK products 1,000행의 mall_label 이 전부 빈 값이었다 — 수집기가
+ *   최근 TEST_MALL products 1,000행의 mall_label 이 전부 빈 값이었다 — 수집기가
  *   cp_name 을 잃은 채 mall_label: '' 로 덮어썼다.
  *
  *   A) public/index.html 전역 이미지 error 처리기를 가짜 DOM 에서 그대로 실행한다
  *   B) recordPrices 가 판매처 이름을 저장하고, 빈 값으로는 기존 값을 지우지 않는다
- *   C) 수집기 ADPICK 경로(fetchAdpickAll → runMallCollection)가 이름을 저장까지 들고 간다
+ *   C) 수집기 TEST_MALL 경로(fetchAdpickAll → runMallCollection)가 이름을 저장까지 들고 간다
  *
  * ★ 네트워크도 운영 DB 도 쓰지 않는다 (가짜 supabase, fetch 차단).
  */
@@ -209,23 +211,22 @@ require.cache[supabasePath].filename = supabasePath;
 require.cache[supabasePath].loaded = true;
 require.cache[supabasePath].exports = fakeSupabase;
 
-process.env.ADPICK_API_KEY = process.env.ADPICK_API_KEY || 'offline-test-key';
-const { recordPrices, adpickProductId } = require('../api/_shop');
+const { recordPrices } = require('../api/_shop');
 
 const LINK = n => `https://biz.adpick.co.kr/r${n}`;
 const obs = (n, price, mallLabel) => ({
-  productId: adpickProductId(LINK(n)), mall: 'ADPICK', keyword: '테스트 키워드', title: `상품 ${n}`,
+  productId: ('fixture-' + n), mall: 'TEST_MALL', keyword: '테스트 키워드', title: `상품 ${n}`,
   price, oprice: price, link: LINK(n), image: '', itemId: '', vendorItemId: '', mallLabel
 });
-const prodOf = n => db.products.find(r => r.product_id === adpickProductId(LINK(n)));
-const sentLabelKey = n => db.upserts.products.flat().filter(r => r.product_id === adpickProductId(LINK(n)));
+const prodOf = n => db.products.find(r => r.product_id === ('fixture-' + n));
+const sentLabelKey = n => db.upserts.products.flat().filter(r => r.product_id === ('fixture-' + n));
 
 (async () => {
   console.log('\n[B] recordPrices — mall_label 저장과 보존');
 
   reset();
   await recordPrices([obs(1, 10000, 'SSG')], { label: 't', source: 'collect' });
-  check('ADPICK mallLabel 이 products.mall_label 로 저장된다', prodOf(1) && prodOf(1).mall_label === 'SSG',
+  check('TEST_MALL mallLabel 이 products.mall_label 로 저장된다', prodOf(1) && prodOf(1).mall_label === 'SSG',
     JSON.stringify(prodOf(1) && prodOf(1).mall_label));
 
   await recordPrices([obs(1, 9800, '')], { label: 't', source: 'collect' });
@@ -248,7 +249,7 @@ const sentLabelKey = n => db.upserts.products.flat().filter(r => r.product_id ==
     batches.length === 2 && batches[0].every(r => r.mall_label) && batches[1].every(r => !('mall_label' in r)));
   check('두 행 모두 저장된다', prodOf(3).mall_label === 'Hmall' && prodOf(4) && prodOf(4).lprice === 6000);
 
-  // [C] 수집기 ADPICK 경로 — 2026-12-02 ADPICK 공급원 중단으로 제거(api/_adpick.js RETIRED).
+  // [C] 수집기 TEST_MALL 경로 — 2026-12-02 TEST_MALL 공급원 중단으로 제거(api/_adpick.js RETIRED).
 
   console.log(`\n결과: ${pass} 통과 / ${fail} 실패`);
   process.exit(fail ? 1 : 0);
