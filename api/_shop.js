@@ -233,6 +233,12 @@ async function fetchCoupang(keyword, limit = 6, opts = {}) {
  *   이름으로 나가 이력이 항상 "기록 없음"으로 보인다(2026-08-26 실측으로 확인).
  */
 const ADPICK_MALL = 'ADPICK';
+/** 2026-12-02 ADPICK 공급원 중단. true 인 동안 searchAll 은 ADPICK 을 부르지 않는다. */
+const ADPICK_RETIRED = true;
+/** 화면으로 나가는 목록에서 ADPICK 상품(이미 DB 에 저장된 것 포함)을 뺀다. */
+function withoutRetiredMalls(items) {
+  return Array.isArray(items) ? items.filter(it => !(it && it.mall === ADPICK_MALL)) : items;
+}
 
 function adpickProductId(commissionlink) {
   return crypto.createHash('sha256').update(String(commissionlink || '')).digest('hex');
@@ -368,12 +374,17 @@ async function searchAll(keyword, {
   // AI 후보 창 정렬에만 쓴다 — 공급원에 보낸 검색어가 정규화됐어도 원래 상품 구절로 식별한다.
   identityQuery = ''
 } = {}) {
-  const [coupang, adpick] = await Promise.all([
-    fetchCoupang(keyword, coupangLimit, coupangOpts)
-      .catch(e => ({ items: [], error: `쿠팡 예외: ${e.message}`, from: 'none', blocked: false, mismatch: false })),
-    fetchAdpick(keyword, adpickLimit, adpickOpts)
-      .catch(e => ({ items: [], error: `ADPICK 예외: ${e.message}`, from: 'none', blocked: false, mismatch: false }))
-  ]);
+  /*
+   * 2026-12-02: ADPICK 은 공급원에서 뺐다. 수수료율 순으로 섞여 들어오는
+   * 무관 상품(그래픽카드 검색의 맨투맨·괌 투어·eSIM 등)이 너무 많았다.
+   * 호출 자체를 하지 않는다 — 반환 모양은 그대로 두어 호출부를 건드리지 않는다.
+   */
+  const coupang = await fetchCoupang(keyword, coupangLimit, coupangOpts)
+    .catch(e => ({ items: [], error: `쿠팡 예외: ${e.message}`, from: 'none', blocked: false, mismatch: false }));
+  const adpick = ADPICK_RETIRED
+    ? { items: [], error: null, from: 'none', blocked: false, mismatch: false }
+    : await fetchAdpick(keyword, adpickLimit, adpickOpts)
+      .catch(e => ({ items: [], error: `ADPICK 예외: ${e.message}`, from: 'none', blocked: false, mismatch: false }));
 
   if (coupang.error) console.error(`[search:${keyword}] 쿠팡`, coupang.error);
   if (adpick.error) console.error(`[search:${keyword}] ADPICK`, adpick.error);
@@ -1339,7 +1350,7 @@ function roundRobin(rows, keywords, take) {
 }
 
 module.exports = {
-  TODAY_PICKS, fetchCoupang, fetchAdpick, adpickProductId,
+  TODAY_PICKS, fetchCoupang, fetchAdpick, adpickProductId, ADPICK_RETIRED, withoutRetiredMalls,
   searchAll, saveProducts, recordPrices, toClientProduct, roundRobin, preferLive,
   relevantItems, relevantRows, freshRows, matchesKeyword, keywordTokens, isRecordableSource,
   isChannelCanaryProduct, recordableNonCanary,

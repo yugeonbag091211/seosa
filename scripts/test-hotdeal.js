@@ -320,7 +320,7 @@ ok(!HS.sourceById('coupang-goldbox').enabled(), 'coupang-goldbox 는 꺼져 있�
 {
   const saved = process.env.ADPICK_HOTDEAL_FUNCTION;
   delete process.env.ADPICK_HOTDEAL_FUNCTION;
-  ok(!HS.sourceById('adpick-hotdeal').enabled(), 'ADPICK 핫딜은 function 이름 없이는 꺼져 있다');
+  ok(HS.sourceById('adpick-hotdeal') === null, 'ADPICK 핫딜 공급원은 중단됐다(2026-12-02)');
   if (saved) process.env.ADPICK_HOTDEAL_FUNCTION = saved;
 }
 ok(HS.activeSources().every(s => typeof s.id === 'string'), '켜진 source 는 모두 id 를 가진다');
@@ -382,7 +382,7 @@ console.log('\n[8-b] ADPICK 핫딜 어댑터');
     const saved = process.env.ADPICK_AFFILIATE_ID;
     delete process.env.ADPICK_AFFILIATE_ID;
     ok(!AH.hasCredential(), 'affid 없으면 자격증명 없음');
-    ok(!HS.sourceById('adpick-hotdeal').enabled(), 'affid 없으면 source 가 꺼져 있다');
+    ok(HS.sourceById('adpick-hotdeal') === null, '공급원 목록에 ADPICK 이 없다');
     if (saved) process.env.ADPICK_AFFILIATE_ID = saved;
   }
 
@@ -396,7 +396,7 @@ console.log('\n[8-b] ADPICK 핫딜 어댑터');
     ok(red.indexOf('***') > -1, '가려진 표시가 남는다');
     // 값을 몰라도 질의문자열 형태는 막는다
     ok(AH.redact('...?affid=OTHER_ID&x=1').indexOf('OTHER_ID') < 0, 'affid= 질의문자열 자체를 가린다');
-    ok(HS.sourceById('adpick-hotdeal').enabled(), 'affid 가 있으면 source 가 켜진다');
+    ok(HS.sourceById('adpick-hotdeal') === null, 'affid 가 있어도 ADPICK 공급원은 중단 상태다(2026-12-02)');
     if (saved) process.env.ADPICK_AFFILIATE_ID = saved; else delete process.env.ADPICK_AFFILIATE_ID;
   }
 

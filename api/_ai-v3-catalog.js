@@ -242,7 +242,7 @@ async function searchCatalogRaw(query, { db, liveSearch, mapRow, identity, minPr
     queries++;
     const response=await ordered(withExclusions(condition,notWords)).limit(40);
     if(response.error) throw new Error('Catalog read failed');
-    return Array.isArray(response.data) ? response.data : [];
+    return Array.isArray(response.data) ? response.data.filter(r => !(r && r.mall === 'ADPICK')) : [];
   };
   const lookupConjunction=async filters=>{
     let builder=source.from('products').select('*');
@@ -250,7 +250,7 @@ async function searchCatalogRaw(query, { db, liveSearch, mapRow, identity, minPr
     queries++;
     const response=await ordered(withExclusions(builder,notWords)).limit(40);
     if(response.error) throw new Error('Catalog constrained read failed');
-    return Array.isArray(response.data) ? response.data : [];
+    return Array.isArray(response.data) ? response.data.filter(r => !(r && r.mall === 'ADPICK')) : [];
   };
   const lookupPriced=async fragment=>{
     let builder=source.from('products').select('*').ilike('title','%'+fragment+'%');
@@ -259,7 +259,7 @@ async function searchCatalogRaw(query, { db, liveSearch, mapRow, identity, minPr
     queries++;
     const response=await ordered(withExclusions(builder,notWords)).limit(40);
     if(response.error) throw new Error('Catalog bounded-price read failed');
-    return Array.isArray(response.data) ? response.data : [];
+    return Array.isArray(response.data) ? response.data.filter(r => !(r && r.mall === 'ADPICK')) : [];
   };
   const rows=[], seen=new Set();
   const add=group=>{
