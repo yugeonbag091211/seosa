@@ -36,7 +36,6 @@
 const SEOSA_COUPANG_LPTAG = String(process.env.COUPANG_PARTNER_LPTAG || 'AF8789251').trim();
 
 const COUPANG_HOST_RE = /(^|\.)coupang\.com$|^coupa\.ng$/i;
-const ADPICK_HOST_RE = /^biz\.adpick\.co\.kr$/i;
 
 /**
  * 쿠팡 링크 판정.
@@ -77,7 +76,6 @@ function safeBuyLink(link, item) {
     if (want && got && want !== got) return '';
     return s;
   }
-  if (ADPICK_HOST_RE.test(u.hostname)) return u.protocol === 'https:' ? s : '';
   return s;
 }
 

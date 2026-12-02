@@ -47,10 +47,12 @@ function unique(values) { return [...new Set(values)]; }
  */
 function promotionMerchantKey(member) {
   const mall = String((member && member.mall) || '').trim();
-  if (!mall || mall.toUpperCase() === 'ADPICK') return '';
-  if (/^ADPICK\//i.test(mall)) {
+  const source = mall.split('/')[0].toUpperCase();
+  const aggregator = source === 'ADPICK' || (process.env.NODE_ENV === 'test' && process.env.SEOSA_TEST_MALL === 'TEST_MALL' && source === 'TEST_MALL');
+  if (!mall || (aggregator && !mall.includes('/'))) return '';
+  if (aggregator) {
     const label = mall.slice(mall.indexOf('/') + 1).trim();
-    return label ? `ADPICK/${label}` : '';
+    return label ? `${source}/${label}` : '';
   }
   return mall;
 }

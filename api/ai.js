@@ -2908,7 +2908,7 @@ function unverifiedWon(text, known) {
 
 const GENERIC_TITLE_WORDS = new Set([
   '무선', '유선', '블루투스', '이어폰', '노트북', '마우스', '키보드', '모니터',
-  '스마트폰', '휴대폰', '정품', '상품', '제품', '쿠팡', 'adpick'
+  '스마트폰', '휴대폰', '정품', '상품', '제품', '쿠팡'
 ]);
 
 function titleWords(item) {

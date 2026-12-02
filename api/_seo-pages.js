@@ -54,7 +54,7 @@ const SLUG_RE = /^[a-z0-9-]{1,40}$/;
 function pageUrl(pid) { return `${SITE}/p/${encodeURIComponent(pid)}`; }
 function liveCutoffIso() { return new Date(Date.now() - MAX_DISPLAY_AGE_DAYS * 86400000).toISOString(); }
 /** 판매처 표시 이름. ADPICK 은 제휴 네트워크 이름이지 판매처가 아니다 — 몰 이름이 없으면 «제휴몰». */
-function mallName(r) { return r.mall_label || (r.mall === 'ADPICK' ? '제휴몰' : r.mall) || ''; }
+function mallName(r) { return r.mall_label || r.mall || ''; }
 
 /* ══════════════════════════════════════════════════════════════════
  *  데이터

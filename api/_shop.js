@@ -1,12 +1,8 @@
 // 쿠팡 HMAC 서명은 api/_coupang.js 한 곳에만 있다.
 // 여기(또는 다른 파일)에 서명 함수를 다시 만들면 캐시·분당 상한·차단 감지를
 // 통째로 우회하게 된다. 쿠팡 호출은 반드시 searchCoupang()로.
-// ADPICK 호출은 같은 이유로 반드시 searchAdpick()로.
-const crypto = require('crypto');
 const supabase = require('./_supabase');
 const { searchCoupang } = require('./_coupang');
-const { searchAdpick } = require('./_adpick');
-const ImageCache = require('./_imagecache');
 const {
   parsePrice, classifyPrice,
   vendorIdOf, itemIdOf, productLifecycle, LIFECYCLE, MAX_DISPLAY_AGE_DAYS,
@@ -213,95 +209,11 @@ async function fetchCoupang(keyword, limit = 6, opts = {}) {
   };
 }
 
-/**
- * commissionlink → products.product_id.
- *
- * ADPICK 응답에는 쿠팡의 productId 같은 상품 고유 식별자가 없다. 대신
- * commissionlink(제휴 추적 링크)는 같은 상품이면 재수집 때도 같은 값으로
- * 돌아온다고 볼 수 있는 유일한 안정적인 값이라, 이 링크를 해시해 식별자로
- * 쓴다. sha256 전체(64자 hex)를 그대로 쓴다 — 잘라서 충돌 위험을 만들 이유가 없다.
- *
- * cp_code(제휴 파트너사 코드)는 mall에 넣지 않는다. product_id가 이미
- * commissionlink 전체를 해시한 값이라 cp_code가 다르면(=commissionlink가 다르면)
- * product_id 자체가 달라진다 — (product_id, mall) 유일성에 cp_code를 더할
- * 필요가 없다. mall은 '쿠팡'처럼 상수 'ADPICK' 하나로 둔다.
- *
- * ★ 이 상수는 public/index.html의 Fmt.mall()이 배지로 보여주는 이름과
- *   반드시 똑같아야 한다. 그 파일의 Card.read/Drop.read/Wish/Share는 화면에
- *   찍힌 몰 이름을 그대로 "상품 식별자"로 되읽어 가격 이력(/api/history)을
- *   다시 조회한다 — 표시 이름과 저장된 mall 값이 다르면 그 조회가 어긋난 몰
- *   이름으로 나가 이력이 항상 "기록 없음"으로 보인다(2026-08-26 실측으로 확인).
- */
-const ADPICK_MALL = 'ADPICK';
-/** 2026-12-02 ADPICK 공급원 중단. true 인 동안 searchAll 은 ADPICK 을 부르지 않는다. */
-const ADPICK_RETIRED = true;
-/** 화면으로 나가는 목록에서 ADPICK 상품(이미 DB 에 저장된 것 포함)을 뺀다. */
+/** TODO: DB 정리 SQL 실행 후 삭제 */
 function withoutRetiredMalls(items) {
-  return Array.isArray(items) ? items.filter(it => !(it && it.mall === ADPICK_MALL)) : items;
+  return Array.isArray(items) ? items.filter(it => !(it && it.mall === 'ADPICK')) : items;
 }
 
-function adpickProductId(commissionlink) {
-  return crypto.createHash('sha256').update(String(commissionlink || '')).digest('hex');
-}
-
-/**
- * ADPICK 검색.
- *
- * 직접 fetch 하지 않고 _adpick.js를 거친다 — 캐시 / 분당 상한 / 서킷 브레이커가
- * 거기 있다. 실패해도 throw 하지 않고 빈 목록을 준다. 구조는 fetchCoupang과
- * 최대한 맞춘다 (relevantItems 재사용 등).
- */
-async function fetchAdpick(keyword, limit = 10, opts = {}) {
-  const r = await searchAdpick(keyword, { limit, ...opts });
-  const items = r.items.map(it => ({
-    title: it.title,
-    lprice: it.price,
-    link: it.commissionlink,
-    image: it.photo,
-    mall: ADPICK_MALL,
-    // 화면 표시용 몰 이름(cp_name 기반, 예: '알리'). mall(백엔드 식별자)과는
-    // 별개다 — public/index.html Fmt.mall()이 이 값을 배지/필터/비교표에 쓴다.
-    mallLabel: it.mallLabel || '',
-    productId: adpickProductId(it.commissionlink),
-    isCoupang: false,
-    /*
-     * ADPICK 응답에는 정가/할인 정보가 없다 (title/price/photo/cp_code/cp_name/
-     * commissionlink 뿐). oprice를 판매가와 같게 두면 discountPct가 0이 되어
-     * "정가 대비 할인" 배지가 뜨지 않는다 — 근거 없는 할인율을 만들지 않는다
-     * (api/_coupang.js normalize의 oprice 주석과 같은 판단).
-     */
-    oprice: it.price,
-    savePct: 0,
-    // ADPICK에는 쿠팡 같은 옵션(vendorItemId) 개념이 없다. 빈 값으로 두면
-    // classifyPrice의 옵션 교체 감지가 그냥 꺼질 뿐 나머지 검증(SUSPECT_RATIO 등)은
-    // 그대로 동작한다 (api/_price.js classifyPrice 참고).
-    itemId: '',
-    vendorItemId: '',
-    // 중고·리퍼·해외직구 여부. 프론트 뱃지 표시에만 쓰인다 (거르지 않는다).
-    // ADPICK은 판매처가 제각각이라 몰 이름('리퍼연구소' 등)까지 함께 본다.
-    ...detectCondition(it.title, it.mallLabel || it.cpName),
-    _source: r.from
-  }));
-
-  const rel = relevantItems(keyword, items);
-  if (rel.allMismatch) {
-    console.warn(
-      `[search:${keyword}] ADPICK 검색어와 일치하는 상품 0/${items.length}건 — 응답을 버립니다`
-      + (items.length ? ` (예: ${String(items[0].title).slice(0, 40)})` : '')
-    );
-  } else if (rel.dropped) {
-    console.log(`[search:${keyword}] ADPICK 무관한 상품 ${rel.dropped}건 제외 (${rel.kept.length}건 유지)`);
-  }
-
-  const error = items.length && r.from !== 'api' ? null : r.error;
-  return {
-    items: rel.kept,
-    error,
-    from: r.from,
-    blocked: !!r.blocked,
-    mismatch: rel.allMismatch
-  };
-}
 
 
 /**
@@ -318,10 +230,9 @@ async function fetchAdpick(keyword, limit = 10, opts = {}) {
  * 세운다 — 뒤의 AIID.partition 이 어차피 같은 등급 순서로 다시 세우므로, 창을 그
  * 순서에 맞추는 것뿐이다. 버리는 후보는 없다(부속·중고는 뒤로 갈 뿐).
  */
-function orderAiSearchCandidates(keyword, coupangItems, adpickItems) {
-  const c = Array.isArray(coupangItems) ? coupangItems : [];
-  const a = Array.isArray(adpickItems) ? adpickItems : [];
-  const merged = [...c, ...a];
+function orderAiSearchCandidates(keyword, ...providerItems) {
+  const buckets = providerItems.map(items => Array.isArray(items) ? items : []);
+  const merged = buckets.flat();
   if (merged.length < 2) return merged;
 
   let identityMatchScore, tierOf;
@@ -345,94 +256,36 @@ function orderAiSearchCandidates(keyword, coupangItems, adpickItems) {
       score: Number(identityMatchScore(keyword, item && item.title)) || 0
     }))
     .sort((x, y) => rankOrder(x, y) || x.index - y.index)
-    .map((entry, rank) => Object.assign(entry, { tie: rank * 2 + sourceOffset }));
+    .map((entry, rank) => Object.assign(entry, { tie: rank * buckets.length + sourceOffset }));
 
-  return bucket(c, 0).concat(bucket(a, 1))
+  return buckets.flatMap((items, i) => bucket(items, i))
     .sort((x, y) => rankOrder(x, y) || x.tie - y.tie)
     .map(x => x.item);
 }
 
-/**
- * 쿠팡 + ADPICK을 함께 조회해 결과를 돌려준다.
- *
- * from / blocked 를 같이 돌려주는 이유: 호출부(=/api/search)가 이 값을 응답 헤더로
- * 내보내야 프론트가 "지금 보는 가격이 방금 받아온 값인지, 캐시인지"를 구분해서
- * 사용자에게 알릴 수 있다. 차단 중에 옛 가격을 아무 말 없이 현재가처럼 보여주면
- * 사용자는 클릭해서야 다른 가격을 보게 된다.
- *
- * ★ from/blocked는 지금도 쿠팡 기준 하나만 돌려준다(기존 계약을 그대로 유지).
- *   ADPICK은 쿠팡과 완전히 독립된 소스라 "쿠팡은 막혔는데 ADPICK은 방금
- *   받아왔다" 같은 상황이 생길 수 있는데, 그걸 하나의 문자열로 뭉개면 항목별
- *   실제 출처와 어긋난다. 그래서 각 항목에 _source를 따로 붙여 두고
- *   (fetchCoupang/fetchAdpick), saveProducts가 항목별로 저장 가능 여부를
- *   판정한다 — X-Seosa-Source 헤더처럼 "화면에 보여줄 대표 상태"만 쿠팡
- *   기준으로 남긴다.
- */
+/** Search the active provider, preserving the existing response contract. */
 async function searchAll(keyword, {
-  coupangLimit = 6, coupangOpts = {},
-  adpickLimit = 10, adpickOpts = {},
-  // AI 후보 창 정렬에만 쓴다 — 공급원에 보낸 검색어가 정규화됐어도 원래 상품 구절로 식별한다.
-  identityQuery = ''
+  coupangLimit = 6, coupangOpts = {}, identityQuery = ''
 } = {}) {
-  /*
-   * 2026-12-02: ADPICK 은 공급원에서 뺐다. 수수료율 순으로 섞여 들어오는
-   * 무관 상품(그래픽카드 검색의 맨투맨·괌 투어·eSIM 등)이 너무 많았다.
-   * 호출 자체를 하지 않는다 — 반환 모양은 그대로 두어 호출부를 건드리지 않는다.
-   */
   const coupang = await fetchCoupang(keyword, coupangLimit, coupangOpts)
     .catch(e => ({ items: [], error: `쿠팡 예외: ${e.message}`, from: 'none', blocked: false, mismatch: false }));
-  const adpick = ADPICK_RETIRED
-    ? { items: [], error: null, from: 'none', blocked: false, mismatch: false }
-    : await fetchAdpick(keyword, adpickLimit, adpickOpts)
-      .catch(e => ({ items: [], error: `ADPICK 예외: ${e.message}`, from: 'none', blocked: false, mismatch: false }));
-
   if (coupang.error) console.error(`[search:${keyword}] 쿠팡`, coupang.error);
-  if (adpick.error) console.error(`[search:${keyword}] ADPICK`, adpick.error);
-
-  /*
-   * AI 후보 창은 공급원 결합 순서에 끌려가면 안 된다.
-   *
-   * searchAll 의 기본 결합은 역사적으로 쿠팡 → ADPICK 순서다. /api/search 는
-   * 뒤에서 관련도 정렬을 다시 하므로 문제가 없지만, AI 는 지연 상한 때문에
-   * 처음 몇 건만 가격 이력·식별 검증에 넣는다. 그 상태에서 쿠팡 6건이 먼저
-   * 오면 ADPICK 의 정확한 동일상품이 후보 창 밖으로 밀려 canonical 최저가를
-   * 놓칠 수 있다.
-   *
-   * AI 호출에서만 식별 등급·점수로 먼저 세우고(orderAiSearchCandidates), 같은 경우 두 공급원을
-   * 번갈아 놓는다. 결과를 버리거나 합치지 않으며, 일반 검색·cron 순서는
-   * 그대로다. 낮은 관련도의 타 공급원이 높은 관련도보다 앞서는 일도 없다.
-   */
-  const aiSource = coupangOpts.source === 'ai' || adpickOpts.source === 'ai';
-  const items = aiSource
-    ? orderAiSearchCandidates(identityQuery || keyword, coupang.items, adpick.items)
-    : [...coupang.items, ...adpick.items];
-  const errors = [coupang.error, adpick.error].filter(Boolean);
-  // Coupang may be unavailable while ADPICK has successfully searched and
-  // returned zero relevant items. Provider-local success must not be lost by
-  // the historical Coupang-only "from" response field.
-  const freshAnswered = [coupang, adpick].some(r => r.from === 'api' || r.from === 'cache');
-
-  /*
-   * ★ 어느 공급원도 응답하지 못했는가 (2026-09-13 감사 후속 P2).
-   *
-   *   api·cache·stale-cache 는 «물어봤고 답을 받았다» 는 뜻이다(0건이어도).
-   *   둘 다 'none' 이고 오류가 있으면 결과가 없는 게 아니라 확인하지 못한 것이다.
-   *   예전에는 이 둘을 구분하지 않아 /api/search 가 전면 장애를 200 [] 로 답했고,
-   *   화면은 «검색 결과가 없어요» 를 띄웠다.
-   */
-  const answered = r => r.from === 'api' || r.from === 'cache' || r.from === 'stale-cache';
-  const failed = !items.length && errors.length > 0 && !answered(coupang) && !answered(adpick);
-
+  const items = coupangOpts.source === 'ai'
+    ? orderAiSearchCandidates(identityQuery || keyword, coupang.items)
+    : [...coupang.items];
+  const errors = [coupang.error].filter(Boolean);
+  const freshAnswered = coupang.from === 'api' || coupang.from === 'cache';
+  const answered = freshAnswered || coupang.from === 'stale-cache';
   return {
-    items,
-    errors,
+    items, errors,
     from: coupang.from || 'none',
     blocked: !!coupang.blocked,
-    mismatch: !items.length && !!(coupang.mismatch || adpick.mismatch),
+    mismatch: !items.length && !!coupang.mismatch,
     freshAnswered,
-    providerSources: { coupang: coupang.from || 'none', adpick: adpick.from || 'none' },
-    providerBlocked: { coupang: !!coupang.blocked, adpick: !!adpick.blocked },
-    failed
+    // Legacy response keys intentionally remain until clients no longer need them.
+    providerSources: { coupang: coupang.from || 'none', adpick: 'none' },
+    providerBlocked: { coupang: !!coupang.blocked, adpick: false },
+    failed: !items.length && errors.length > 0 && !answered
   };
 }
 
@@ -780,34 +633,6 @@ async function upsertProductBatch(rows) {
   return error.message;
 }
 
-/**
- * ADPICK 임시 사진 → Storage 원본 캐시 (api/_imagecache.js).
- *
- * 수집기만 opts.cacheImages 로 켠다. 검색·AI 경로는 사용자 응답을 기다리게 하므로
- * 부르지 않는다. 관측치의 freshImage(이번 응답의 photo)만 쓰므로 API 호출은 늘지 않는다.
- * 원장 쓰기가 끝난 뒤에 돌고, 실패하면 row.image 를 그대로 둔다 — 절대 throw 하지 않는다.
- */
-async function applyImageCache(rows, observations, opts, label) {
-  if (!opts.cacheImages || !ImageCache.enabled()) return;
-  try {
-    const fresh = new Map();
-    for (const it of observations || []) {
-      if (it && it.mall === ADPICK_MALL && it.freshImage) fresh.set(it.productId, it.freshImage);
-    }
-    const items = rows
-      .filter(r => r.mall === ADPICK_MALL && fresh.has(r.product_id))
-      .map(r => ({ productId: r.product_id, currentImage: r.image, freshImage: fresh.get(r.product_id) }));
-    if (!items.length) return;
-    const { urls, stats } = await ImageCache.cacheImages(items, { storage: supabase.storage });
-    for (const r of rows) if (urls.has(r.product_id)) r.image = urls.get(r.product_id);
-    if (stats.attempted) {
-      console.log(`[imagecache${label ? ':' + label : ''}] 후보 ${stats.candidates} · 시도 ${stats.attempted}`
-        + ` · 저장 ${stats.saved} · 실패 ${stats.failed} · 보류 ${stats.skipped} ${JSON.stringify(stats.reasons)}`);
-    }
-  } catch (e) {
-    console.warn(`[imagecache] 건너뜀 (가격 저장은 계속): ${String(e && e.message || e).slice(0, 120)}`);
-  }
-}
 
 /**
  * 관측한 가격들을 검증해서 저장한다.
@@ -1109,7 +934,6 @@ async function recordPrices(observations, opts = {}) {
       + ' — 원장 없는 현재가를 남기지 않기 위해서입니다. 다음 수집에서 다시 시도됩니다.'
     );
   } else if (catalogUpsertRows.length) {
-    await applyImageCache(catalogUpsertRows, observations, opts, label);
     const msg = await upsertProducts(catalogUpsertRows);
     if (msg) errors.push(`products: ${msg}`);
   }
@@ -1350,7 +1174,7 @@ function roundRobin(rows, keywords, take) {
 }
 
 module.exports = {
-  TODAY_PICKS, fetchCoupang, fetchAdpick, adpickProductId, ADPICK_RETIRED, withoutRetiredMalls,
+  TODAY_PICKS, fetchCoupang, withoutRetiredMalls,
   searchAll, saveProducts, recordPrices, toClientProduct, roundRobin, preferLive,
   relevantItems, relevantRows, freshRows, matchesKeyword, keywordTokens, isRecordableSource,
   isChannelCanaryProduct, recordableNonCanary,
