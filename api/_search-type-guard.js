@@ -78,7 +78,7 @@
 'use strict';
 
 const AIID = require('./_aiidentity');
-const { productIntentContext, accessoryTerms, analyzeTitle } = require('./_search');
+const { productIntentContext, accessoryTerms, analyzeTitle, analyzeQuery } = require('./_search');
 
 /** «본품이 아닌 부속» 사유가 붙었는가. tier 는 보지 않는다(위 주석 참고). */
 function judgedAccessory(v) {
@@ -145,6 +145,33 @@ function headIsQuery(title, keyword) {
  * @returns {{kept: Array, dropped: Array, applied: boolean, reason: string}}
  *   applied=false 면 kept 는 입력 그대로다 (한 건도 버리지 않았다).
  */
+/*
+ * 2026-12-02 운영 반례: "그래픽 카드" 검색에
+ *   『[해외] 75MM 4핀 쿨링 팬 … GPU 팬 (GIGABYTE … EAGLE OC 그래픽 카드용)』
+ * 이 올라왔다. 부속 낱말(팬)이 사전에 없고, 마지막 낱말 「카드용)」 이 검색어를
+ * 담아서 어순 구제까지 받았다.
+ *
+ * 「<검색어>용」 은 «그 물건에 쓰는» 이라는 뜻이다. 제목에 검색어가 «오직»
+ * 「…용」 꼴로만 나오면 그 상품은 검색한 물건이 아니라 그 물건의 부속이다.
+ *   『… 그래픽 카드용』           → 검색어가 「용」 꼴로만 있음 → 부속
+ *   『… 그래픽카드 (그래픽카드용 브래킷 증정)』 → 맨 꼴도 있음 → 판단 안 함
+ *   『아이폰 15 256GB 용량』       → 「용량」 은 제외
+ * '팬' 을 부속 사전에 넣지 않은 이유: 선풍기·서큘레이터 검색의 본품이 다친다.
+ * 검색어가 상품명일 때만 적용한다(filterByProductType 의 namesProduct).
+ */
+function queryOnlyAsForUse(title, keyword) {
+  const q = String(keyword || '').toLowerCase().replace(/\s+/g, '');
+  if (q.length < 2) return false;
+  const t = String(title || '').toLowerCase().replace(/\s+/g, '');
+  let at = t.indexOf(q);
+  if (at < 0) return false;
+  for (; at >= 0; at = t.indexOf(q, at + 1)) {
+    const after = t.slice(at + q.length, at + q.length + 2);
+    if (!(after[0] === '용' && after[1] !== '량')) return false;
+  }
+  return true;
+}
+
 function filterByProductType(keyword, items) {
   const list = Array.isArray(items) ? items : [];
 
@@ -173,6 +200,17 @@ function filterByProductType(keyword, items) {
     console.warn(`[type-guard:${keyword}] 의도 판정 실패(계속 진행): ${e.message}`);
   }
 
+  /*
+   * 「…용」 규칙은 검색어가 «구체적 상품명» 일 때만 쓴다 — 카테고리 사전
+   * (QUERY_CATEGORY_HINTS)에 있는 이름. "강아지" 처럼 «대상» 을 검색하면
+   * 『강아지용 사료』『강아지용품』 이 바로 찾는 본품이다.
+   */
+  let namesProduct = false;
+  try {
+    const { expectedCategory } = require('./_search-category-guard');
+    namesProduct = !!expectedCategory(analyzeQuery(keyword));
+  } catch (e) { namesProduct = false; }
+
   let isAccessory;
   try {
     const contract = AIID.buildContract({
@@ -181,6 +219,7 @@ function filterByProductType(keyword, items) {
     });
     isAccessory = list.map(it => {
       const title = it && it.title;
+      if (namesProduct && queryOnlyAsForUse(title, keyword)) return true; // 「그래픽 카드용」 (위 주석)
       if (headIsQuery(title, keyword)) return false; // 어순 구제 (위 주석 참고)
       const v = AIID.verdict(contract, it);
       if (judgedAccessory(v)) return true;

@@ -386,6 +386,33 @@ for (const [kw, main] of [
   check(kept.includes(main), `「${kw}」 «호환» 이 들어간 본품이 남는다 — ${main.slice(0, 24)}`, kept);
 }
 
+section('11. 「<검색어>용」 으로만 나오는 상품 (2026-12-02 운영 «그래픽 카드»)');
+
+const GPU_FAN = '[해외] 75MM 4핀 쿨링 팬 PLD08010S12HH T128010SU RX6700XT GPU 팬 (GIGABYTE Radeon RX6600XT 6700 6700XT EAGLE OC 그래픽 카드용)';
+const GPU = 'MSI 지포스 RTX 3060 벤투스 2X OC D6 12GB 그래픽카드 (MSI코리아)';
+for (const kw of ['그래픽 카드', '그래픽카드']) {
+  const kept = keptTitles(filterByProductType(kw, items([GPU, GPU_FAN])));
+  check(!kept.includes(GPU_FAN), `「${kw}」 『… 그래픽 카드용』 쿨링팬 제거`, kept);
+  check(kept.includes(GPU), `「${kw}」 그래픽카드 본품 유지`, kept);
+}
+for (const [kw, main, acc] of [
+  ['아이폰', '애플 아이폰 15 256GB 용량 블랙', '아이폰용 고속 충전기 20W'],
+  ['냉장고', '삼성 업소용 냉장고 1100L', '냉장고용 탈취제'],
+  ['가습기', '신일 가정용 가습기 대용량', '가습기용 필터 교체'],
+]) {
+  const kept = keptTitles(filterByProductType(kw, items([main, acc])));
+  check(kept.includes(main), `「${kw}」 본품 유지(「용량」·「업소용」·「가정용」 은 무관) — ${main.slice(0, 20)}`, kept);
+  check(!kept.includes(acc), `「${kw}」 「${kw}용」 부속 제거`, kept);
+}
+// 맨 꼴도 함께 있으면 판단하지 않는다.
+const both = keptTitles(filterByProductType('그래픽카드', items([
+  'ZOTAC RTX 4070 그래픽카드 (그래픽카드용 지지대 증정)', GPU
+])));
+check(both.length === 2, '맨 꼴 + 「…용」 이 같이 있으면 본품으로 둔다', both);
+// 상품명이 아닌 «대상» 검색은 「…용」 이 바로 본품이다.
+const dog = keptTitles(filterByProductType('강아지', items(['강아지 하네스', '강아지용품 장난감', '강아지용 사료'])));
+check(dog.length === 3, '「강아지」 검색은 「강아지용 사료」 를 지우지 않는다', dog);
+
 /* ------------------------------------------------------------------ */
 console.log('\n' + '='.repeat(66));
 console.log(`검색 부속 가드 테스트:  ${pass} PASS / ${fail} FAIL`);

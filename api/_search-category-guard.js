@@ -124,6 +124,17 @@ function expectedCategory(analysis) {
     const cat = QUERY_CATEGORY_HINTS.get(t.text);
     if (cat) found.add(cat);
   }
+  /*
+   * 2026-12-02 운영 반례: "그래픽 카드"(띄어 씀) 는 토큰이 '그래픽'·'카드' 로
+   * 갈려 사전의 '그래픽카드' 와 안 맞았다 → 기대 카테고리 null → 가드가 꺼진 채
+   * 맨투맨·괌 크루즈 투어가 그대로 올라왔다. 이웃한 토큰을 붙인 꼴도 본다.
+   * 붙인 꼴이 사전에 «통째로» 있어야 하므로 '카드' 단독 같은 애매한 조각은
+   * 여전히 아무것도 고르지 않는다.
+   */
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    const cat = QUERY_CATEGORY_HINTS.get(String(tokens[i].text) + String(tokens[i + 1].text));
+    if (cat) found.add(cat);
+  }
   if (found.size === 1) return [...found][0];
   return null; // 모르거나(0건) 애매함(2건 이상) — 적용하지 않는다.
 }
