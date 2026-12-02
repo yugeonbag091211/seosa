@@ -185,13 +185,10 @@ jobs:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
           COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
-          ADPICK_API_KEY: ${{ secrets.ADPICK_API_KEY }}
           # ADPICK 상품 검색 공식 제한은 API 키 기준 분당 10회다. 2026-09-10
           # 운영에서 약 11회 호출 뒤 HTTP 429가 실측됐으므로 배치에는 다른 경로의
           # 여유를 남기기 위해 분당 최대 5회를 적용한다.
           # 12초 간격 + 모듈 자체 5회/분 상한의 이중 방어다.
-          ADPICK_COLLECT_MIN_GAP_MS: '12000'
-          ADPICK_MAX_PER_MIN: '5'
           # 모든 모드에 적용되는 ADPICK 하루 상한(코드 기본 740). 분당 속도는 위 5회 그대로다.
           # 근거: 공식 가이드는 검색 «분당 10회/키» 만 적고 일일 한도가 없다. 운영 실측
           #   09-18 하루 3,794회에서 429 10건은 전부 분당 초과였고 일일 차단은 없었다.
@@ -205,7 +202,6 @@ jobs:
           # 매일 새벽 수집 후 점심/저녁 적응형 재확인 몫 100회씩 예약.
           # 기존 호출 총상한 쿠팡 3400/ADPICK 3000은 별도 재확인 워크플로가 공유.
           COUPANG_DAY_BUDGET: '3300'
-          ADPICK_DAY_BUDGET: '2900'
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_FROM: ${{ secrets.RESEND_FROM }}
           PRICE_REPORT_EMAIL: ${{ vars.PRICE_REPORT_EMAIL }}
