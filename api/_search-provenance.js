@@ -11,7 +11,7 @@ function summarizeSearchProvenance(search={},visibleItems=search.items||[]){
  const rows=Array.isArray(visibleItems)?visibleItems:[];
  const hasProviderStates=!!search.providerSources;
  const providers=hasProviderStates
-   ?[source(search.providerSources.coupang),source(search.providerSources.adpick)]
+   ?Object.values(search.providerSources).map(source)
    :[source(search.from)];
  const shown=rows.map(it=>source(it&&it._source||search.from));
  const hasStale=shown.includes('stale-cache');

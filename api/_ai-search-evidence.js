@@ -11,7 +11,7 @@ function selectFreshEvidence(search = {}) {
   const current = source => source === 'api' || source === 'cache';
   const freshItems = list.filter(it => current((it && it._source) || search.from));
   const providers = search.providerSources;
-  const partial = !!providers && (!current(providers.coupang) || !current(providers.adpick));
+  const partial = !!providers && Object.values(providers).some(p => !current(p));
   if (freshItems.length) return { ok: true, items: freshItems, reason: 'fresh-items', partial };
   // If the only checked merchant returned zero matches and the other did not
   // respond with fresh evidence, the catalogue's absence is NOT confirmed.
