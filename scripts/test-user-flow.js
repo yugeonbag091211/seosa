@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * 신규 사용자 구매 흐름 — 브라우저 쪽 회귀 (2026-10-04, 독립 리뷰 후 실행 기반으로 다시 씀).
@@ -170,7 +172,7 @@ section('4) 구매 링크 관문 — URL 형식 × CTA (서버와 같은 판정)
 const FORMS = [
   ['SEOSA AFFSDP', aff('7001', '90001'), true],
   ['파트너스 단축 /a/', 'https://link.coupang.com/a/hb5vuuKbV6', true],
-  ['ADPICK commissionlink', 'https://biz.adpick.co.kr/r4268331', true],
+  ['TEST_MALL commissionlink', 'https://biz.adpick.co.kr/r4268331', true],
   ['다른 파트너 lptag', 'https://link.coupang.com/re/AFFSDP?lptag=AF1234567&pageKey=7001&vendorItemId=90001', false],
   ['lptag 없음', 'https://link.coupang.com/re/AFFSDP?pageKey=7001&vendorItemId=90001', false],
   ['/re/PCS 가격비교', 'https://link.coupang.com/re/PCSNAVERPCSDP?pageKey=1&lptag=l000000000000', false],
@@ -178,7 +180,7 @@ const FORMS = [
   ['쿠팡 상품 원본 URL', 'https://www.coupang.com/vp/products/7001?vendorItemId=90001', false]
 ];
 for (const [name, url, allow] of FORMS) {
-  const it = { title: '상품 ' + name, lprice: 9900, mall: url.indexOf('adpick') > -1 ? 'ADPICK' : '쿠팡', productId: '7001', vendorItemId: url.indexOf('adpick') > -1 ? '' : '90001', link: url, image: '' };
+  const it = { title: '상품 ' + name, lprice: 9900, mall: url.indexOf('adpick') > -1 ? 'TEST_MALL' : '쿠팡', productId: '7001', vendorItemId: url.indexOf('adpick') > -1 ? '' : '90001', link: url, image: '' };
   const results = {};
   // 검색 카드
   {

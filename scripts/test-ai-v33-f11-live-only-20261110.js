@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 // These cases exercise the NON-read-only live path with injected fake suppliers (no network).
 // CI (ai-v34-eval.yml) sets SEOSA_DB_READONLY=1 for the whole job, which disables live search, so
 // they failed only in CI since 2026-11-12. Cases about read-only mode set the flag themselves.
@@ -10,8 +12,8 @@ const {createEngine}=require('../api/_ai-v3-core');
 const {categoryOk}=require('../api/_ai-v3-core');
 const TITLE='[해외] 오리지널 JBL TUNE 770NC 헤드 마운트형 블루투스 이어폰 무선 액티브 노이즈 캔슬링 음악 게임용 장거리 헤드폰';
 const QUESTION='JBL TUNE 770NC 무선 헤드폰 8만원 이하';
-const merchant={productId:'fresh-tune770',title:TITLE,mall:'ADPICK',link:'https://example.org/adpick/jbl770',lprice:69900,_source:'api'};
-const stored={product_id:'historical-tune770',title:TITLE,mall:'ADPICK',link:'https://example.org/adpick/jbl770',lprice:50100,collected_at:'2026-09-17T23:19:57.872Z',keyword:'노이즈 캔슬링'};
+const merchant={productId:'fresh-tune770',title:TITLE,mall:'TEST_MALL',link:'https://example.org/adpick/jbl770',lprice:69900,_source:'api'};
+const stored={product_id:'historical-tune770',title:TITLE,mall:'TEST_MALL',link:'https://example.org/adpick/jbl770',lprice:50100,collected_at:'2026-09-17T23:19:57.872Z',keyword:'노이즈 캔슬링'};
 let passed=0,failed=0;
 async function test(name,fn){try{await fn();passed++;console.log('PASS '+name)}catch(e){failed++;console.error('FAIL '+name+': '+e.stack)}}
 function db(rows){
@@ -63,7 +65,7 @@ function searchOpts(rows,liveSearch){return {db:db(rows),mapRow:mapper,category:
   },{message:QUESTION});
   assert.equal(result.status,200);
   assert.equal(result.cards.length,1,JSON.stringify(result.stats));
-  assert.equal(result.cards[0].productId,'ADPICK:fresh-tune770');
+  assert.equal(result.cards[0].productId,'TEST_MALL:fresh-tune770');
   assert.equal(result.cards[0].price,69900);
   assert.equal(result.stats.retrieval?.bySource?.api,1);
  });

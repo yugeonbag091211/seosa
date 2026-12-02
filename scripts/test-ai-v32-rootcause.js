@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 // v3.2 regression tests for the 2026-11-06 online-200 root causes.
 // Every case below is a pattern observed in docs/ai-v31-online-200-2026-11-06-*
 // and classified in docs/ai-v31-rootcause-2026-11-06/. Titles are real seller
@@ -168,7 +170,7 @@ const acceptAll = async ({ candidates }) => ({ productIds: candidates.map(c => c
   });
   await test('"X 가격 비교" of one product searches and lists sellers by price (N070)', async () => {
     const listings = [row('a', '삼성전자 삼성 포터블 외장SSD T9 USB 3.2 Gen 2x2 공식인증 (정품), 1TB 블랙, 1TB', 332000),
-      row('b', '[클릭시 5% 쿠폰] 삼성전자 포터블 외장SSD T9 1TB USB 3.2 Gen 2x2 MU-PG1T0B/WW (정품)', 298300, 'ADPICK')];
+      row('b', '[클릭시 5% 쿠폰] 삼성전자 포터블 외장SSD T9 1TB USB 3.2 Gen 2x2 MU-PG1T0B/WW (정품)', 298300, 'TEST_MALL')];
     const out = await core.createEngine({
       planModel: async () => ({ mode: 'compare', query: '삼성 T9 1TB 외장 SSD', compareQuery: '', category: '외장 SSD' }),
       searchProducts: async () => listings, decideModel: acceptAll

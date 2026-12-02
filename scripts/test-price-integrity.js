@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 가격 데이터 신뢰성 회귀 테스트 — 쿠팡 호출 0회 / 운영 Supabase 접근 0회.
  *
@@ -237,7 +239,7 @@ async function case3() {
   const sourceNote = productPage._internal.priceSourceNote;
   const cases = [
     ['쿠팡', '쿠팡 파트너스 검색 API'],
-    ['ADPICK', 'ADPICK 제휴몰 상품 정보'],
+    ['TEST_MALL', '연동 판매처 상품 정보'],
     ['기타', '연동 판매처 상품 정보']
   ];
   const v = await productPage._internal.buildView('700000001', '쿠팡');
@@ -562,7 +564,7 @@ function case10() {
   check(pick([A], { productId: '8082654809', mall: '쿠팡' }) === A,
     'TEST E · 상품이 옵션을 모르면 (옛 저장분) 붙인다');
   check(pick([noVidRow], itemA) === noVidRow,
-    'TEST E · 뷰 행이 옵션을 모르면 붙인다 (ADPICK 등)');
+    'TEST E · 뷰 행이 옵션을 모르면 붙인다 (TEST_MALL 등)');
 
   /* ── 상품에 vendorItemId 필드가 없어도 link 에서 뽑는다 ── */
   check(pick([B], { productId: '8082654809', mall: '쿠팡', link: L('95768196637') }) === null,
@@ -650,20 +652,20 @@ function case12() {
   const H = (src) => ({ source: src });
 
   const products = [
-    P('e1', '쿠팡'), P('e2', 'ADPICK'),              // 대상
-    P('c1', '쿠팡'), P('c2', 'ADPICK'),              // 수집은 됐지만 미승격
-    P('s1', 'ADPICK'), P('s2', 'ADPICK'), P('s3', '쿠팡'),  // seed 뿐
+    P('e1', '쿠팡'), P('e2', 'TEST_MALL'),              // 대상
+    P('c1', '쿠팡'), P('c2', 'TEST_MALL'),              // 수집은 됐지만 미승격
+    P('s1', 'TEST_MALL'), P('s2', 'TEST_MALL'), P('s3', '쿠팡'),  // seed 뿐
     P('n1', '쿠팡'),                                  // 이력 없음
     P('k1', '쿠팡', { vendor_item_id: '' }),          // 쿠팡인데 옵션 id 없음
     P('m1', '11번가')                                  // 지원하지 않는 몰
   ];
-  const elig = new Set(['e1|쿠팡', 'e2|ADPICK']);
+  const elig = new Set(['e1|쿠팡', 'e2|TEST_MALL']);
   const hist = new Map([
     ['e1|쿠팡', [H('collect'), H('search')]],
-    ['e2|ADPICK', [H('cron')]],
+    ['e2|TEST_MALL', [H('cron')]],
     ['c1|쿠팡', [H('seed'), H('collect')]],
-    ['c2|ADPICK', [H('collect')]],
-    ['s1|ADPICK', [H('seed')]], ['s2|ADPICK', [H('seed')]], ['s3|쿠팡', [H('seed')]],
+    ['c2|TEST_MALL', [H('collect')]],
+    ['s1|TEST_MALL', [H('seed')]], ['s2|TEST_MALL', [H('seed')]], ['s3|쿠팡', [H('seed')]],
     ['k1|쿠팡', [H('seed')]],
     ['m1|11번가', [H('seed')]]
     // n1 은 일부러 없다

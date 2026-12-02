@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 판매 단위(옵션) 정체성 회귀 테스트 — 쿠팡 호출 0회 / 운영 Supabase 접근 0회.
  *
@@ -111,9 +113,9 @@ eq('[H1] 다른 vendorItemId 의 오늘 기록은 현재 옵션 가격으로 보
 eq('[H1] target vendorItemId 를 모르면 쿠팡 이력을 옵션 일치로 간주하지 않는다',
   historyRowMatchesTargetOption({ product_id: 'H1', mall: '쿠팡', vendor_item_id: 'old-option' },
     { product_id: 'H1', mall: '쿠팡', vendor_item_id: '' }), false);
-eq('[H1] ADPICK 은 product_id 가 판매 단위라 vendorItemId 없이 기록을 인정한다',
-  historyRowMatchesTargetOption({ product_id: 'A1', mall: 'ADPICK', vendor_item_id: null },
-    { product_id: 'A1', mall: 'ADPICK', vendor_item_id: '' }), true);
+eq('[H1] TEST_MALL 은 product_id 가 판매 단위라 vendorItemId 없이 기록을 인정한다',
+  historyRowMatchesTargetOption({ product_id: 'A1', mall: 'TEST_MALL', vendor_item_id: null },
+    { product_id: 'A1', mall: 'TEST_MALL', vendor_item_id: '' }), true);
 console.log('\n=== A. pickOption (순수 판정) ===\n');
 
 /* Test 1 — 같은 productId, 타겟 vid A, 응답 vid B → 채택 금지 */
@@ -236,17 +238,17 @@ console.log('\n=== A. pickOption (순수 판정) ===\n');
   eq('[T6] 사유는 OPTION_MISMATCH', r.reason, 'OPTION_MISMATCH');
 }
 
-/* 부가 — vendorItemId 개념이 없는 몰(ADPICK)은 product_id 가 판매 단위다.
+/* 부가 — vendorItemId 개념이 없는 몰(TEST_MALL)은 product_id 가 판매 단위다.
  * 운영 737행 전부 vid 가 없다. 여기에 게이트를 걸면 전멸한다. */
 {
-  const ad = { product_id: 'a'.repeat(64), mall: 'ADPICK', title: 'ADPICK 상품',
+  const ad = { product_id: 'a'.repeat(64), mall: 'TEST_MALL', title: 'TEST_MALL 상품',
     keyword: 'kw', link: 'https://adpick.example/x', image: '',
     item_id: '', vendor_item_id: '' };
-  const adItem = { productId: 'a'.repeat(64), title: 'ADPICK 상품', lprice: 5000,
-    oprice: 5000, link: 'https://adpick.example/x', image: '', mall: 'ADPICK',
+  const adItem = { productId: 'a'.repeat(64), title: 'TEST_MALL 상품', lprice: 5000,
+    oprice: 5000, link: 'https://adpick.example/x', image: '', mall: 'TEST_MALL',
     itemId: '', vendorItemId: '' };
   const r = pickOption(ad, [adItem]);
-  check('[부가] ADPICK 은 product_id 가 판매 단위 — 게이트를 적용하지 않는다', !!r.item);
+  check('[부가] TEST_MALL 은 product_id 가 판매 단위 — 게이트를 적용하지 않는다', !!r.item);
   eq('[부가] 사유는 MALL_ID_IS_UNIT', r.reason, 'MALL_ID_IS_UNIT');
 }
 
@@ -394,20 +396,20 @@ function obs(pid, vid, price, targetVid) {
       ids.length === 1 && ids[0] === 'C3A', JSON.stringify(ids));
   }
 
-  /* C-4 — ADPICK 은 게이트 없이 그대로 수집된다 (회귀 방지) */
+  /* C-4 — TEST_MALL 은 게이트 없이 그대로 수집된다 (회귀 방지) */
   {
     const pid = 'b'.repeat(64);
-    const rows = [{ product_id: pid, mall: 'ADPICK', title: 'ADPICK 상품', keyword: 'kw-ad',
+    const rows = [{ product_id: pid, mall: 'TEST_MALL', title: 'TEST_MALL 상품', keyword: 'kw-ad',
       link: 'https://adpick.example/y', image: '', item_id: '', vendor_item_id: '' }];
-    const it = { productId: pid, title: 'ADPICK 상품', lprice: 7000, oprice: 7000,
-      link: 'https://adpick.example/y', image: '', mall: 'ADPICK', itemId: '', vendorItemId: '' };
+    const it = { productId: pid, title: 'TEST_MALL 상품', lprice: 7000, oprice: 7000,
+      link: 'https://adpick.example/y', image: '', mall: 'TEST_MALL', itemId: '', vendorItemId: '' };
     const captured = [];
     const res = await runMallCollection({
-      mallName: 'ADPICK', rows, savedState: null, deadlineTs: Date.now() + 5000,
+      mallName: 'TEST_MALL', rows, savedState: null, deadlineTs: Date.now() + 5000,
       recordPricesFn: captureHook(captured), cacheHintFn: NO_HINT,
       fetchAllFn: async () => ({ ok: true, reason: '', items: [it] })
     });
-    eq('[C4] ADPICK 은 그대로 수집된다', captured.length, 1);
+    eq('[C4] TEST_MALL 은 그대로 수집된다', captured.length, 1);
     eq('[C4] 수집 성공 상품 1개', res.collectorSuccessProducts, 1);
   }
 

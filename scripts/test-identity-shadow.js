@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * Product Identity — Phase 2 Shadow Matching 테스트.
@@ -155,7 +157,7 @@ function fakeDb(opts) {
 function sampleProducts() {
   return [
     { id: 1, product_id: 'c1', mall: '쿠팡', mall_label: null, title: '삼성전자 갤럭시 버즈3 프로 화이트 SM-R630', lprice: 283220, vendor_item_id: 'v1', collected_at: '2026-10-13T00:00:00Z' },
-    { id: 2, product_id: 'a1', mall: 'ADPICK', mall_label: 'SSG', title: 'Galaxy Buds3 Pro White 국내정품 SM-R630', lprice: 279000, vendor_item_id: '', collected_at: '2026-10-13T01:00:00Z' },
+    { id: 2, product_id: 'a1', mall: 'TEST_MALL', mall_label: 'SSG', title: 'Galaxy Buds3 Pro White 국내정품 SM-R630', lprice: 279000, vendor_item_id: '', collected_at: '2026-10-13T01:00:00Z' },
     { id: 3, product_id: 'c2', mall: '쿠팡', mall_label: null, title: 'Apple 아이폰 17 Pro 256GB 블랙 자급제', lprice: 1599000, vendor_item_id: 'v2', collected_at: '2026-10-13T02:00:00Z' }
   ];
 }
@@ -312,8 +314,8 @@ function sampleProducts() {
     ok(members.every(m => m.group_id === groups[0].id && m.run_id === runs[0].id), 'group_id / run_id 연결');
     ok(members.every(m => m.decision === 'MATCH'), '구성원 판정은 MATCH');
     ok(members.every(m => m.confidence > 0 && m.evidence.length > 0), 'confidence · evidence 기록');
-    ok(members.some(m => m.mall === '쿠팡') && members.some(m => m.mall === 'ADPICK/SSG'),
-      'mall 은 표시 이름까지 (ADPICK/SSG)', members.map(m => m.mall).join(','));
+    ok(members.some(m => m.mall === '쿠팡') && members.some(m => m.mall === 'TEST_MALL/SSG'),
+      'mall 은 표시 이름까지 (TEST_MALL/SSG)', members.map(m => m.mall).join(','));
     ok(members.every(m => m.identity_snapshot && !('title' in m.identity_snapshot)),
       'identity_snapshot 에 상품명을 복사하지 않는다');
     ok(members.map(m => m.product_id).sort().join(',') === 'a1,c1', 'products 의 logical key 를 그대로 들고 간다');
@@ -472,8 +474,8 @@ function sampleProducts() {
   {
     const products = [
       { id: 1, product_id: 'p1', mall: '쿠팡', title: 'Apple 아이폰 17 Pro 256GB 블랙 자급제', lprice: 1599000, vendor_item_id: '', collected_at: '2026-10-13T00:00:00Z' },
-      { id: 2, product_id: 'p2', mall: 'ADPICK', title: 'Apple 아이폰 17 Pro 블랙 자급제', lprice: 1550000, vendor_item_id: '', collected_at: '2026-10-13T00:00:00Z' },
-      { id: 3, product_id: 'p3', mall: 'ADPICK', mall_label: 'SSG', title: 'Apple 아이폰 17 Pro 512GB 블랙 자급제', lprice: 1799000, vendor_item_id: '', collected_at: '2026-10-13T00:00:00Z' }
+      { id: 2, product_id: 'p2', mall: 'TEST_MALL', title: 'Apple 아이폰 17 Pro 블랙 자급제', lprice: 1550000, vendor_item_id: '', collected_at: '2026-10-13T00:00:00Z' },
+      { id: 3, product_id: 'p3', mall: 'TEST_MALL', mall_label: 'SSG', title: 'Apple 아이폰 17 Pro 512GB 블랙 자급제', lprice: 1799000, vendor_item_id: '', collected_at: '2026-10-13T00:00:00Z' }
     ];
     const db = fakeDb({ products });
     const r = await W.run(db, { log: quiet });
@@ -536,7 +538,7 @@ function sampleProducts() {
     ok(r2.groups === 0, '쿠팡만 보면 묶일 짝이 없다', String(r2.groups));
   }
   {
-    const parsed = W.parseArgs(['--dry-run', '--limit', '50', '--mall', '쿠팡', '--mall', 'ADPICK', '--sample', '5']);
+    const parsed = W.parseArgs(['--dry-run', '--limit', '50', '--mall', '쿠팡', '--mall', 'TEST_MALL', '--sample', '5']);
     ok(parsed.dryRun && parsed.limit === 50 && parsed.malls.length === 2 && parsed.sample === 5,
       'CLI 인자 파싱', JSON.stringify(parsed));
   }

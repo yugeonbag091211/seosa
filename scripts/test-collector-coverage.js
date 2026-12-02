@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 수집 커버리지 회귀 테스트 (2026-09-29) — 외부 API·운영 DB 를 전혀 부르지 않는다.
  *
@@ -60,20 +62,7 @@ const coupangFake = {
     blocked: coupangFake.blockedUntil > Date.now(), blockReason: coupangFake.blockReason,
     blockedForSec: Math.max(0, Math.ceil((coupangFake.blockedUntil - Date.now()) / 1000)) })
 };
-const adpickFake = {
-  script: [], calls: [],
-  async searchAdpick(kw, opts) {
-    adpickFake.calls.push({ kw, opts });
-    return adpickFake.script.shift() || { items: [], from: 'api', apiCalled: true, blocked: false };
-  },
-  isBlocked: () => false,
-  localStats: () => ({ calls: adpickFake.calls.length, cacheHits: 0, denied: 0, blocked: false, blockReason: '', blockedForSec: 0 }),
-  hasKey: () => true,
-  recordExternalCall: async () => {},
-  redact: s => s
-};
 inject('api/_coupang.js', coupangFake);
-inject('api/_adpick.js', adpickFake);
 
 const C = require('./collect-all-prices');
 const { isTransientBlockReason } = require('../api/_blockreason');
@@ -95,7 +84,7 @@ const recordStubFor = ledger => async (obs) => {
 };
 const NO_HINT = async () => new Map();
 const item = pid => ({ productId: pid, title: pid, lprice: 1000, oprice: 1000, link: '', image: '',
-  mall: 'ADPICK', itemId: '', vendorItemId: '' });
+  mall: 'TEST_MALL', itemId: '', vendorItemId: '' });
 
 /* runLocked 가 price_job_state.last_result.malls[몰] 에 적는 모양 그대로 이어받기 상태를 만든다. */
 function savedFrom(r) {
@@ -116,7 +105,7 @@ function savedFrom(r) {
  */
 function world(n, budget) {
   const rows = Array.from({ length: n }, (_, i) => ({
-    product_id: `P${pad(i)}`, mall: 'ADPICK', title: `브랜드${i} 무선 청소기 MX${100 + i}`,
+    product_id: `P${pad(i)}`, mall: 'TEST_MALL', title: `브랜드${i} 무선 청소기 MX${100 + i}`,
     keyword: `검색어${pad(i)}`, link: '', image: '', vendor_item_id: '', item_id: '',
     collected_at: new Date(DAY_START - 86400000).toISOString()
   }));
@@ -151,11 +140,11 @@ function world(n, budget) {
     '대기 중 차단됨: HTTP 504: {"message":"Gateway Timeout"}',
     '쿠팡 API 504: gateway',
     '연속 3회 실패: 네트워크 오류: fetch failed',
-    'ADPICK 응답 파싱 실패'
+    'TEST_MALL 응답 파싱 실패'
   ];
   const refusal = [
     'HTTP 429: Retry-After=60s', '쿠팡 API 403: Access denied', 'rCode=500: 요청 거부',
-    'HTML 차단 응답(HTTP 200): Sorry! Access denied', 'ADPICK API 429: 사용 횟수를 초과하였습니다',
+    'HTML 차단 응답(HTTP 200): Sorry! Access denied', 'TEST_MALL API 429: 사용 횟수를 초과하였습니다',
     '전역 제한: 호출 중단 중 (재개 2026-09-28 19:48:52+00) HTTP 403: forbidden',
     'success=false: API key invalid', '', '알 수 없는 사유'
   ];
@@ -173,9 +162,8 @@ function world(n, budget) {
   eq('수집기는 같은 KST 날짜의 캐시를 인정한다 (24시간 — 날짜 검사는 공급자 모듈)', C.COLLECT_CACHE_TTL_MS, 24 * 3600 * 1000);
   eq('일시 쿨다운 대기 한도 기본 10분/실행', C.PASS_BLOCK_MAX_WAIT_MS, 10 * 60 * 1000);
   {
-    const s = { coupangUsed: 3400, coupangBudget: 3400, coupangKeys: true, adpickUsed: 3000, adpickBudget: 3000, adpickKey: true };
-    check('★ 두 제공자 모두 하루 예산을 다 썼으면 대상을 읽지 않고 끝낸다', C.nothingLeftToCall(s) === true);
-    check('ADPICK 이 남았으면 돈다', C.nothingLeftToCall({ ...s, adpickUsed: 2999 }) === false);
+    const s = { coupangUsed: 3400, coupangBudget: 3400, coupangKeys: true };
+    check('Daily budget exhausted means no further calls', C.nothingLeftToCall(s) === true);
     check('쿠팡이 남았으면 돈다', C.nothingLeftToCall({ ...s, coupangUsed: 10 }) === false);
     check('키가 없는 제공자는 «남은 것 없음» 으로 본다', C.nothingLeftToCall({ ...s, coupangUsed: 0, coupangKeys: false }) === true);
   }
@@ -193,7 +181,7 @@ function world(n, budget) {
       for (let k = 1; k <= 6; k++) {
         w.startRun();
         r = await C.runMallCollection({
-          mallName: 'ADPICK', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: saved,
+          mallName: 'TEST_MALL', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: saved,
           deadlineTs: Date.now() + 20000, recordPricesFn: recordStubFor(w.ledger), cacheHintFn: NO_HINT,
           collectedTodayFn: async () => new Set(w.ledger),
           planner: mode === 'V3' ? { tierOf: () => 'daily', dayStartMs: DAY_START, limit: 20, dailyFirst: true, pass1GroupCap: 0 } : null,
@@ -243,7 +231,7 @@ function world(n, budget) {
   /* ── 3. 우선순위 P0 → P1 → P2 → P3, P4 제외 ───────────────────── */
   console.log('[3] 우선순위 — P0 미시도 → P1 힌트 → P2 일시 실패 → P3 사다리 · P4 는 부르지 않음');
   {
-    const mk = (cls, i) => ({ product_id: `${cls}${i}`, mall: 'ADPICK', title: `브랜드${cls}${i} 전동 칫솔 TB${cls}${i}0`,
+    const mk = (cls, i) => ({ product_id: `${cls}${i}`, mall: 'TEST_MALL', title: `브랜드${cls}${i} 전동 칫솔 TB${cls}${i}0`,
       keyword: `${cls}-검색어${i}`, link: '', image: '', vendor_item_id: '', item_id: '',
       collected_at: new Date(DAY_START - 86400000).toISOString() });
     const rows = [];
@@ -261,7 +249,7 @@ function world(n, budget) {
     };
     const calls = [];
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows, savedState: saved, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows, savedState: saved, deadlineTs: Date.now() + 20000,
       fetchAllFn: async kw => { calls.push(kw); return { ok: true, reason: '', items: [item('OTHER')] }; },
       recordPricesFn: recordStubFor(new Set()),
       cacheHintFn: async want => new Map(byCls('P1').filter(p => want.has(p.product_id)).map(p => [p.product_id, [`힌트 ${p.product_id}`]])),
@@ -287,13 +275,13 @@ function world(n, budget) {
   }
   {
     /* 레거시도 P2 재시도는 P0 뒤에 돈다 (예전에는 맨 앞) */
-    const rows = ['가', '나', '다', '라'].map((k, i) => ({ product_id: `L${i}`, mall: 'ADPICK', title: `상품 L${i}`,
+    const rows = ['가', '나', '다', '라'].map((k, i) => ({ product_id: `L${i}`, mall: 'TEST_MALL', title: `상품 L${i}`,
       keyword: k, link: '', image: '', vendor_item_id: '', item_id: '' }));
     const calls = [];
     const saved = { job_date: TODAY, cursor_key: '나', processed: 2, total: 4, status: 'running',
-      last_result: { failedKeywords: ['가'], collectorCovered: [], collectorAttempted: ['L1|ADPICK'] } };
+      last_result: { failedKeywords: ['가'], collectorCovered: [], collectorAttempted: ['L1|TEST_MALL'] } };
     await C.runMallCollection({
-      mallName: 'ADPICK', rows, savedState: saved, deadlineTs: Date.now() + 8000,
+      mallName: 'TEST_MALL', rows, savedState: saved, deadlineTs: Date.now() + 8000,
       fetchAllFn: async kw => { calls.push(kw); return { ok: true, reason: '', items: [] }; },
       recordPricesFn: recordStubFor(new Set()), cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set()
     });
@@ -305,12 +293,12 @@ function world(n, budget) {
   /* ── 4. 공급자 쿨다운 대기 · 거절 시 정지 ─────────────────────── */
   console.log('[4] 일시 쿨다운은 기다렸다 이어가고, 거절은 남은 그룹을 건드리지 않고 멈춘다');
   {
-    const rows = Array.from({ length: 12 }, (_, i) => ({ product_id: `T${i}`, mall: 'ADPICK', title: `상품 T${i}`,
+    const rows = Array.from({ length: 12 }, (_, i) => ({ product_id: `T${i}`, mall: 'TEST_MALL', title: `상품 T${i}`,
       keyword: `쿨다운${pad(i)}`, link: '', image: '', vendor_item_id: '', item_id: '' }));
     let blockedUntil = 0, n = 0;
     const calls = [];
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows, savedState: null, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows, savedState: null, deadlineTs: Date.now() + 20000,
       fetchAllFn: async kw => {
         n++;
         calls.push(kw);
@@ -329,12 +317,12 @@ function world(n, budget) {
       calls.filter(q => calls.indexOf(q) !== calls.lastIndexOf(q)).length <= 8, calls.join(','));
   }
   {
-    const rows = Array.from({ length: 40 }, (_, i) => ({ product_id: `B${i}`, mall: 'ADPICK', title: `상품 B${i}`,
+    const rows = Array.from({ length: 40 }, (_, i) => ({ product_id: `B${i}`, mall: 'TEST_MALL', title: `상품 B${i}`,
       keyword: `거절${pad(i)}`, link: '', image: '', vendor_item_id: '', item_id: '' }));
     let refused = false;
     const calls = [];
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows, savedState: null, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows, savedState: null, deadlineTs: Date.now() + 20000,
       fetchAllFn: async kw => {
         calls.push(kw);
         if (calls.length === 6) { refused = true; return { ok: false, items: [], reason: '쿠팡 차단: 쿠팡 API 403: Access denied' }; }
@@ -356,11 +344,11 @@ function world(n, budget) {
   /* ── 5. 예산 소진 즉시 정지 (laneGate 없이 사유만으로) ─────────── */
   console.log('[5] 예산 소진 — 남은 그룹을 «보류» 로 훑지 않는다');
   {
-    const rows = Array.from({ length: 60 }, (_, i) => ({ product_id: `X${i}`, mall: 'ADPICK', title: `상품 X${i}`,
+    const rows = Array.from({ length: 60 }, (_, i) => ({ product_id: `X${i}`, mall: 'TEST_MALL', title: `상품 X${i}`,
       keyword: `예산${pad(i)}`, link: '', image: '', vendor_item_id: '', item_id: '' }));
     const calls = [];
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows, savedState: null, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows, savedState: null, deadlineTs: Date.now() + 20000,
       fetchAllFn: async kw => {
         calls.push(kw);
         return calls.length > 10 ? { ok: false, items: [], reason: '하루 호출 예산 3000회 소진' } : { ok: true, reason: '', items: [] };
@@ -375,11 +363,11 @@ function world(n, budget) {
   }
   {
     /* 레거시 커서: 멈춘 배치를 넘기지 않는다 — 부르지 않은 그룹이 오늘 영영 건너뛰어지지 않게 */
-    const rows = Array.from({ length: 40 }, (_, i) => ({ product_id: `Y${i}`, mall: 'ADPICK', title: `상품 Y${i}`,
+    const rows = Array.from({ length: 40 }, (_, i) => ({ product_id: `Y${i}`, mall: 'TEST_MALL', title: `상품 Y${i}`,
       keyword: `커서${pad(i)}`, link: '', image: '', vendor_item_id: '', item_id: '' }));
     let n = 0;
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows, savedState: null, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows, savedState: null, deadlineTs: Date.now() + 20000,
       fetchAllFn: async () => (++n > 26 ? { ok: false, items: [], reason: '실행당 호출 예산 26회 소진' } : { ok: true, reason: '', items: [] }),
       recordPricesFn: recordStubFor(new Set()), cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set()
     });
@@ -396,7 +384,7 @@ function world(n, budget) {
     w.startRun();
     const planner = { tierOf: () => 'daily', dayStartMs: DAY_START, limit: 20, dailyFirst: true, pass1GroupCap: 0 };
     await C.runMallCollection({
-      mallName: 'ADPICK', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: null, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: null, deadlineTs: Date.now() + 20000,
       recordPricesFn: recordStubFor(w.ledger), cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set(w.ledger),
       planner, abortSignal,
       onCheckpoint: s => { snaps.push(s); if (snaps.length === 2) abortSignal.aborted = true; }   // 두 배치 뒤 잠금 상실
@@ -410,7 +398,7 @@ function world(n, budget) {
       collectorCovered: m.collectorCovered, collectorAttempted: m.collectorAttempted, collectorOptionMismatches: m.collectorOptionMismatches } };
     w.startRun();
     const r2 = await C.runMallCollection({
-      mallName: 'ADPICK', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: resumed, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: resumed, deadlineTs: Date.now() + 20000,
       recordPricesFn: recordStubFor(w.ledger), cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set(w.ledger), planner
     });
     const secondPass1 = w.log.filter(x => x.run === 2 && /^검색어\d{3}$/.test(x.kw)).map(x => x.kw);
@@ -428,7 +416,7 @@ function world(n, budget) {
     const snaps = [];
     w.startRun();
     await C.runMallCollection({
-      mallName: 'ADPICK', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: null, deadlineTs: Date.now() + 20000,
+      mallName: 'TEST_MALL', rows: w.rows, fetchAllFn: w.fetchAllFn, savedState: null, deadlineTs: Date.now() + 20000,
       recordPricesFn: recordStubFor(w.ledger), cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set(w.ledger),
       onCheckpoint: s => snaps.push(s)
     });
@@ -458,9 +446,6 @@ function world(n, budget) {
     const before = coupangFake.calls.length;
     const d = await C.fetchCoupangAll('거절 뒤 검색어');
     check('★ 거절 뒤에는 공급자 모듈을 부르지도 않는다 (래치)', d.ok === false && coupangFake.calls.length === before, d.reason);
-    adpickFake.script.push({ items: [], from: 'api', blocked: false, apiCalled: true });
-    await C.fetchAdpickAll('애드픽 검색어');
-    eq('ADPICK 도 같은 날 캐시 TTL 을 넘긴다', adpickFake.calls[0].opts.cacheTtlMs, 24 * 3600 * 1000);
     console.warn = warn; console.error = err;
   }
   eq('이 테스트는 운영 DB 를 한 번도 부르지 않았다', dbCalls.length, 0);

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * 대화형 쇼핑 AI — 맥락 기억·자연스러운 설명·근거 검증·채팅창 UI (2026-10-24). 완전 오프라인.
  *
@@ -109,10 +111,10 @@ const NOT_FOUND = /찾지 못했|결과가 없었|검색했지만/;
   }
 
   /* ================================================================ */
-  section('1-b. 실제 ADPICK 상품명 — 종류명 없이 계열만 적힌 노트북 (2026-10-24 Preview 실호출)');
+  section('1-b. 실제 TEST_MALL 상품명 — 종류명 없이 계열만 적힌 노트북 (2026-10-24 Preview 실호출)');
   {
     const AIID = require('../api/_aiidentity');
-    // Preview 실호출에서 "노트북 그램으로 추천해줘" 가 받은 ADPICK 결과 그대로 (상품명만).
+    // Preview 실호출에서 "노트북 그램으로 추천해줘" 가 받은 TEST_MALL 결과 그대로 (상품명만).
     const titles = [
       '[해외] LG 그램 노트북 충전기, AC 어댑터, 19V 전원 공급 장치, 2.37A, 45W, 14T90N',
       '[기프트] 멀티 맥북 그램 노트북파우치 13인치 15인치 16인치',
@@ -124,7 +126,7 @@ const NOT_FOUND = /찾지 못했|결과가 없었|검색했지만/;
       '카스 전자저울 0.1g 500그램 주방저울',
       '삼성 갤럭시북4 프로 NT960XGQ'
     ];
-    const items = titles.map((t, i) => ({ title: t, price: 500000 + i, productId: `p${i}`, mall: 'ADPICK' }));
+    const items = titles.map((t, i) => ({ title: t, price: 500000 + i, productId: `p${i}`, mall: 'TEST_MALL' }));
     const gate = AIID.partition(items, AIID.buildContract({ query: '노트북 그램', userText: '노트북 그램으로 추천해줘', titles }));
     const kept = gate.items.map(it => it.title);
     ok(gate.state === 'EXACT' && kept.length === 2 && kept.every(t => /14ZD95U/.test(t)),

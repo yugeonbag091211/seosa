@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * AI Concierge 파이프라인 E2E — 완전 오프라인 (외부 호출 0회, 비용 0원).
  *
@@ -102,14 +104,14 @@ shop.searchAll = async (keyword) => {
       mall: '쿠팡', productId: 'B2', vendorItemId: 'B2-OLD', isCoupang: true,
       oprice: 19000, savePct: 0, _source: 'stale-cache' };
     const freshAdpick = { title: '베타 무선 이어폰', lprice: 99000, link: 'https://l.a/current', image: '',
-      mall: 'ADPICK', mallLabel: '알리', productId: 'ADPICK-B2', vendorItemId: '',
+      mall: 'TEST_MALL', mallLabel: '알리', productId: 'TEST_MALL-B2', vendorItemId: '',
       isCoupang: false, oprice: 99000, savePct: 0, _source: 'api' };
     return { items: [oldCoupang, freshAdpick], allItems: [oldCoupang, freshAdpick],
       from: 'stale-cache', blocked: false };
   }
   if (stub.searchMode === 'coupang-blocked-adpick-fresh') {
     const freshAdpick = { title: '베타 무선 이어폰', lprice: 99000, link: 'https://l.a/current', image: '',
-      mall: 'ADPICK', mallLabel: '알리', productId: 'ADPICK-B2', vendorItemId: '',
+      mall: 'TEST_MALL', mallLabel: '알리', productId: 'TEST_MALL-B2', vendorItemId: '',
       isCoupang: false, oprice: 99000, savePct: 0, _source: 'api' };
     return { items: [freshAdpick], allItems: [freshAdpick], from: 'none', blocked: true };
   }
@@ -1354,18 +1356,18 @@ function reset() {
   stub.llm.classify = 'D|무선 이어폰';
   stub.llm.answer = '베타 무선 이어폰은 현재 19,000원입니다.';
   r = await call({ question: '무선 이어폰 현재가 알려줘', contextProducts: [], chatHistory: [], view: { source: 'none' } });
-  ok((r.body.items || []).length === 1 && r.body.items[0].mall === 'ADPICK'
+  ok((r.body.items || []).length === 1 && r.body.items[0].mall === 'TEST_MALL'
       && r.body.items[0].lprice === 99000 && !/19,000원/.test(r.body.text),
-    '쿠팡 stale-cache는 제외하고 ADPICK의 신선한 관측만 허용', JSON.stringify(r.body.items));
+    '쿠팡 stale-cache는 제외하고 TEST_MALL의 신선한 관측만 허용', JSON.stringify(r.body.items));
 
   reset();
   stub.searchMode = 'coupang-blocked-adpick-fresh';
   stub.llm.classify = 'D|무선 이어폰';
   stub.llm.answer = '베타 무선 이어폰은 현재 19,000원입니다.';
   r = await call({ question: '무선 이어폰 현재가 알려줘', contextProducts: [], chatHistory: [], view: { source: 'none' } });
-  ok((r.body.items || []).length === 1 && r.body.items[0].mall === 'ADPICK'
+  ok((r.body.items || []).length === 1 && r.body.items[0].mall === 'TEST_MALL'
       && r.body.items[0].lprice === 99000,
-    '쿠팡 circuit이 열려도 ADPICK의 신선한 공급자 응답을 유지', JSON.stringify(r.body.items));
+    '쿠팡 circuit이 열려도 TEST_MALL의 신선한 공급자 응답을 유지', JSON.stringify(r.body.items));
 
   reset();
   const beforeUnresolved = { ...offlineMetrics };
@@ -1433,7 +1435,7 @@ function reset() {
     coupang: offlineMetrics.externalCoupangSearches - externalBeforeDetail.externalCoupangSearches,
     adpick: offlineMetrics.externalAdpickSearches - externalBeforeDetail.externalAdpickSearches
   };
-  // 카탈로그 확인은 DB 읽기다 — 공급자(쿠팡·ADPICK) 호출을 쓰지 않는다.
+  // 카탈로그 확인은 DB 읽기다 — 공급자(쿠팡·TEST_MALL) 호출을 쓰지 않는다.
   ok(detailExternalDelta.coupang === 0 && detailExternalDelta.adpick === 0,
     '상세 페이지 첫 질문은 공급자 호출 없이 SEOSA 카탈로그로 확인한다', JSON.stringify(detailExternalDelta));
   const frontendSource = require('./_frontend-source').frontendSource();

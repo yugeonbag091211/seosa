@@ -1,3 +1,5 @@
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 예산의 범위 — 상품 전용 예산인가, 모든 상품의 예산인가 (api/_convstate.js, 2026-10-23 Codex 감사 CO-03).
  *
@@ -198,7 +200,7 @@ section('H. 조립본이 답할 때도 알린다 (_concierge)');
    */
   const CG = require('../api/_concierge');
   const ctx = {
-    items: [{ title: '무선청소기 X10', lprice: 97895, mall: 'ADPICK' }],
+    items: [{ title: '무선청소기 X10', lprice: 97895, mall: 'TEST_MALL' }],
     cards: [{ title: '무선청소기 X10', lprice: 97895 }],
     constraints: null, degraded: true, safety: true, search: 'found'
   };

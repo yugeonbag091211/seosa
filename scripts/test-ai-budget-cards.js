@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 const assert=require('node:assert/strict'),H=require('./_ai-chat-harness'),AC=require('../api/_aicontext');
 [
  ['LOW','쿠팡','일반 블루투스 유선 헤드셋 1',23900],
@@ -7,7 +9,7 @@ const assert=require('node:assert/strict'),H=require('./_ai-chat-harness'),AC=re
  ['GAMER','쿠팡','위세리 WG1 무선 게이밍 헤드셋',137700],
  ['CLOSE2','쿠팡','무선 블루투스 통화 헤드셋 Y2',121000],
  ['CHEAP50','쿠팡','일반 블루투스 무선 헤드셋 3',49900],
- ['SHIRT','ADPICK','[하프클럽/에이치플러스몰]남자 헤드셋 산뜻한 빅 프린팅 일상룩 스트릿 패션 라운드넥 반팔 티셔츠',55080]
+ ['SHIRT','TEST_MALL','[하프클럽/에이치플러스몰]남자 헤드셋 산뜻한 빅 프린팅 일상룩 스트릿 패션 라운드넥 반팔 티셔츠',55080]
 ].forEach(([pid,mall,title,price])=>H.addProduct({pid:'BUDGET-'+pid,vid:'OPT-'+pid,mall,title,price,keys:['헤드셋'],history:[[0,price]]}));
 const opts={classify:'C|헤드셋',answer:'서사 가격 기록을 확인해 안내합니다.'};
 const n=r=>(r.body.items||[]).map(c=>Number(c.lprice));

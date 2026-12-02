@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 저장 경로의 «직전 관측» 을 계열당 한 행 RPC 로 (2026-10-21) — 외부 API·운영 DB 0회.
  *
@@ -29,9 +31,9 @@ const HIST = [
   // 상품 B: 옛 행 — vid 가 __LEGACY__ 라 link 에서 뽑는다
   { product_id: 'B', mall: '쿠팡', price: 5000, recorded_at: '2026-10-10T03:00:00+00:00', recorded_date: '2026-10-10', vendor_item_id: '__LEGACY__',
     link: 'https://link.coupang.com/re/AFFSDP?pageKey=B&itemId=1&vendorItemId=777' },
-  // 상품 C: ADPICK, 오늘 행(비교 대상에서 빠져야 한다) + 그제
-  { product_id: 'C', mall: 'ADPICK', price: 3000, recorded_at: '2026-10-21T02:00:00+00:00', recorded_date: '2026-10-21', vendor_item_id: '', link: '' },
-  { product_id: 'C', mall: 'ADPICK', price: 2800, recorded_at: '2026-10-19T02:00:00+00:00', recorded_date: '2026-10-19', vendor_item_id: '', link: '' }
+  // 상품 C: TEST_MALL, 오늘 행(비교 대상에서 빠져야 한다) + 그제
+  { product_id: 'C', mall: 'TEST_MALL', price: 3000, recorded_at: '2026-10-21T02:00:00+00:00', recorded_date: '2026-10-21', vendor_item_id: '', link: '' },
+  { product_id: 'C', mall: 'TEST_MALL', price: 2800, recorded_at: '2026-10-19T02:00:00+00:00', recorded_date: '2026-10-19', vendor_item_id: '', link: '' }
 ];
 
 const calls = { rpc: [], from: 0 };
@@ -92,7 +94,7 @@ const eq = (label, a, b) => check(label, JSON.stringify(a) === JSON.stringify(b)
   eq('(상품|몰) 최신 한 행 · 옵션 값 · __LEGACY__ 는 link 에서', view(viaRpc), [
     ['A|쿠팡', 1200, 'V2', '2026-10-20'],
     ['B|쿠팡', 5000, '777', '2026-10-10'],
-    ['C|ADPICK', 2800, '', '2026-10-19']
+    ['C|TEST_MALL', 2800, '', '2026-10-19']
   ]);
   eq('RPC 1회 · 표 직접 조회 0회', [calls.rpc.length, calls.from], [1, 0]);
   check('★ p_before = 오늘 KST 시작 (오늘 행과 자기 비교하지 않는다)', calls.rpc[0] && calls.rpc[0].args.p_before === '2026-10-20T15:00:00.000Z',

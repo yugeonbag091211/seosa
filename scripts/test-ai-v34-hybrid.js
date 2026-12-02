@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 // AI v3.4 hybrid retrieval on REAL pgvector (PGlite: PostgreSQL 18 + pgvector
 // 0.8, in-process, no network): migration, incremental embedding pipeline,
 // HNSW search with SQL price filter, hybrid catalog channels, degradation on
@@ -87,7 +89,7 @@ async function test(name, fn) { await fn(); passed++; console.log('PASS ' + name
         searchProducts: (q, o) => searchCatalog(q, { ...o, ...opts({}) })
       }, { message: '갤럭시 S25 울트라 가격 알려줘' });
       assert(engineOut.cards.length >= 1);
-      for (const c of engineOut.cards) assert(!['쿠팡:f-s25e', '쿠팡:f-s25case', 'ADPICK:f-s25u-kt'].includes(c.productId), 'wrong card ' + c.productId);
+      for (const c of engineOut.cards) assert(!['쿠팡:f-s25e', '쿠팡:f-s25case', 'TEST_MALL:f-s25u-kt'].includes(c.productId), 'wrong card ' + c.productId);
     });
     await test('vector faults degrade to keyword results; they never fail the request', async () => {
       for (const [fault, fn, status] of [['error', async () => { throw new Error('down'); }, 'error'],
@@ -113,7 +115,7 @@ async function test(name, fn) { await fn(); passed++; console.log('PASS ' + name
       for (const c of out.cards) {
         assert(/g304/i.test(c.title));
         assert.notEqual(c.productId, '쿠팡:f-g304-old', 'stale (>10 days) price shown');
-        assert.notEqual(c.productId, 'ADPICK:f-g304-feet', 'accessory shown');
+        assert.notEqual(c.productId, 'TEST_MALL:f-g304-feet', 'accessory shown');
         assert(c.priceFreshness === 'fresh' && c.priceAgeDays <= 10);
       }
       assert.equal(out.stats.retrieval.strategy, 'hybrid');

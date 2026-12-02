@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /* 2026-11-02 live merchant: case-only exclusion must not be treated as shopping FOR a case. */
 const assert=require('node:assert/strict');
 const AIID=require('../api/_aiidentity'),H=require('./_ai-chat-harness');
@@ -20,7 +22,7 @@ for(const z of cases){
 for(const [pid,title,price] of [
  ['MAIN','Apple 에어팟 프로 2세대 무선 이어폰 본품',329000],
  ['CASE','에어팟 프로2 전용 실리콘 보호 케이스',9900]])H.addProduct({
- pid:'EXC-'+pid,vid:'EXC-'+pid,mall:'ADPICK',title,price,
+ pid:'EXC-'+pid,vid:'EXC-'+pid,mall:'TEST_MALL',title,price,
  keys:['에어팟 프로 2'],history:[[0,price]]});
 (async()=>{
  for(const z of cases){

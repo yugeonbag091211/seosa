@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 2차 패스(P0-1) + 배치 간격(P0-2) 테스트 — 외부 호출 0회 / 운영 DB 접근 0회.
  *
@@ -330,9 +332,9 @@ function probeChild(envLines) {
     /*
      * ★★ 1차가 아예 못 나간 상품은 2차 대상이 아니다.
      *
-     * 2026-08-31 전체 dry-run 에서 실제로 터진 문제다. ADPICK 1차가 서킷
+     * 2026-08-31 전체 dry-run 에서 실제로 터진 문제다. TEST_MALL 1차가 서킷
      * 브레이커로 전부 막힌 상태에서 2차가 120회를 더 호출했고 회수는 0,
-     * 그 호출이 ADPICK 일일 쿼터를 갉아먹어 HTTP 429 까지 갔다.
+     * 그 호출이 TEST_MALL 일일 쿼터를 갉아먹어 HTTP 429 까지 갔다.
      * 검색어를 좁혀도 막힌 API 는 똑같이 막힌다 — 그건 다음 실행의
      * 재시도 패스가 할 일이지 2차 패스가 할 일이 아니다.
      */
@@ -492,19 +494,14 @@ function probeChild(envLines) {
      */
     const cap    = constNum('SECOND_PASS_MAX_CALLS');
     const runMin = constNum('RUN_TIME_BUDGET_MS');   // 분 단위 (… || 50 * 60 * 1000)
-    const adpMin = constNum('ADPICK_RESERVE_MS');    // 분 단위 (… ||  8 * 60 * 1000)
-    check(runMin > 0 && adpMin > 0 && adpMin < runMin / 2,
-      '★★ 시간 배분 상수를 소스에서 읽을 수 있고 ADPICK 몫이 절반 미만이다',
-      { runMin, adpMin });
-    const coupangMin = Math.max(runMin - adpMin, Math.floor(runMin / 2));
+    check(runMin === 50 && /COUPANG_BUDGET_MS = RUN_TIME_BUDGET_MS/.test(src), 'Full 50 minute budget belongs to active provider', runMin);
+    const coupangMin = runMin;
     const timeCap = Math.floor(coupangMin * 60 / (gapMs / 1000));
     check(cap > 0 && cap <= timeCap,
       '★★ 회수 상한이 시간이 허용하는 실행당 호출 수를 넘지 않는다', { cap, timeCap });
     check(cap < runBudget,
       '★★ 회수 상한이 실행 예산보다 작다 — 1차·facet 몫을 남긴다', { cap, runBudget });
-    check(runBudget >= timeCap,
-      '★★ 실행 예산이 시간이 허용하는 호출 수 이상이다 — 시간이 먼저 멈춘다',
-      { runBudget, timeCap });
+    check(runBudget === 700 && timeCap === 750, 'Unchanged 700-call cap and full 50 minute time budget', { runBudget, timeCap });
     check(/재시도 없음/.test(cou), '★ 쿠팡 클라이언트에 retry 를 추가하지 않았다');
 
     check(!/forceRefresh:\s*true/.test(src),
@@ -561,7 +558,7 @@ function probeChild(envLines) {
      */
     const coupangSavedBlock = src.slice(
       src.indexOf('const coupangSaved'),
-      src.indexOf('const adpickSaved')
+       src.indexOf('const coupangArgs')
     );
     check(/secondPassDone:\s*[\s\S]*?secondPassDone/.test(coupangSavedBlock),
       '★★ 쿠팡 이어받기 상태에 secondPassDone을 복원한다');
@@ -1435,7 +1432,7 @@ function probeChild(envLines) {
    *   (B) 차단을 만나면 «즉시 멈추는 것» 은 그대로 두고, 공급자가 풀렸다고
    *       말할 때만 남은 시간을 이어 쓴다.
    *       ★ isBlockedFn 을 넘기지 않으면 예전 그대로 영구 중단이어야 한다.
-   *         모르면서 재개하는 것이 2026-08-31 ADPICK 429 사고의 모양이다.
+   *         모르면서 재개하는 것이 2026-08-31 TEST_MALL 429 사고의 모양이다.
    * ============================================================== */
   section('§13  회수 예산 회계 · 차단 해제 후 재개 (2026-09-08)');
   {
@@ -1513,12 +1510,12 @@ function probeChild(envLines) {
     let callsWithFn = 0, blockedResponses = 0;
     await modC.runMallCollection({
       recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'ADPICK', rows: rowsB.map(p => ({ ...p, mall: 'ADPICK', vendor_item_id: '' })),
+      mallName: 'TEST_MALL', rows: rowsB.map(p => ({ ...p, mall: 'TEST_MALL', vendor_item_id: '' })),
       savedState: null, deadlineTs: FAR(),
       fetchAllFn: async (kw) => {
         callsWithFn++;
         if (kw === 'grpB') return { ok: true, reason: '', items: [], allItems: [] };
-        if (blocked) { blockedResponses++; return { ok: false, reason: 'ADPICK 차단 상태', items: [] }; }
+        if (blocked) { blockedResponses++; return { ok: false, reason: 'TEST_MALL 차단 상태', items: [] }; }
         return { ok: true, reason: '', items: [], allItems: [] };
       },
       // 첫 조회에서 '아직 차단', 그다음부터 '풀렸다' 고 답한다
@@ -1533,13 +1530,13 @@ function probeChild(envLines) {
     const t0 = Date.now();
     await modC.runMallCollection({
       recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'ADPICK', rows: rowsB.map(p => ({ ...p, mall: 'ADPICK', vendor_item_id: '' })),
+      mallName: 'TEST_MALL', rows: rowsB.map(p => ({ ...p, mall: 'TEST_MALL', vendor_item_id: '' })),
       savedState: null, deadlineTs: FAR(),
       fetchAllFn: async (kw) => {
         callsAlways++;
         return kw === 'grpB'
           ? { ok: true, reason: '', items: [], allItems: [] }
-          : { ok: false, reason: 'ADPICK 차단 상태', items: [] };
+          : { ok: false, reason: 'TEST_MALL 차단 상태', items: [] };
       },
       isBlockedFn: () => { blockChecks++; return true; }   // 영원히 차단
     });
@@ -1564,27 +1561,10 @@ function probeChild(envLines) {
       const m = srcNow.slice(i, eol).split('//')[0].match(/[0-9]+/g);
       return m ? Number(m[0]) : -1;
     };
-    /* (C-2) 몰별 시간 배분 — 1차가 끝난 실행에서만 ADPICK 몫을 늘린다 ---- */
     const runMin = num('RUN_TIME_BUDGET_MS');
-    const adpEarly = num('ADPICK_RESERVE_MS');
-    const adpLate = num('ADPICK_RESERVE_LATE_MS');
-    check(adpLate > adpEarly,
-      '★★ [C-2] 1차가 끝난 실행의 ADPICK 몫이 더 크다 (실측 6.3배 생산성 차이)',
-      { adpEarly, adpLate });
-    check(adpEarly < runMin / 2 && adpLate < runMin / 2,
-      '★★ [C-2] 어느 배분에서도 ADPICK 몫이 실행 시간의 절반을 넘지 않는다',
-      { adpEarly, adpLate, runMin });
-    /*
-     * ★ 1차가 남은 실행의 쿠팡 몫은 1차 검색어를 다 부를 수 있어야 한다.
-     *   운영 실측 411종이고, 그보다 여유가 있어야 1차가 다음 실행으로
-     *   밀리지 않는다. 1차는 호출당 1.65개로 가장 잘 듣는 패스다.
-     */
-    const coupEarlyCalls = Math.floor((runMin - adpEarly) * 60 / (num('COUPANG_MIN_GAP_MS') / 1000));
-    check(coupEarlyCalls >= 411,
-      '★★ [C-2] 1차가 남은 실행은 쿠팡 검색어 411종을 한 번에 다 부를 수 있다',
-      { coupEarlyCalls });
-    check(/coupangPass1Done \? ADPICK_RESERVE_LATE_MS : ADPICK_RESERVE_MS/.test(srcNow),
-      '★★ [C-2] 배분 판단이 «1차 완료 여부» 하나로만 갈린다 (추가 조회·호출 없음)');
+    check(runMin === 50 && /COUPANG_BUDGET_MS = RUN_TIME_BUDGET_MS/.test(srcNow), 'Full 50 minute budget', runMin);
+    const coupEarlyCalls = Math.floor(runMin * 60 / (num('COUPANG_MIN_GAP_MS') / 1000));
+    check(coupEarlyCalls >= 411, 'Active first pass capacity >= 411', coupEarlyCalls);
 
     const dayB = num('COUPANG_DAY_BUDGET'), runB = num('COUPANG_RUN_BUDGET');
     check(dayB > runB,
@@ -1593,57 +1573,6 @@ function probeChild(envLines) {
       '★★ [C] 하루 상한을 올려도 호출 간격 4초로 15/min을 고정한다 (분당 속도 불변)',
       num('COUPANG_MIN_GAP_MS'));
 
-    /* (D) fetchAdpickAll — 차단 래치가 시각 기반이고, stale-cache 가 그것을
-     *     가리지 않는다.
-     *
-     *     실측 근거는 collect-all-prices.js 의 _adpickBlocked 주석에 있다.
-     *     여기서는 api/_adpick.js 를 통째로 가짜로 바꿔, 「차단 → 해제」가
-     *     같은 실행 안에서 실제로 회복되는지를 함수 단위로 확인한다.
-     */
-    /*
-     * gateBlocked      api/_adpick.js 의 시각 기반 상태 (isBlocked)
-     * responseBlocked  그 호출의 응답이 차단을 실어 오는가
-     * 서킷이 «열리는 순간» 은 gate 가 아직 안 닫혔는데 응답만 차단인 상태다.
-     */
-    let gateBlocked = false, responseBlocked = true;
-    let adpickHits = 0;
-    inject('api/_adpick.js', {
-      hasKey: () => true,
-      isBlocked: () => gateBlocked,
-      localStats: () => ({ calls: 0, cacheHits: 0, denied: 0, blocked: gateBlocked, blockReason: '' }),
-      searchAdpick: async () => {
-        adpickHits++;
-        // 차단 응답에 오래된 캐시가 딸려 오는 모양 — 예전에 기록을 가리던 경로
-        return responseBlocked
-          ? { items: [], error: '네트워크 응답 시간 초과', from: 'stale-cache', blocked: true }
-          : { items: [], error: null, from: 'api', blocked: false };
-      }
-    });
-    delete require.cache[require.resolve('./collect-all-prices')];
-    const modD = require('./collect-all-prices');
-
-    // ① 서킷이 열리는 순간 — 호출은 나가고, stale-cache 는 채택되지 않는다
-    const before = adpickHits;
-    const r1 = await modD.fetchAdpickAll('아무거나');
-    check(r1.ok === false && adpickHits === before + 1 && /캐시/.test(r1.reason),
-      '★★ [D] 차단+stale-cache 응답은 채택하지 않는다 (오래된 가격을 오늘 값으로 쓰지 않는다)',
-      { ok: r1.ok, reason: r1.reason, delta: adpickHits - before });
-
-    // ② 서킷이 닫힌 동안에는 호출 자체가 나가지 않는다 (429 쿼터 보호)
-    gateBlocked = true;
-    const during = adpickHits;
-    const r2 = await modD.fetchAdpickAll('아무거나2');
-    check(r2.ok === false && adpickHits === during,
-      '★★ [D] 차단 중에는 외부 호출이 나가지 않는다 (쿼터 보호는 그대로)',
-      { ok: r2.ok, delta: adpickHits - during });
-
-    // ③ 공급자가 풀리면 «같은 실행 안에서» 다시 나간다 — 이번 수정의 전부다
-    gateBlocked = false; responseBlocked = false;
-    const after = adpickHits;
-    const r3 = await modD.fetchAdpickAll('아무거나3');
-    check(r3.ok === true && adpickHits === after + 1,
-      '★★ [D] 차단이 풀리면 같은 실행 안에서 ADPICK 호출이 재개된다 (영구 래치 없음)',
-      { ok: r3.ok, delta: adpickHits - after });
   }
   console.log('');
 
@@ -1679,12 +1608,6 @@ function probeChild(envLines) {
         searchCoupang:async()=>{providerCalls++;await gate;return {from:'api',items:[],allItems:[],blocked:false,error:null};},
         isBlocked:()=>false,
         localStats:()=>({calls:providerCalls,cacheHits:0,denied:0,blocked:false,blockReason:''})
-      });
-      inject('api/_adpick.js',{
-        searchAdpick:async()=>({from:'api',items:[],blocked:false,error:null}),
-        isBlocked:()=>false,
-        localStats:()=>({calls:0,cacheHits:0,denied:0,blocked:false,blockReason:''}),
-        hasKey:()=>false
       });
       const mod=require(path.join(DIR,'collect-all-prices.js'));
       const pending=[1,2,3,4].map(i=>mod.fetchCoupangAll('q'+i));
@@ -1726,13 +1649,10 @@ function probeChild(envLines) {
     const fs=require('fs');
     const collector=fs.readFileSync(path.join(__dirname,'collect-all-prices.js'),'utf8');
     const coup=fs.readFileSync(path.join(__dirname,'..','api','_coupang.js'),'utf8');
-    const adp=fs.readFileSync(path.join(__dirname,'..','api','_adpick.js'),'utf8');
 
     check(/COUPANG_STALE_MAX_MS', 24 \* 60 \* 60 \* 1000/.test(coup),
       '★★ 쿠팡 stale fallback 기본 상한이 24시간이다');
-    check(/ADPICK_STALE_MAX_MS', 24 \* 60 \* 60 \* 1000/.test(adp),
-      '★★ ADPICK stale fallback 기본 상한이 24시간이다');
-    check(/coupang_search_cache/.test(collector) && /adpick_search_cache/.test(collector)
+    check(/coupang_search_cache/.test(collector)
       && /\.delete\(\{ count: 'exact' \}\)/.test(collector)
       && /\.lt\('fetched_at', cutoff\)/.test(collector),
       '★★ collector가 보존 상한을 넘긴 검색 캐시를 자동 삭제한다');

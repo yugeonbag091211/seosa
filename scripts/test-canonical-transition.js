@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * Canonical matcher transition — 외부 호출 0회, DB 0회.
@@ -57,9 +59,9 @@ const HMALL = '5f6cd0192af9a21b26db684e1d5e0da9f3c275bcd9ff7a4a2284eef0e310eec8'
 function productionState(opts = {}) {
   const titles = opts.titles || [HYPERX, HYPERX];
   const products = [
-    { id: 1, product_id: LOTTE, mall: 'ADPICK', mall_label: '롯데홈쇼핑', title: titles[0], lprice: 5884990, vendor_item_id: '',
+    { id: 1, product_id: LOTTE, mall: 'TEST_MALL', mall_label: '롯데홈쇼핑', title: titles[0], lprice: 5884990, vendor_item_id: '',
       link: 'https://biz.adpick.co.kr/preview/lotte-offer?fixture=1', image: '', keyword: 'canonical', collected_at: nowIso },
-    { id: 2, product_id: HMALL, mall: 'ADPICK', mall_label: 'Hmall', title: titles[1], lprice: 6206000, vendor_item_id: '',
+    { id: 2, product_id: HMALL, mall: 'TEST_MALL', mall_label: 'Hmall', title: titles[1], lprice: 6206000, vendor_item_id: '',
       link: 'https://biz.adpick.co.kr/preview/hmall-offer?fixture=1', image: '', keyword: 'canonical', collected_at: nowIso }
   ];
   const groups = [Object.assign({
@@ -68,10 +70,10 @@ function productionState(opts = {}) {
     approval_source: 'AUTO_PROMOTION'
   }, opts.group || {})];
   const members = [
-    { id: 1, group_id: 1, product_id: LOTTE, source_mall: 'ADPICK', mall: 'ADPICK/롯데홈쇼핑', vendor_item_id: '',
-      offer_key: `ADPICK|${LOTTE}`, identity_snapshot: clone(PROD_SNAPSHOT) },
-    { id: 2, group_id: 1, product_id: HMALL, source_mall: 'ADPICK', mall: 'ADPICK/Hmall', vendor_item_id: '',
-      offer_key: `ADPICK|${HMALL}`, identity_snapshot: clone(PROD_SNAPSHOT) }
+    { id: 1, group_id: 1, product_id: LOTTE, source_mall: 'TEST_MALL', mall: 'TEST_MALL/롯데홈쇼핑', vendor_item_id: '',
+      offer_key: `TEST_MALL|${LOTTE}`, identity_snapshot: clone(PROD_SNAPSHOT) },
+    { id: 2, group_id: 1, product_id: HMALL, source_mall: 'TEST_MALL', mall: 'TEST_MALL/Hmall', vendor_item_id: '',
+      offer_key: `TEST_MALL|${HMALL}`, identity_snapshot: clone(PROD_SNAPSHOT) }
   ];
   return { canonical_product_groups: groups, canonical_product_members: members, products: opts.extraProducts ? products.concat(opts.extraProducts) : products };
 }
@@ -86,7 +88,7 @@ function legacyFor(promotedTitles) {
     key: (rows, members) => (members.every((m, i) => promotedTitles.get(m.offer_key) === rows[i].title) ? OLD_KEY : 'changed')
   };
 }
-const promoted = new Map([[`ADPICK|${LOTTE}`, HYPERX], [`ADPICK|${HMALL}`, HYPERX]]);
+const promoted = new Map([[`TEST_MALL|${LOTTE}`, HYPERX], [`TEST_MALL|${HMALL}`, HYPERX]]);
 
 function planFor(state, extra = {}) {
   const group = state.canonical_product_groups[0];
@@ -186,15 +188,15 @@ const serve = async (tables, extra) => C.resolveGroups(inputsOf(tables), consume
       canonical_product_groups: [{ id: 7, canonical_key: 'mouse-old', status: 'ACTIVE', confidence_tier: 'A',
         identity: { tier: 'A', strongIdentifier: { type: 'manufacturer_model_number', value: 'g304' } } }],
       canonical_product_members: [
-        { group_id: 7, product_id: 'm1', source_mall: 'ADPICK', mall: 'ADPICK/SSG', vendor_item_id: '', offer_key: 'ADPICK|m1', identity_snapshot: { legacy: 1 } },
-        { group_id: 7, product_id: 'm2', source_mall: 'ADPICK', mall: 'ADPICK/Hmall', vendor_item_id: '', offer_key: 'ADPICK|m2', identity_snapshot: { legacy: 2 } }],
+        { group_id: 7, product_id: 'm1', source_mall: 'TEST_MALL', mall: 'TEST_MALL/SSG', vendor_item_id: '', offer_key: 'TEST_MALL|m1', identity_snapshot: { legacy: 1 } },
+        { group_id: 7, product_id: 'm2', source_mall: 'TEST_MALL', mall: 'TEST_MALL/Hmall', vendor_item_id: '', offer_key: 'TEST_MALL|m2', identity_snapshot: { legacy: 2 } }],
       products: [
-        { product_id: 'm1', mall: 'ADPICK', mall_label: 'SSG', title: g304[0], lprice: 59900, vendor_item_id: '' },
-        { product_id: 'm2', mall: 'ADPICK', mall_label: 'Hmall', title: g304[1], lprice: 59900, vendor_item_id: '' }]
+        { product_id: 'm1', mall: 'TEST_MALL', mall_label: 'SSG', title: g304[0], lprice: 59900, vendor_item_id: '' },
+        { product_id: 'm2', mall: 'TEST_MALL', mall_label: 'Hmall', title: g304[1], lprice: 59900, vendor_item_id: '' }]
     };
     const mouseLegacy = { snapshot: (row, m) => m.identity_snapshot, key: () => 'mouse-old' };
     const colored = ['로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 블랙', '로지텍 G304 LIGHTSPEED 무선 게이밍 마우스 화이트']
-      .map((t, i) => OI.parseOffer({ key: `c${i}`, title: t, mall: 'ADPICK/GS SHOP' }));
+      .map((t, i) => OI.parseOffer({ key: `c${i}`, title: t, mall: 'TEST_MALL/GS SHOP' }));
     const catalogContext = OI.contextFactory(colored.concat(mouseState.products.map(r => OI.parseOffer({ key: r.product_id, title: r.title, mall: r.mall_label }))));
     // 이전 식별은 «새 matcher 가 구성원끼리 보고 만드는 식별» 과 같다고 둔다 — 식별 변화가 없어도 색 정책이 막는지를 본다.
     const mouseIds = mouseState.canonical_product_members.map((m, i) => C._internal.parseCurrent(mouseState.products[i], m));
@@ -217,7 +219,7 @@ const serve = async (tables, extra) => C.resolveGroups(inputsOf(tables), consume
     holdWith(planFor(productionState(), { takenKeys: new Set([NEW_KEY]) }), 'HOLD_CANONICAL_KEY_COLLISION', '다음 키가 다른 그룹의 키와 겹치면 HOLD');
 
     const sameMall = productionState();
-    sameMall.canonical_product_members.forEach(m => { m.mall = 'ADPICK/Hmall'; });
+    sameMall.canonical_product_members.forEach(m => { m.mall = 'TEST_MALL/Hmall'; });
     holdWith(planFor(sameMall), 'HOLD_NOT_CROSS_MERCHANT', '판매처가 한 곳뿐이면 HOLD');
 
     holdWith(planFor(productionState({ group: { identity: Object.assign(clone(PROD_IDENTITY), { colors: ['black'] }) } }),

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 
 /* Phase 4 identity review tests: pure matcher gates, mocked API/worker, and migration contract. */
@@ -79,7 +81,7 @@ class FakeDb {
 }
 
 function product(id, mall, title, price, mallLabel) {
-  return { id, product_id: `p${id}`, mall, mall_label: mall === 'ADPICK' ? (mallLabel || 'SSG') : '', title,
+  return { id, product_id: `p${id}`, mall, mall_label: mall === 'TEST_MALL' ? (mallLabel || 'SSG') : '', title,
     lprice: price || 100000, vendor_item_id: `v${id}` };
 }
 function offers(rows) { return rows.map(R.sourceRowToOffer); }
@@ -150,7 +152,7 @@ async function main() {
   /* Eligibility and review decision boundaries use Phase 1/3 logic. */
   const missingMpn = [
     product(1, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 119000),
-    product(2, 'ADPICK', 'Samsung Galaxy Buds3 Pro White 4006381333931 new', 128000)
+    product(2, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro White 4006381333931 new', 128000)
   ];
   const hold = groupFixture(missingMpn, 1);
   const currentOffers = offers(missingMpn), context = OI.contextFactory(currentOffers);
@@ -163,34 +165,34 @@ async function main() {
   ok(!R.evaluationIsEligible(Object.assign({}, evaluation, { decision: 'PROMOTE' }), currentOffers, hold.group).eligible, 'PROMOTE is never ingested');
   ok(!R.evaluationIsEligible(Object.assign({}, evaluation, { decision: 'REJECT' }), currentOffers, hold.group).eligible, 'REJECT is never ingested');
 
-  /* Merchant identity contract: ADPICK is the source; mall_label is the displayed merchant. */
+  /* Merchant identity contract: TEST_MALL is the source; mall_label is the displayed merchant. */
   const adpickDifferentRows = [
-    product(101, 'ADPICK', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000, 'Hmall'),
-    product(102, 'ADPICK', 'Samsung Galaxy Buds3 Pro White new', 121000, '롯데홈쇼핑')
+    product(101, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000, 'Hmall'),
+    product(102, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro White new', 121000, '롯데홈쇼핑')
   ];
   const adpickDifferent = offers(adpickDifferentRows);
-  same(R.merchantCountOf(adpickDifferent), 2, 'ADPICK Hmall vs 롯데홈쇼핑 are two displayed merchants');
+  same(R.merchantCountOf(adpickDifferent), 2, 'TEST_MALL Hmall vs 롯데홈쇼핑 are two displayed merchants');
   const adpickHoldGroup = groupFixture(adpickDifferentRows, 101);
   const adpickEvaluation = P.evaluateGroup({ run: { status: 'completed' }, group: adpickHoldGroup.group, members: adpickDifferent,
     contextFactory: OI.contextFactory(adpickDifferent), observedRuns: 1, minRuns: 1 });
-  ok(adpickEvaluation.merchantCount === 2 && adpickEvaluation.decision === 'HOLD', 'Phase 3 uses displayed merchant identity for ADPICK submalls');
+  ok(adpickEvaluation.merchantCount === 2 && adpickEvaluation.decision === 'HOLD', 'Phase 3 uses displayed merchant identity for TEST_MALL submalls');
   ok(R.evaluationIsEligible(adpickEvaluation, adpickDifferent, adpickHoldGroup.group).eligible, 'Phase 4 uses the same displayed merchant identity as Phase 3');
-  same(adpickDifferent.map(R.displayMerchantName), ['Hmall', '롯데홈쇼핑'], 'admin display shows merchant labels without ADPICK prefix');
+  same(adpickDifferent.map(R.displayMerchantName), ['Hmall', '롯데홈쇼핑'], 'admin display shows merchant labels without TEST_MALL prefix');
 
   const adpickSameRows = [
-    product(103, 'ADPICK', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000, 'Hmall'),
-    product(104, 'ADPICK', 'Samsung Galaxy Buds3 Pro White new', 121000, 'Hmall')
+    product(103, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000, 'Hmall'),
+    product(104, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro White new', 121000, 'Hmall')
   ];
   const adpickSame = offers(adpickSameRows);
-  same(R.merchantCountOf(adpickSame), 1, 'ADPICK Hmall vs Hmall is one displayed merchant');
+  same(R.merchantCountOf(adpickSame), 1, 'TEST_MALL Hmall vs Hmall is one displayed merchant');
   const coupangVsAdpick = offers([
     product(105, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White new', 120000),
-    product(106, 'ADPICK', 'Samsung Galaxy Buds3 Pro White new', 121000, 'Hmall')
+    product(106, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro White new', 121000, 'Hmall')
   ]);
-  same(R.merchantCountOf(coupangVsAdpick), 2, 'Coupang vs ADPICK Hmall is cross-merchant');
+  same(R.merchantCountOf(coupangVsAdpick), 2, 'Coupang vs TEST_MALL Hmall is cross-merchant');
   const newCondition = offers([
     product(15, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new'),
-    product(16, 'ADPICK', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 used')
+    product(16, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 used')
   ]);
   ok(newCondition[0].condition === 'new' && newCondition[1].condition === 'used'
     && R.hardConflictReport(newCondition, OI.contextFactory(newCondition)).conflicts.length > 0,
@@ -199,7 +201,7 @@ async function main() {
   same(newBalance.condition, 'unstated', 'New Balance brand name is not parsed as a new product condition');
   const promotedRows = [
     product(3, 'COUPANG', 'Apple iPhone 17 Pro 256GB Black 0195949000001 new', 1400000),
-    product(4, 'ADPICK', 'Apple iPhone 17 Pro 256GB Black 0195949000001 new', 1450000)
+    product(4, 'TEST_MALL', 'Apple iPhone 17 Pro 256GB Black 0195949000001 new', 1450000)
   ];
   const promoted = offers(promotedRows);
   const promotedEvaluation = P.evaluateGroup({ run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2 }, members: promoted, observedRuns: 1 });
@@ -208,23 +210,23 @@ async function main() {
   if (process.env.IDENTITY_REVIEW_FOCUS !== 'api-hard-conflict') {
     const storageConflict = offers([
       product(5, 'COUPANG', 'Apple iPhone 17 Pro 256GB Black 4006381333931 new'),
-      product(6, 'ADPICK', 'Apple iPhone 17 Pro 512GB Black 4006381333931 new')
+      product(6, 'TEST_MALL', 'Apple iPhone 17 Pro 512GB Black 4006381333931 new')
     ]);
     const storageApproval = R.makeApproval(storageConflict, OI.contextFactory(storageConflict));
     ok(!storageApproval.ok && storageApproval.error === 'HARD_CONFLICT', '256GB versus 512GB cannot be approved');
     const accessoryConflict = offers([
       product(7, 'COUPANG', 'Apple AirPods Pro 3 0195949000002 new'),
-      product(8, 'ADPICK', 'Apple AirPods Pro 3 Case 0195949000002 new')
+      product(8, 'TEST_MALL', 'Apple AirPods Pro 3 Case 0195949000002 new')
     ]);
     ok(!R.makeApproval(accessoryConflict, OI.contextFactory(accessoryConflict)).ok, 'main product versus case cannot be approved');
     const modelConflict = offers([
       product(9, 'COUPANG', 'Logitech MX Master 3 0978550000001 new'),
-      product(10, 'ADPICK', 'Logitech MX Master 3S 0978550000001 new')
+      product(10, 'TEST_MALL', 'Logitech MX Master 3S 0978550000001 new')
     ]);
     ok(!R.makeApproval(modelConflict, OI.contextFactory(modelConflict)).ok, 'MX Master 3 versus 3S cannot be approved');
     const conditionConflict = offers([
       product(11, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new'),
-      product(12, 'ADPICK', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 used')
+      product(12, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 used')
     ]);
     ok(!R.makeApproval(conditionConflict, OI.contextFactory(conditionConflict)).ok, 'new versus used cannot be approved');
   }
@@ -234,7 +236,7 @@ async function main() {
     ...missingMpn,
     ...promotedRows,
     product(13, 'COUPANG', 'Apple iPhone 17 Pro 256GB Black 0195949000001 new'),
-    product(14, 'ADPICK', 'Apple iPhone 17 Pro 512GB Black 0195949000001 new')
+    product(14, 'TEST_MALL', 'Apple iPhone 17 Pro 512GB Black 0195949000001 new')
   ];
   const fixtures = [groupFixture(missingMpn, 1), groupFixture(promotedRows, 2), groupFixture(fullRows.slice(4, 6), 3)];
   const fake = new FakeDb({
@@ -301,7 +303,7 @@ async function main() {
 
   const hardRows = [
     product(21, 'COUPANG', 'Apple iPhone 17 Pro 256GB Black 4006381333931 new'),
-    product(22, 'ADPICK', 'Apple iPhone 17 Pro 512GB Black 4006381333931 new')
+    product(22, 'TEST_MALL', 'Apple iPhone 17 Pro 512GB Black 4006381333931 new')
   ];
   const conflictDb = new FakeDb({ identity_review_queue: [reviewRow(hardRows)], products: hardRows });
   const conflict = await apiCall(conflictDb, authReq('admin@example.com', 'POST', { action: 'approve' }, { id: 7, reason_code: 'APPROVE_MISSING_ATTRIBUTE_VERIFIED' }));
@@ -310,9 +312,9 @@ async function main() {
   same(conflictDb.rpcCalls.length, 0, 'hard conflict never reaches canonical resolution RPC');
 
   const hardApiFixtures = [
-    ['accessory', [product(23, 'COUPANG', 'Apple AirPods Pro 3 0195949000002 new'), product(24, 'ADPICK', 'Apple AirPods Pro 3 Case 0195949000002 new')]],
-    ['model', [product(25, 'COUPANG', 'Logitech MX Master 3 0978550000001 new'), product(26, 'ADPICK', 'Logitech MX Master 3S 0978550000001 new')]],
-    ['condition', [product(27, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new'), product(28, 'ADPICK', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 used')]]
+    ['accessory', [product(23, 'COUPANG', 'Apple AirPods Pro 3 0195949000002 new'), product(24, 'TEST_MALL', 'Apple AirPods Pro 3 Case 0195949000002 new')]],
+    ['model', [product(25, 'COUPANG', 'Logitech MX Master 3 0978550000001 new'), product(26, 'TEST_MALL', 'Logitech MX Master 3S 0978550000001 new')]],
+    ['condition', [product(27, 'COUPANG', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new'), product(28, 'TEST_MALL', 'Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 used')]]
   ];
   for (const [name, rows] of hardApiFixtures) {
     const fixtureDb = new FakeDb({ identity_review_queue: [reviewRow(rows)], products: rows });

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * AI Concierge 순수 로직 테스트.
  *
@@ -408,10 +410,10 @@ console.log('\n[14] 프롬프트 조립');
 }
 {
   const o = fromSearchResult({
-    productId: '9', title: 'X', mall: 'ADPICK', mallLabel: '알리', lprice: 1000,
+    productId: '9', title: 'X', mall: 'TEST_MALL', mallLabel: '알리', lprice: 1000,
     hist: { count: 3, low: 900, lowDate: '2026-08-01', avg30: 1100, avg30Days: 3, points: [] }
   });
-  eq(o.mall, '알리', '★ ADPICK 은 화면에 보이는 몰 이름으로 프롬프트에 들어간다');
+  eq(o.mall, '알리', '★ TEST_MALL 은 화면에 보이는 몰 이름으로 프롬프트에 들어간다');
   ok(!!o.hist, '★ 검색으로 찾은 상품에도 가격 기록이 실린다 (이번 개편의 핵심)');
   const option = fromSearchResult({ productId: '9', vendorItemId: 'option-42', title: 'X', lprice: 1000 });
   eq(option.vendorItemId, 'option-42', '검색 결과 정규화가 옵션 식별자를 보존한다');

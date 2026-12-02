@@ -1,8 +1,10 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /**
  * 커뮤니티 핫딜 사진 검증 (2026-09-26) — 네트워크 없이.
- *   · 사진 주소는 «실제로 열리는가» 로 판정한다 (ADPICK search_img.php 404 실측)
+ *   · 사진 주소는 «실제로 열리는가» 로 판정한다 (TEST_MALL search_img.php 404 실측)
  *   · 참고 사진은 모델·색상에 더해 용량이 다르면 쓰지 않는다
  *   · 1순위 사진이 죽어 있으면 다음 후보, 전부 죽었으면 사진 없음 + 사유
  *   · 사진은 제휴 링크를 만들지 않는다 (0.90 identity 만)
@@ -22,7 +24,7 @@ const res = (status, type, extra) => ({
   headers: { get: k => ({ 'content-type': type, ...(extra || {}) })[k.toLowerCase()] || null },
   body: { cancel: async () => {} }
 });
-// 죽은 일반 사진(임시 토큰이 아닌 404). ADPICK 토큰(search_img.php)은 [3b] 가 따로 본다.
+// 죽은 일반 사진(임시 토큰이 아닌 404). TEST_MALL 토큰(search_img.php)은 [3b] 가 따로 본다.
 const DEAD = 'https://img.gone.example/product/495916396.jpg';
 const LIVE = 'https://image4.coupangcdn.com/image/vendor_inventory/cola.jpg';
 const fakeProbe = async url => (/gone\.example/.test(url)
@@ -30,7 +32,7 @@ const fakeProbe = async url => (/gone\.example/.test(url)
 
 (async () => {
   console.log('[1] 사진 주소 검사');
-  await check('404 text/html (ADPICK 만료 토큰의 실측 응답 모양) → 죽은 사진', async () => {
+  await check('404 text/html (TEST_MALL 만료 토큰의 실측 응답 모양) → 죽은 사진', async () => {
     const r = await C.probeImageUrl(DEAD, { fetch: async () => res(404, 'text/html; charset=UTF-8', { 'content-length': '0' }), cache: new Map() });
     assert.equal(r.ok, false); assert.equal(r.reason, 'http-404'); assert.ok(!r.transient);
   });
@@ -138,7 +140,7 @@ const fakeProbe = async url => (/gone\.example/.test(url)
     const probed = [];
     // 죽은 쪽이 핵심어를 더 많이 공유해 1순위다 (제로·코카콜라 vs 코카콜라).
     const top = item('코카콜라 제로 190ml 24개', DEAD);  // 같은 몰(쿠팡) 가산으로 1순위
-    const next = item('코카콜라 제로 캔 음료', LIVE, { mall: 'ADPICK', mallLabel: 'G마켓' });
+    const next = item('코카콜라 제로 캔 음료', LIVE, { mall: 'TEST_MALL', mallLabel: 'G마켓' });
     assert.equal(C.referenceImageCandidates(deal, [next, top])[0].image, DEAD, 'fixture: the dead photo ranks first');
     const stats = await C.enrichAffiliateRows([deal], [row], {
       searchAll: search([top, next]),
@@ -196,7 +198,7 @@ const fakeProbe = async url => (/gone\.example/.test(url)
     assert.equal(calls, 1);
   });
 
-  console.log('[3b] ADPICK 임시 토큰 사진');
+  console.log('[3b] TEST_MALL 임시 토큰 사진');
   const TOKEN = 'https://d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=496601772';
   await check('search_img.php 는 임시 토큰 — 저장 가능한 사진이 아니다', async () => {
     assert.equal(C.isEphemeralImageUrl(TOKEN), true); assert.equal(C.durableImageUrl(TOKEN), '');
@@ -205,13 +207,13 @@ const fakeProbe = async url => (/gone\.example/.test(url)
   });
   await check('★ 지금 열리는(프로브 ok) 토큰이어도 카드 사진으로 저장하지 않는다', async () => {
     const row = { image_url: '', metadata: {} };
-    await C.enrichAffiliateRows([deal], [row], { searchAll: search([item('코카콜라 제로 190ml 24개', TOKEN, { mall: 'ADPICK' })]),
+    await C.enrichAffiliateRows([deal], [row], { searchAll: search([item('코카콜라 제로 190ml 24개', TOKEN, { mall: 'TEST_MALL' })]),
       saveProducts: async () => ({}), probeImage: async () => ({ ok: true }), lookupLimit: 1, searchLimit: 1 });
     assert.equal(row.image_url, ''); assert.equal(row.metadata.imageLookup.outcome, 'no-safe-candidate');
   });
   await check('토큰보다 순위가 낮아도 쿠팡 사진이 있으면 그쪽을 쓴다', async () => {
     const row = { image_url: '', metadata: {} };
-    await C.enrichAffiliateRows([deal], [row], { searchAll: search([item('코카콜라 제로 190ml 24개', TOKEN, { mall: 'ADPICK' }), item('코카콜라 제로 190ml 캔', LIVE)]),
+    await C.enrichAffiliateRows([deal], [row], { searchAll: search([item('코카콜라 제로 190ml 24개', TOKEN, { mall: 'TEST_MALL' }), item('코카콜라 제로 190ml 캔', LIVE)]),
       saveProducts: async () => ({}), probeImage: async () => ({ ok: true }), lookupLimit: 1, searchLimit: 1 });
     assert.equal(row.image_url, LIVE);
   });
@@ -224,7 +226,7 @@ const fakeProbe = async url => (/gone\.example/.test(url)
   console.log('[4] 저장된 행 — 죽은 사진 비우기 · 앞 실행 결과 이어받기');
   await check('★ 죽은 사진은 비우고 주소·사유를 남긴다, 확인 못 한 사진은 그대로', async () => {
     const rows = [
-      { image_url: DEAD, metadata: { imageReference: true, imageSource: 'ADPICK' } },
+      { image_url: DEAD, metadata: { imageReference: true, imageSource: 'TEST_MALL' } },
       { image_url: LIVE, metadata: {} },
       { image_url: 'https://slow.example/x.jpg', metadata: {} }
     ];

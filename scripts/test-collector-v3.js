@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 수집기 V3 테스트 — 외부 API·운영 DB 를 전혀 부르지 않는다.
  *
@@ -44,27 +46,15 @@ function rng(seed) {
   console.log('=== 수집기 V3 테스트 ===\n');
 
   /* ── 1. 계획기 단위 ─────────────────────────────────────────── */
-  // ADPICK 캐시의 commissionlink 로 상품 식별자를 재구성한다. 운영 접근 없음.
+  // TEST_MALL 캐시의 commissionlink 로 상품 식별자를 재구성한다. 운영 접근 없음.
   {
-    const { adpickProductId } = require('../api/_shop');
-    const link = 'https://biz.adpick.co.kr/r4679321';
-    const pid = adpickProductId(link);
     const cp = C.addCacheHints(new Map(), [
       { keyword: '이어폰', items: [{ productId: 'CP100' }] },
       { keyword: '헤드폰', items: [{ productId: 'CP100' }] }
     ], new Set(['CP100']), '쿠팡');
     eq('쿠팡 캐시의 productId 검색어 2개', cp.get('CP100').length, 2);
-    const ad = C.addCacheHints(new Map(), [
-      { keyword: '원래 키워드', items: [{ commissionlink: link, price: 1234 }] },
-      { keyword: '다른 키워드', items: [{ commissionlink: link, price: 9999 }] },
-      { keyword: '원래 키워드', items: [{ commissionlink: link }] },
-      { keyword: '무효 상품', items: [{ commissionlink: '' }, { productId: 'CP100' }] }
-    ], new Set([pid]), 'ADPICK');
-    eq('ADPICK 캐시 commissionlink SHA-256 일치 검색어 2개', ad.get(pid).length, 2);
-    check('캐시 가격은 검색 힌트에 포함되지 않는다', ad.get(pid).every(q => typeof q === 'string'));
-    check('다른 상품 ID 로 힌트가 오염되지 않는다', ad.size === 1 && !ad.has('CP100'));
-    eq('쿠팡 캐시가 ADPICK 상품을 반환하지 않는다',
-      C.addCacheHints(new Map(), [{ keyword:'쿠팡',items:[{productId:'CP100'}] }], new Set([pid]), '쿠팡').size, 0);
+    check('Cache hints contain only keyword strings', cp.get('CP100').every(q => typeof q === 'string'));
+    eq('Different product IDs never contaminate cache hints', C.addCacheHints(new Map(), [{ keyword:'x',items:[{productId:'CP100'}] }], new Set(['CP200']), '쿠팡').size, 0);
   }
 
   console.log('[1] 신선도·긴급도·채점');
@@ -97,24 +87,7 @@ function rng(seed) {
   }
   console.log('');
 
-  {
-    const rotationCtx = { mall: 'ADPICK', dayStartMs: DAY_START, tierOf: () => 'rotation', limit: 20 };
-    const fresh = { product_id: 'recent', mall: 'ADPICK', collected_at: ago(6) };
-    const lapsed = { product_id: 'older', mall: 'ADPICK', collected_at: ago(14) };
-    const stale = { product_id: 'stale', mall: 'ADPICK', collected_at: ago(45) };
-    eq('ADPICK 회전 stale 가중치 보정', Planner.PRIOR.ADPICK.rotation.stale, 0.02);
-    eq('ADPICK 회전 lapsed 가중치 보정', Planner.PRIOR.ADPICK.rotation.lapsed, 0.10);
-    check('최근 기록 1개 > 2주 전 기록 1개 가치', Planner.scoreProduct(fresh, { ...rotationCtx, tier: 'rotation' }).value > Planner.scoreProduct(lapsed, { ...rotationCtx, tier: 'rotation' }).value);
-    check('최근 기록 1개 > 45일 전 기록 1개 가치', Planner.scoreProduct(fresh, { ...rotationCtx, tier: 'rotation' }).value > Planner.scoreProduct(stale, { ...rotationCtx, tier: 'rotation' }).value);
-    const groups = [
-      { kw: 'old', rows: [lapsed] }, { kw: 'stale', rows: [stale] }, { kw: 'recent', rows: [fresh] }
-    ];
-    const ordered = Planner.orderGroups(groups, { ...rotationCtx, date: '2026-10-29' });
-    eq('1차 ADPICK 회전 그룹: 최근 이력을 먼저 검색', ordered[0].kw, 'recent');
-    eq('1차 ADPICK 회전 그룹: 오래된 그룹 보존', ordered.length, groups.length);
-    eq('ADPICK daily 계획값은 불변', Planner.PRIOR.ADPICK.daily.lapsed, 0.635);
-    eq('쿠팡 회전 계획값은 불변', Planner.PRIOR['쿠팡'].rotation.stale, 0.15);
-  }
+  eq('Active provider rotation prior unchanged', Planner.PRIOR['쿠팡'].rotation.stale, 0.15);
   console.log('');
 
   /* ── 2. 속성 테스트 ─────────────────────────────────────────── */
@@ -124,12 +97,12 @@ function rng(seed) {
     const groups = Array.from({ length: 400 }, (_, i) => ({
       kw: `kw${String(i).padStart(4, '0')}`,
       rows: Array.from({ length: 1 + Math.floor(r() * 6) }, (_, j) => ({
-        product_id: `P${i}-${j}`, mall: 'ADPICK',
+        product_id: `P${i}-${j}`, mall: 'TEST_MALL',
         collected_at: r() < 0.1 ? null : ago(r() * 40)
       }))
     }));
     const tierOf = p => (p.product_id.endsWith('-0') ? 'daily' : 'rotation');
-    const ctx = { mall: 'ADPICK', date: '2026-09-23', dayStartMs: DAY_START, tierOf, limit: 20 };
+    const ctx = { mall: 'TEST_MALL', date: '2026-09-23', dayStartMs: DAY_START, tierOf, limit: 20 };
     const a = Planner.orderGroups(groups, ctx);
     const b = Planner.orderGroups(groups, ctx);
     eq('출력 개수 = 입력 개수', a.length, groups.length);
@@ -158,7 +131,7 @@ function rng(seed) {
     check('value 레인은 가치 내림차순', nonStarveValues.every((v, i) => i === 0 || nonStarveValues[i - 1] >= v));
 
     /* 동점 그룹은 날짜가 바뀌면 순서가 바뀐다 — 가나다 앞쪽 고정 편향이 없다 */
-    const ties = Array.from({ length: 50 }, (_, i) => ({ kw: `tie${i}`, rows: [{ product_id: `T${i}`, mall: 'ADPICK', collected_at: ago(0.5) }] }));
+    const ties = Array.from({ length: 50 }, (_, i) => ({ kw: `tie${i}`, rows: [{ product_id: `T${i}`, mall: 'TEST_MALL', collected_at: ago(0.5) }] }));
     const d1 = Planner.orderGroups(ties, { ...ctx, tierOf: () => 'daily', date: '2026-09-23' }).map(g => g.kw).join();
     const d2 = Planner.orderGroups(ties, { ...ctx, tierOf: () => 'daily', date: '2026-09-24' }).map(g => g.kw).join();
     check('동점 순서는 날짜마다 바뀐다', d1 !== d2);
@@ -224,7 +197,7 @@ function rng(seed) {
   /* ── 3. runMallCollection V3 경로 ─────────────────────────────── */
   console.log('[3] runMallCollection V3 — 순서 · 이어받기 · 오늘 제외 · 체크포인트 · 중단');
   const mkRows = spec => spec.map(([id, kw, ageD]) => ({
-    product_id: id, mall: 'ADPICK', title: `상품 ${id}`, keyword: kw,
+    product_id: id, mall: 'TEST_MALL', title: `상품 ${id}`, keyword: kw,
     link: '', image: '', vendor_item_id: '', item_id: '', collected_at: ago(ageD)
   }));
   const recordStub = async (obs) => ({
@@ -242,13 +215,13 @@ function rng(seed) {
   const makeFetch = (log) => async (kw) => {
     log.push(kw);
     const ids = rows.filter(p => p.keyword === kw).map(p => p.product_id);
-    return { ok: true, reason: '', items: ids.map(id => ({ productId: id, title: id, lprice: 1000, oprice: 1000, link: '', image: '', mall: 'ADPICK', itemId: '', vendorItemId: '' })) };
+    return { ok: true, reason: '', items: ids.map(id => ({ productId: id, title: id, lprice: 1000, oprice: 1000, link: '', image: '', mall: 'TEST_MALL', itemId: '', vendorItemId: '' })) };
   };
   {
     const calls = [];
     const snaps = [];
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows, fetchAllFn: makeFetch(calls), savedState: null, deadlineTs: Date.now() + 8000,
+      mallName: 'TEST_MALL', rows, fetchAllFn: makeFetch(calls), savedState: null, deadlineTs: Date.now() + 8000,
       recordPricesFn: recordStub, cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set(),
       planner, onCheckpoint: s => snaps.push(s)
     });
@@ -274,13 +247,13 @@ function rng(seed) {
     ]);
     const calls = [];
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows: mix,
+      mallName: 'TEST_MALL', rows: mix,
       fetchAllFn: async kw => {
         calls.push(kw);
         return { ok: true, reason: '', items: kw === '상시 키워드'
           ? [] : (kw.includes('PRIO_D1') ? [{
             productId: 'PRIO_D1', lprice: 1000, oprice: 1000, title: '상품 PRIO_D1',
-            mall: 'ADPICK', link: '', itemId: '', vendorItemId: ''
+            mall: 'TEST_MALL', link: '', itemId: '', vendorItemId: ''
           }] : []) };
       },
       savedState: null, deadlineTs: Date.now() + 8000,
@@ -303,13 +276,13 @@ function rng(seed) {
     const calls = [];
     const saved = {
       job_date: C.kstToday(), cursor_key: '나무', processed: 3, total: 6, status: 'running',
-      last_result: { collectorAttempted: ['A1|ADPICK', 'A2|ADPICK', 'B1|ADPICK'], collectorCovered: ['B1|ADPICK'], failedKeywords: [] }
+      last_result: { collectorAttempted: ['A1|TEST_MALL', 'A2|TEST_MALL', 'B1|TEST_MALL'], collectorCovered: ['B1|TEST_MALL'], failedKeywords: [] }
     };
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows, fetchAllFn: makeFetch(calls), savedState: saved, deadlineTs: Date.now() + 8000,
+      mallName: 'TEST_MALL', rows, fetchAllFn: makeFetch(calls), savedState: saved, deadlineTs: Date.now() + 8000,
       recordPricesFn: recordStub, cacheHintFn: NO_HINT,
       // B1 은 레거시가 이미 확보했으니 오늘 원장에도 있다. D1 은 다른 경로(검색)가 오늘 기록했다.
-      collectedTodayFn: async () => new Set(['B1|ADPICK', 'D1|ADPICK']),
+      collectedTodayFn: async () => new Set(['B1|TEST_MALL', 'D1|TEST_MALL']),
       planner
     });
     const groupKw = new Set(rows.map(p => p.keyword));
@@ -320,7 +293,7 @@ function rng(seed) {
     const recovery = calls.filter(kw => !groupKw.has(kw));
     check('회수 패스는 «찾아봤지만 무매칭» 인 A1·A2 만 노린다 (레거시와 같은 자격)',
       recovery.length > 0 && recovery.every(kw => /A1|A2/.test(kw)), recovery.join(','));
-    check('이어받은 확보 목록이 보존된다', r.collectorCovered.includes('B1|ADPICK'));
+    check('이어받은 확보 목록이 보존된다', r.collectorCovered.includes('B1|TEST_MALL'));
   }
   {
     /* 잠금 상실 신호 → 첫 배치 뒤 멈춘다 */
@@ -328,7 +301,7 @@ function rng(seed) {
     const many = mkRows(Array.from({ length: 60 }, (_, i) => [`M${i}`, `kw${String(i).padStart(2, '0')}`, 0.8]));
     const abortSignal = { aborted: false };
     const r = await C.runMallCollection({
-      mallName: 'ADPICK', rows: many, fetchAllFn: async kw => { calls.push(kw); return { ok: true, reason: '', items: [] }; },
+      mallName: 'TEST_MALL', rows: many, fetchAllFn: async kw => { calls.push(kw); return { ok: true, reason: '', items: [] }; },
       savedState: null, deadlineTs: Date.now() + 8000,
       recordPricesFn: recordStub, cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set(),
       planner, onCheckpoint: () => { abortSignal.aborted = true; }, abortSignal
@@ -341,7 +314,7 @@ function rng(seed) {
     /* 레거시(planner 없음)는 그대로 가나다순 */
     const calls = [];
     await C.runMallCollection({
-      mallName: 'ADPICK', rows, fetchAllFn: makeFetch(calls), savedState: null, deadlineTs: Date.now() + 8000,
+      mallName: 'TEST_MALL', rows, fetchAllFn: makeFetch(calls), savedState: null, deadlineTs: Date.now() + 8000,
       recordPricesFn: recordStub, cacheHintFn: NO_HINT, collectedTodayFn: async () => new Set()
     });
     eq('★ 레거시: 가나다순 그대로', calls.join(','), '가방,나무,다리미,라면');
@@ -371,38 +344,38 @@ function rng(seed) {
     malls: { '쿠팡': { cursor_key: '힙시트', processed: 4949, total: 4937, status: 'completed', collectorCovered: ['c1|쿠팡'] } }
   };
   const snap = { cursorKey: '', processed: 5, total: 9, status: 'running', failedKeywords: ['x'],
-    collectorCovered: ['a|ADPICK'], collectorAttempted: ['a|ADPICK', 'b|ADPICK'], secondPassDone: [], facetDryGroups: [],
+    collectorCovered: ['a|TEST_MALL'], collectorAttempted: ['a|TEST_MALL', 'b|TEST_MALL'], secondPassDone: [], facetDryGroups: [],
     terminalOptionFailures: [], optionMissStreaks: {} };
   {
-    const p = C.checkpointPayload({ base, snaps: { ADPICK: snap }, lockToken: 'T1', nowMs: DAY_START, ttlMs: 80 * 60000 });
+    const p = C.checkpointPayload({ base, snaps: { TEST_MALL: snap }, lockToken: 'T1', nowMs: DAY_START, ttlMs: 80 * 60000 });
     eq('top-level 은 쿠팡 상태(이어받은 completed 를 지우지 않는다)', p.status, 'completed');
     eq('쿠팡 커서 보존', p.cursor_key, '힙시트');
-    eq('ADPICK 스냅숏 반영', p.last_result.malls.ADPICK.processed, 5);
-    eq('ADPICK 스냅숏 status running', p.last_result.malls.ADPICK.status, 'running');
+    eq('TEST_MALL 스냅숏 반영', p.last_result.malls.TEST_MALL.processed, 5);
+    eq('TEST_MALL 스냅숏 status running', p.last_result.malls.TEST_MALL.status, 'running');
     eq('잠금 토큰', p.last_result.lock.runId, 'T1');
     eq('잠금 연장 = now + TTL', Date.parse(p.last_result.lock.until) - DAY_START, 80 * 60000);
     eq('이전 리포트 필드 보존', p.last_result.recorded, 10);
     eq('서명 기록', p.last_result.targetSignature, base.targetSignature);
     const p2 = C.checkpointPayload({
-      base: { ...base, plannerStarveCursor: { '쿠팡': 11, 'ADPICK': 22 } },
-      snaps: { ADPICK: { ...snap, starveCursor: 99 } }, lockToken: 'T1', nowMs: DAY_START, ttlMs: 1
+      base: { ...base, plannerStarveCursor: { '쿠팡': 11, 'TEST_MALL': 22 } },
+      snaps: { TEST_MALL: { ...snap, starveCursor: 99 } }, lockToken: 'T1', nowMs: DAY_START, ttlMs: 1
     });
-    eq('기아 커서: 스냅숏 값으로 갱신', p2.last_result.plannerStarveCursor.ADPICK, 99);
+    eq('기아 커서: 스냅숏 값으로 갱신', p2.last_result.plannerStarveCursor.TEST_MALL, 99);
     eq('기아 커서: 스냅숏이 없는 몰은 이전 값 유지', p2.last_result.plannerStarveCursor['쿠팡'], 11);
   }
   {
     let t = 0;
     const db = fakeDb(() => ({ data: [{ id: 1 }], error: null }));
     const w = C.createCheckpointWriter({ db, lockToken: 'T1', base, minIntervalMs: 1000, now: () => t });
-    w.note('ADPICK', snap);
+    w.note('TEST_MALL', snap);
     eq('시작 직후(간격 전)에는 쓰지 않는다', db.log.length, 0);
-    t = 1500; w.note('ADPICK', { ...snap, processed: 6 });
+    t = 1500; w.note('TEST_MALL', { ...snap, processed: 6 });
     await w.flush();
     eq('간격이 지나면 쓴다', db.log.length, 1);
     check('★ 잠금 조건이 걸려 있다 (last_result->lock->>runId = 토큰)',
       db.log[0].filters.some(([c, v]) => c === 'last_result->lock->>runId' && v === 'T1'));
-    eq('최신 스냅숏을 쓴다', db.log[0].body.last_result.malls.ADPICK.processed, 6);
-    t = 1600; w.note('ADPICK', { ...snap, processed: 7 });
+    eq('최신 스냅숏을 쓴다', db.log[0].body.last_result.malls.TEST_MALL.processed, 6);
+    t = 1600; w.note('TEST_MALL', { ...snap, processed: 7 });
     eq('간격 안의 note 는 바로 쓰지 않는다', db.log.length, 1);
     await w.flush();
     eq('flush 는 밀린 값을 쓴다', db.log.length, 2);
@@ -414,12 +387,12 @@ function rng(seed) {
     let t = 0, lostCalled = 0;
     const db = fakeDb(() => ({ data: [], error: null }));   // 0행 = 잠금이 남의 것
     const w = C.createCheckpointWriter({ db, lockToken: 'T1', base, minIntervalMs: 0, now: () => t, onLost: () => { lostCalled++; } });
-    t = 10; w.note('ADPICK', snap); await w.flush();
+    t = 10; w.note('TEST_MALL', snap); await w.flush();
     check('★ 0행 갱신 = 잠금 상실', w.stats.lost === true);
     check('★ 중단 신호가 켜진다', w.abortSignal.aborted === true);
     eq('onLost 1회', lostCalled, 1);
     const before = db.log.length;
-    t = 20; w.note('ADPICK', snap); await w.flush();
+    t = 20; w.note('TEST_MALL', snap); await w.flush();
     eq('잠금을 잃은 뒤에는 더 쓰지 않는다', db.log.length, before);
     check('★ 잠금을 잃은 실행의 최종 저장은 거부된다', (await w.finalize({})) === false);
   }
@@ -428,10 +401,10 @@ function rng(seed) {
     let n = 0;
     const db = fakeDb(() => (++n === 1 ? { data: null, error: { message: '504 Gateway Timeout' } } : { data: [{ id: 1 }], error: null }));
     const w = C.createCheckpointWriter({ db, lockToken: 'T1', base, minIntervalMs: 0, now: () => t });
-    t = 1; w.note('ADPICK', snap); await w.flush();
+    t = 1; w.note('TEST_MALL', snap); await w.flush();
     eq('일시 오류는 실패로 세고', w.stats.failures, 1);
     check('잠금 상실로 보지 않는다', w.stats.lost === false);
-    t = 2; w.note('ADPICK', snap); await w.flush();
+    t = 2; w.note('TEST_MALL', snap); await w.flush();
     eq('다음 체크포인트에서 다시 쓴다', w.stats.writes, 1);
   }
   console.log('');
@@ -442,27 +415,6 @@ function rng(seed) {
     check('PRICE_COLLECTOR_V3=1 이면 하위 기능이 전부 켜진다', C.V3 && C.V3_PLANNER && C.V3_PARALLEL && C.V3_CHECKPOINT);
   } else {
     check('★ 환경변수가 없으면 V3 는 꺼져 있다 (레거시 그대로)', C.V3 === false && C.V3_PLANNER === false && C.V3_PARALLEL === false && C.V3_CHECKPOINT === false);
-  }
-  eq('ADPICK 하루 상한 기본값 740 (최근 레거시 최대 738 이내 — 일일 한도 미확인)', C.ADPICK_DAY_BUDGET, 740);
-  {
-    // 운영 쿼리를 흉내 낸 체인: DB 장애나 null COUNT가 V3 예산을 0으로 초기화하면 안 된다.
-    const usageDb = (count, error = null) => ({
-      from(table) {
-        eq('일일 사용량은 ADPICK 기록 테이블에서 조회', table, 'adpick_api_calls');
-        const q = {
-          select() { return q; },
-          eq() { return q; },
-          then(resolve, reject) { return Promise.resolve({ count, error }).then(resolve, reject); }
-        };
-        return q;
-      }
-    });
-    eq('사용량 0은 정상 값', await C.loadAdpickDayUsage(usageDb(0)), 0);
-    eq('사용량 733은 그대로 반영', await C.loadAdpickDayUsage(usageDb(733)), 733);
-    eq('DB 조회 오류 시 ADPICK 하루 예산 소진 처리', await C.loadAdpickDayUsage(usageDb(null, { message: 'DB unavailable' })), 740);
-    eq('COUNT null 시 ADPICK 하루 예산 소진 처리', await C.loadAdpickDayUsage(usageDb(null)), 740);
-    eq('음수 COUNT 시 ADPICK 하루 예산 소진 처리', await C.loadAdpickDayUsage(usageDb(-1)), 740);
-    eq('레거시 모드에서도 이미 확보한 일일 예산을 막는다', C.adpickDayBudgetExceeded(), true);
   }
   console.log('');
 
@@ -475,7 +427,7 @@ function rng(seed) {
     check('★ 날짜가 지나면 저절로 OFF', G.canaryDecision({ today: '2026-09-25', dates: '2026-09-24', state: null }).on === false);
     check('날짜 목록이 비면 OFF', G.canaryDecision({ today: '2026-09-24', dates: '', state: null }).on === false);
     check('★ 오늘 비활성화 표식 → OFF',
-      G.canaryDecision({ today: '2026-09-24', dates: '2026-09-24', state: { last_result: { v3Kill: { date: '2026-09-24', reason: 'ADPICK HTTP 429' } } } }).on === false);
+      G.canaryDecision({ today: '2026-09-24', dates: '2026-09-24', state: { last_result: { v3Kill: { date: '2026-09-24', reason: 'TEST_MALL HTTP 429' } } } }).on === false);
     check('어제 표식은 오늘을 막지 않는다',
       G.canaryDecision({ today: '2026-09-24', dates: '2026-09-24,2026-09-25', state: { last_result: { v3Kill: { date: '2026-09-23' } } } }).on === true);
     check('★ 상태를 못 읽으면 OFF (표식을 확인할 수 없다)',
@@ -487,7 +439,7 @@ function rng(seed) {
     check('★ ON_FROM 이전 → OFF', G.canaryDecision({ today: '2026-09-25', dates: '', from: '2026-09-26', state: null }).on === false);
     check('형식이 틀린 ON_FROM 은 무시 → OFF', G.canaryDecision({ today: '2026-09-26', dates: '', from: '2026/09/26', state: null }).on === false);
     check('★ ON_FROM 이어도 오늘 킬 표식 → OFF',
-      G.canaryDecision({ today: '2026-09-27', dates: '', from: '2026-09-26', state: { last_result: { v3Kill: { date: '2026-09-27', reason: 'ADPICK HTTP 429' } } } }).on === false);
+      G.canaryDecision({ today: '2026-09-27', dates: '', from: '2026-09-26', state: { last_result: { v3Kill: { date: '2026-09-27', reason: 'TEST_MALL HTTP 429' } } } }).on === false);
     check('ON_FROM 이어도 상태 오류 → OFF',
       G.canaryDecision({ today: '2026-09-27', dates: '', from: '2026-09-26', state: null, stateError: '504' }).on === false);
     check('★ 운영자 스위치 PRICE_V3_OFF=1 → 날짜와 무관하게 OFF',
@@ -508,7 +460,6 @@ function rng(seed) {
     }
 
     eq('정상 실행 → 비활성화 사유 없음', C.v3KillReason({ violations: [] }), '');
-    check('★ ADPICK 429 → 비활성화', /429/.test(C.v3KillReason({ adpick429: true, adpickBlocked: true })));
     check('쿠팡 차단 → 비활성화', /쿠팡 차단/.test(C.v3KillReason({ coupangBlocked: true })));
     check('불변조건 위반 → 비활성화', /불변조건/.test(C.v3KillReason({ violations: ['x'] })));
     check('잠금 상실 → 비활성화', /잠금 상실/.test(C.v3KillReason({ lockLost: true })));
@@ -532,10 +483,10 @@ function rng(seed) {
       }
     });
     const err = console.error; console.error = () => {};
-    const ok = await C.markV3Kill('T1', 'ADPICK HTTP 429', { db: fakeKillDb('T1') });
-    const lost = await C.markV3Kill('T1', 'ADPICK HTTP 429', { db: fakeKillDb('OTHER') });
+    const ok = await C.markV3Kill('T1', 'TEST_MALL HTTP 429', { db: fakeKillDb('T1') });
+    const lost = await C.markV3Kill('T1', 'TEST_MALL HTTP 429', { db: fakeKillDb('OTHER') });
     console.error = err;
-    check('★ 우리 잠금 → 표식 기록 (기존 last_result 보존 + v3Kill)', ok === true && writes[0].last_result.v3Kill.reason === 'ADPICK HTTP 429' && !!writes[0].last_result.malls);
+    check('★ 우리 잠금 → 표식 기록 (기존 last_result 보존 + v3Kill)', ok === true && writes[0].last_result.v3Kill.reason === 'TEST_MALL HTTP 429' && !!writes[0].last_result.malls);
     check('남의 잠금 → 기록 실패로 끝난다 (던지지 않는다)', lost === false);
   }
   const meta = { signature: 'rotation-v1:2026-09-23:7:6' };
@@ -553,8 +504,8 @@ function rng(seed) {
         '쿠팡': { cursor_key: '', processed: 3, total: 8, status: 'running',
           collectorCovered: ['C1|쿠팡'], collectorAttempted: ['C1|쿠팡', 'C2|쿠팡'],
           last_result: { collectorOptionMismatches: ['C2|쿠팡'], secondPassDone: ['stale-v3-state'] } },
-        ADPICK: { cursor_key: '', processed: 2, total: 4, status: 'completed',
-          collectorCovered: ['A1|ADPICK'], collectorAttempted: ['A1|ADPICK'], last_result: {} }
+        TEST_MALL: { cursor_key: '', processed: 2, total: 4, status: 'completed',
+          collectorCovered: ['A1|TEST_MALL'], collectorAttempted: ['A1|TEST_MALL'], last_result: {} }
       }
     }
   };
@@ -565,13 +516,13 @@ function rng(seed) {
   eq('전환 시 확인된 옵션 불일치 ID를 보존한다', carried.last_result.malls['쿠팡'].collectorOptionMismatches.join(','), 'C2|쿠팡');
   eq('V3 전용 검색어 진행 기록은 이어받지 않는다',
     (carried.last_result.malls['쿠팡'].last_result.secondPassDone || []).length, 0);
-  eq('완료된 몰은 완료 상태를 유지한다', carried.last_result.malls.ADPICK.status, 'completed');
+   check('Retired provider state is not carried into active collection', Object.keys(carried.last_result.malls).length === 1);
   eq('비활성화 원인은 이어서 기록된다', carried.last_result.v3Kill.reason, '쿠팡 차단');
   const partialTransitionCheckpoint = C.checkpointPayload({
     base: { jobDate: '2026-09-23', targetSignature: meta.signature,
       prevLastResult: carried.last_result, malls: carried.last_result.malls },
-    snaps: { ADPICK: { cursorKey: '', processed: 1, total: 4, status: 'running',
-      collectorCovered: ['A1|ADPICK'], collectorAttempted: ['A1|ADPICK'],
+    snaps: { TEST_MALL: { cursorKey: '', processed: 1, total: 4, status: 'running',
+      collectorCovered: ['A1|TEST_MALL'], collectorAttempted: ['A1|TEST_MALL'],
       collectorOptionMismatches: [], secondPassDone: [], facetDryGroups: [],
       terminalOptionFailures: [], optionMissStreaks: {} } },
     lockToken: 'T1', nowMs: DAY_START, ttlMs: 80 * 60000

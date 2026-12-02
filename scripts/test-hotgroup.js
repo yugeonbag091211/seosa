@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * SEOSA HOT — 같은 상품 묶기 · 현재 최저가 · 설명 가능한 신호.
  *
- * ★ 외부 호출 0회. Supabase·쿠팡·ADPICK·OpenRouter 를 한 번도 부르지 않는다.
+ * ★ 외부 호출 0회. Supabase·쿠팡·TEST_MALL·OpenRouter 를 한 번도 부르지 않는다.
  *
  * ★ 여기서 지키는 것은 하나다 — **틀린 병합을 하지 않는다.**
  *   중복이 하나 남는 것보다 서로 다른 상품이 한 카드가 되는 쪽이 훨씬 나쁘다.
@@ -84,7 +86,7 @@ ok(merges('닌텐도 스위치 리듬천국 미라클 스타즈', '닌텐도 스
 // 몰이 달라도 같은 물건이면 합친다 — TASK 4 의 «현재 최저가 몰» 이 여기 걸려 있다
 ok(merges('안녕, 피터팬 - 중증자폐인 아들을 두고 떠나는 시한부 아버지의 마지막 소원',
   '안녕, 피터팬 : 중증자폐인 아들을 두고 떠나는 시한부 아버지의 마지막 소원'),
-  '구두점만 다른 같은 책 (ADPICK ↔ 쿠팡)');
+  '구두점만 다른 같은 책 (TEST_MALL ↔ 쿠팡)');
 // vendorItemId 가 같으면 같은 오퍼다. 판매자가 제목을 고쳐도 마찬가지.
 ok(merges('로지텍 무소음 무선 마우스', '로지텍 무소음 무선 마우스 (신형)',
   { a: { vendorItemId: '777' }, b: { vendorItemId: '777' } }),
@@ -144,7 +146,7 @@ const off = (key, title, price, mall, extra) => Object.assign({
 
 {
   const g = HG.groupOffers([
-    off('a', '필립스 데일리 컬렉션 토스터기 HD2582/00', 41830, 'ADPICK'),
+    off('a', '필립스 데일리 컬렉션 토스터기 HD2582/00', 41830, 'TEST_MALL'),
     off('b', '필립스 데일리 컬렉션 HD2582/00 토스터기', 39000, '쿠팡'),
     off('c', '소니 WF-1000XM5 무선 이어폰', 289000, '쿠팡')
   ]);
@@ -164,7 +166,7 @@ const off = (key, title, price, mall, extra) => Object.assign({
 {
   // 딜이 아닌 오퍼도 «최저가» 후보다 — 없으면 더 비싼 곳을 권하게 된다.
   const g = HG.groupOffers([
-    off('deal', '엑토 무선이어폰 BTE-38', 47100, 'ADPICK'),
+    off('deal', '엑토 무선이어폰 BTE-38', 47100, 'TEST_MALL'),
     off('norm', '엑토 무선이어폰 BTE-38', 35900, '쿠팡', { status: 'NORMAL', hotScore: 0, deal: false })
   ]);
   const t = g.byKey.get('deal');
@@ -175,9 +177,9 @@ const off = (key, title, price, mall, extra) => Object.assign({
 {
   // 사슬 병합 금지: A~B 는 되고 B~C 는 돼도 A~C 가 아니면 한 덩어리가 아니다.
   const g = HG.groupOffers([
-    off('x', '브리츠 BZ-AX1 스피커', 64900, 'ADPICK'),
-    off('y', '브리츠 BZ-AX1 스피커', 65900, 'ADPICK'),
-    off('z', '브리츠 BZ-AX2 스피커', 69900, 'ADPICK')
+    off('x', '브리츠 BZ-AX1 스피커', 64900, 'TEST_MALL'),
+    off('y', '브리츠 BZ-AX1 스피커', 65900, 'TEST_MALL'),
+    off('z', '브리츠 BZ-AX2 스피커', 69900, 'TEST_MALL')
   ]);
   eq(g.byKey.get('x').size, 2, '같은 모델만 묶인다');
   eq(g.byKey.get('z').size, 1, '다른 모델은 사슬로 끌려오지 않는다');
@@ -186,7 +188,7 @@ const off = (key, title, price, mall, extra) => Object.assign({
 {
   // 결정론 — 입력 순서가 달라도 같은 군집이 나와야 한다
   const list = [
-    off('a', '필립스 데일리 컬렉션 토스터기 HD2582/00', 41830, 'ADPICK'),
+    off('a', '필립스 데일리 컬렉션 토스터기 HD2582/00', 41830, 'TEST_MALL'),
     off('b', '필립스 데일리 컬렉션 HD2582/00 토스터기', 39000, '쿠팡'),
     off('c', '소니 WF-1000XM5 무선 이어폰', 289000, '쿠팡')
   ];
@@ -199,7 +201,7 @@ const off = (key, title, price, mall, extra) => Object.assign({
 {
   // affiliate URL 은 오퍼마다 그대로 살아 있어야 한다 (구매 경로를 잃으면 안 된다)
   const g = HG.groupOffers([
-    off('a', '닌텐도 스위치 리듬천국 미라클 스타즈', 64800, 'ADPICK'),
+    off('a', '닌텐도 스위치 리듬천국 미라클 스타즈', 64800, 'TEST_MALL'),
     off('b', '닌텐도 스위치 리듬천국 미라클 스타즈', 62900, '쿠팡')
   ]);
   const urls = g.byKey.get('a').offers.map(o => o.url).sort();
@@ -209,7 +211,7 @@ const off = (key, title, price, mall, extra) => Object.assign({
 {
   // 군집이 비정상적으로 커지지 않는다
   const many = [];
-  for (let i = 0; i < HG.MAX_GROUP + 5; i++) many.push(off('k' + i, '동일 상품 이름 XYZ-100', 1000 + i, 'ADPICK'));
+  for (let i = 0; i < HG.MAX_GROUP + 5; i++) many.push(off('k' + i, '동일 상품 이름 XYZ-100', 1000 + i, 'TEST_MALL'));
   const g = HG.groupOffers(many);
   ok(g.groups.every(x => x.size <= HG.MAX_GROUP), `군집 상한 ${HG.MAX_GROUP} 을 넘지 않는다`,
     String(Math.max.apply(null, g.groups.map(x => x.size))));

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * Candidate Discovery v2 (api/_offerdiscovery.js) — 외부 호출 0회, DB 0회.
@@ -11,7 +13,7 @@
  *   B. hard negative — 후보로 만나도(키 공유) 끝까지 다른 군집이다 (사용자 지정 11종 + 다리 놓기)
  *   C. 발견 — 붙여쓰기만 다른 계열 낱말은 baseline 이 못 묶고 v2 가 묶는다
  *   D. 기존 군집 보존 — v2 군집 ⊇ baseline 군집, all-pairs 위반 0
- *   E. 판매처 — 표시 판매처가 다르면 교차, 라벨 없는 ADPICK 은 «모름», 알려진 같은 판매처 쌍은 만들지 않는다
+ *   E. 판매처 — 표시 판매처가 다르면 교차, 라벨 없는 TEST_MALL 은 «모름», 알려진 같은 판매처 쌍은 만들지 않는다
  *   F. 옵션 서명 — MATCH 쌍은 언제나 같은 칸 (큰 버킷을 나눠도 MATCH 를 잃지 않는다)
  *   G. 크기 상한 — 큰 버킷은 나누거나 건너뛰고 센다 (O(N²) 아님)
  *   H. 순서 무관 — 입력을 섞어도 같은 분할
@@ -57,13 +59,13 @@ console.log('=== A. 모델번호 표기 ===');
     if (k) ok(D.codeRunKeys(t).has(k), `«${t}» → ${k}`, JSON.stringify([...D.codeRunKeys(t).keys()]));
   });
   // MX-MASTER-3S 는 숫자가 하나라 모델번호 키는 없다 — 계열 키(logitech|3s)가 맡는다.
-  ok(keySet(offer('로지텍 MX MASTER 3S 무선 마우스', 'ADPICK/SSG')).has('f:logitech|3s|'), 'MX Master 3S 는 계열 키로 후보가 된다');
+  ok(keySet(offer('로지텍 MX MASTER 3S 무선 마우스', 'TEST_MALL/SSG')).has('f:logitech|3s|'), 'MX Master 3S 는 계열 키로 후보가 된다');
   // 규격·표준·단위는 모델번호 키가 아니다
   ['USB 3.0 허브', 'Wi-Fi 6 공유기', 'Win11 Home 노트북', '32G/1TB 2.5K 240Hz', '비타민 500mg 1080p', '1200x900 매트', 'M.2 NVMe SSD']
     .forEach(t => ok(D.codeRunKeys(t).size === 0, `«${t}» 는 모델번호 키가 없다`, JSON.stringify([...D.codeRunKeys(t).keys()])));
   // 숫자+단위 말 앞의 앵커(26년 · 1등급 · 2채널)와 판매자 꼬리표 안의 숫자는 계열 키가 아니다
   ['[쌀가게] 26년 햅쌀 경기미 4kg', 'LG 드럼 세탁기 1등급 화이트', '[룽스_6820]삼양 볶음면 130g', '브리츠 2채널 북쉘프 스피커']
-    .forEach(t => ok(![...keySet(offer(t, 'ADPICK/SSG'))].some(k => k.startsWith('f:')), `«${t}» 는 계열 키가 없다`, [...keySet(offer(t, 'ADPICK/SSG'))].join(' ')));
+    .forEach(t => ok(![...keySet(offer(t, 'TEST_MALL/SSG'))].some(k => k.startsWith('f:')), `«${t}» 는 계열 키가 없다`, [...keySet(offer(t, 'TEST_MALL/SSG'))].join(' ')));
 }
 
 /* ==================================================================
@@ -88,7 +90,7 @@ const HARD_NEGATIVES = [
   ['정품 vs OEM 대체품', '필립스 소닉케어 칫솔모 HX9024 4개입', '필립스 소닉케어 호환 대체품 칫솔모 HX9024 4개입']
 ];
 {
-  const malls = ['ADPICK/SSG', 'ADPICK/Hmall', '쿠팡', 'ADPICK/롯데홈쇼핑'];
+  const malls = ['TEST_MALL/SSG', 'TEST_MALL/Hmall', '쿠팡', 'TEST_MALL/롯데홈쇼핑'];
   const all = [];
   const pairs = HARD_NEGATIVES.map(([name, a, b], i) => {
     const A = offer(a, malls[i % 4]), B = offer(b, malls[(i + 1) % 4]);
@@ -96,7 +98,7 @@ const HARD_NEGATIVES = [
     return { name, A, B };
   });
   // 다리 놓기 — 옵션을 모르는 오퍼가 두 옵션 사이에 끼어도 하나로 묶이지 않는다.
-  const bridge = offer('Apple 아이폰 17 Pro 블랙 자급제', 'ADPICK/GS SHOP');
+  const bridge = offer('Apple 아이폰 17 Pro 블랙 자급제', 'TEST_MALL/GS SHOP');
   all.push(bridge);
   const res = D.rediscover(all);
   let candidates = 0;
@@ -119,10 +121,10 @@ const HARD_NEGATIVES = [
  * ================================================================== */
 console.log('=== C. 발견 ===');
 {
-  const a = offer('키친에이드 7컵 푸드프로세서 1.75L 믹서기 화이트', 'ADPICK/오늘의집');
-  const b = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 화이트', 'ADPICK/롯데홈쇼핑');
+  const a = offer('키친에이드 7컵 푸드프로세서 1.75L 믹서기 화이트', 'TEST_MALL/오늘의집');
+  const b = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 화이트', 'TEST_MALL/롯데홈쇼핑');
   const c = offer('스탠리 퀜처 H2.0 플로우 스테이트 텀블러 1.18L 크림', '쿠팡');
-  const d = offer('스탠리 퀜처 H2.0 플로우스테이트 텀블러 1.18L 크림', 'ADPICK/SSG');
+  const d = offer('스탠리 퀜처 H2.0 플로우스테이트 텀블러 1.18L 크림', 'TEST_MALL/SSG');
   const set = [a, b, c, d];
   const base = OI.clusterOffers(set);
   const res = D.rediscover(set, { baseline: base });
@@ -133,11 +135,11 @@ console.log('=== C. 발견 ===');
   ok(res.stats.v2.MATCH === 2 && res.stats.newGroups === 2, 'v2 새 MATCH 2 · 새 군집 2', JSON.stringify(res.stats.v2));
   ok(res.groups.filter(g => g.origin === 'new').length === 2, '새 군집의 origin 은 new');
   // 색이 다르면 같은 방식으로 만나도 묶지 않는다
-  const e = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 블랙', 'ADPICK/Hmall');
+  const e = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 블랙', 'TEST_MALL/Hmall');
   const res2 = D.rediscover([a, e]);
   ok(!together(res2, a, e), '«화이트 ↔ 블랙» 은 후보로 만나도 묶지 않는다');
   // 한쪽만 용량을 적었으면 REVIEW 로만 남는다
-  const f = offer('키친에이드 7컵 푸드 프로세서 믹서기 화이트', 'ADPICK/Hmall');
+  const f = offer('키친에이드 7컵 푸드 프로세서 믹서기 화이트', 'TEST_MALL/Hmall');
   const res3 = D.rediscover([a, f]);
   ok(!together(res3, a, f) && res3.reviews.length === 1, '한쪽만 아는 규격(1.75L)은 REVIEW 로 남고 묶이지 않는다', JSON.stringify(res3.reviews));
 }
@@ -148,7 +150,7 @@ console.log('=== C. 발견 ===');
 console.log('=== D. 기존 군집 보존 ===');
 let fixtureOffers;
 {
-  const malls = ['쿠팡', 'ADPICK/SSG', 'ADPICK/Hmall', 'ADPICK/롯데홈쇼핑', 'ADPICK', 'ADPICK/GS SHOP', 'ADPICK/오늘의집'];
+  const malls = ['쿠팡', 'TEST_MALL/SSG', 'TEST_MALL/Hmall', 'TEST_MALL/롯데홈쇼핑', 'TEST_MALL', 'TEST_MALL/GS SHOP', 'TEST_MALL/오늘의집'];
   fixtureOffers = [];
   const add = (t, i) => fixtureOffers.push(Object.assign(offer(typeof t === 'string' ? t : t.title, malls[i % malls.length]), typeof t === 'string' ? {} : t, { key: `fx${fixtureOffers.length}`, mall: malls[i % malls.length] }));
   F.SAME_SKU_GROUPS.forEach(g => g.titles.forEach((t, i) => add(t, i)));
@@ -182,28 +184,28 @@ let fixtureOffers;
 console.log('=== E. 판매처 ===');
 {
   const rel = (a, b) => D.merchantRelation({ mall: a }, { mall: b });
-  ok(rel('ADPICK/SSG', 'ADPICK/Hmall') === 'cross', 'ADPICK/SSG ↔ ADPICK/Hmall 은 판매처 교차 (백엔드 출처만 같다)');
-  ok(rel('ADPICK/롯데홈쇼핑', '쿠팡') === 'cross', '롯데홈쇼핑 ↔ 쿠팡 은 교차');
-  ok(rel('ADPICK', 'ADPICK/SSG') === 'unknown', '라벨 없는 ADPICK 은 판매처를 모른다 (같은 몰의 재수집일 수 있다)');
-  ok(rel('ADPICK', 'ADPICK') === 'unknown', '라벨 없는 ADPICK 끼리도 «모름» — 같은 판매처라고 단정하지 않는다');
-  ok(rel('ADPICK/SSG', 'ADPICK/SSG') === 'same' && rel('쿠팡', '쿠팡') === 'same', '같은 표시 판매처는 same');
-  ok(!D.merchantKnown('ADPICK') && D.merchantKnown('ADPICK/SSG') && D.merchantKnown('쿠팡'), 'merchantKnown');
+  ok(rel('TEST_MALL/SSG', 'TEST_MALL/Hmall') === 'cross', 'TEST_MALL/SSG ↔ TEST_MALL/Hmall 은 판매처 교차 (백엔드 출처만 같다)');
+  ok(rel('TEST_MALL/롯데홈쇼핑', '쿠팡') === 'cross', '롯데홈쇼핑 ↔ 쿠팡 은 교차');
+  ok(rel('TEST_MALL', 'TEST_MALL/SSG') === 'unknown', '라벨 없는 TEST_MALL 은 판매처를 모른다 (같은 몰의 재수집일 수 있다)');
+  ok(rel('TEST_MALL', 'TEST_MALL') === 'unknown', '라벨 없는 TEST_MALL 끼리도 «모름» — 같은 판매처라고 단정하지 않는다');
+  ok(rel('TEST_MALL/SSG', 'TEST_MALL/SSG') === 'same' && rel('쿠팡', '쿠팡') === 'same', '같은 표시 판매처는 same');
+  ok(!D.merchantKnown('TEST_MALL') && D.merchantKnown('TEST_MALL/SSG') && D.merchantKnown('쿠팡'), 'merchantKnown');
 
   // v2 는 알려진 같은 판매처 쌍을 만들지 않는다
-  const a = offer('키친에이드 7컵 푸드프로세서 1.75L 믹서기 화이트', 'ADPICK/SSG');
-  const b = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 화이트', 'ADPICK/SSG');
-  const c = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 화이트', 'ADPICK');
+  const a = offer('키친에이드 7컵 푸드프로세서 1.75L 믹서기 화이트', 'TEST_MALL/SSG');
+  const b = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 화이트', 'TEST_MALL/SSG');
+  const c = offer('키친에이드 7컵 푸드 프로세서 1.75L 믹서기 화이트', 'TEST_MALL');
   const ids = [a, b, c].map(OI.parseOffer);
   const disc = D.discoverCandidates(ids);
   const has = (x, y) => disc.pairs.some(([i, j]) => (ids[i].key === x.key && ids[j].key === y.key) || (ids[i].key === y.key && ids[j].key === x.key));
   ok(!has(a, b), '같은 판매처(SSG↔SSG) 쌍은 v2 후보가 아니다');
-  ok(has(a, c), '판매처를 모르는 쌍(SSG↔ADPICK)은 v2 후보다');
+  ok(has(a, c), '판매처를 모르는 쌍(SSG↔TEST_MALL)은 v2 후보다');
   ok(disc.stats.sameMerchantSkipped >= 1, 'same 판매처 건너뜀을 센다');
 
   // groupStats — 두 정의
   const byKey = new Map(ids.map(x => [x.key, x]));
   const st = D.groupStats([{ size: 2, members: [a.key, c.key] }, { size: 2, members: [a.key, b.key] }], byKey);
-  ok(st.crossMerchantGroups === 1 && st.knownCrossMerchantGroups === 0, 'SSG↔ADPICK(라벨 없음) 은 mall 문자열 기준 교차 1 · 알려진 판매처 기준 0');
+  ok(st.crossMerchantGroups === 1 && st.knownCrossMerchantGroups === 0, 'SSG↔TEST_MALL(라벨 없음) 은 mall 문자열 기준 교차 1 · 알려진 판매처 기준 0');
 }
 
 /* ==================================================================
@@ -237,10 +239,10 @@ console.log('=== G. 크기 상한 ===');
   const big = [];
   for (let i = 0; i < 250; i++) {
     const storage = i % 2 ? '256GB' : '512GB';
-    big.push(offer(`삼성 갤럭시탭 S11 ${storage} 그레이 모델${i}가${i}`, i % 3 ? 'ADPICK/SSG' : '쿠팡'));
+    big.push(offer(`삼성 갤럭시탭 S11 ${storage} 그레이 모델${i}가${i}`, i % 3 ? 'TEST_MALL/SSG' : '쿠팡'));
   }
-  const p = offer('삼성 갤럭시탭 S11 256GB 그레이 와이파이 프리미엄에디션', 'ADPICK/Hmall');
-  const q = offer('삼성 갤럭시탭 S11 256GB 그레이 와이파이 프리미엄 에디션', 'ADPICK/롯데홈쇼핑');
+  const p = offer('삼성 갤럭시탭 S11 256GB 그레이 와이파이 프리미엄에디션', 'TEST_MALL/Hmall');
+  const q = offer('삼성 갤럭시탭 S11 256GB 그레이 와이파이 프리미엄 에디션', 'TEST_MALL/롯데홈쇼핑');
   const res = D.rediscover(big.concat([p, q]), { maxBucket: 200 });
   ok(res.stats.discovery.splitBuckets >= 1, '상한을 넘는 버킷을 옵션 서명으로 나눈다', JSON.stringify(res.stats.discovery));
   ok(res.stats.discovery.oversizedBuckets === 0, '나눈 뒤 상한 아래면 건너뛰지 않는다');
@@ -248,7 +250,7 @@ console.log('=== G. 크기 상한 ===');
 
   // 서명까지 같은 거대 버킷은 건너뛰고 센다 — 조용히 줄이지 않는다
   const same = [];
-  for (let i = 0; i < 260; i++) same.push(offer('삼성 갤럭시탭 S11 256GB 그레이 와이파이', i % 2 ? 'ADPICK/SSG' : '쿠팡'));
+  for (let i = 0; i < 260; i++) same.push(offer('삼성 갤럭시탭 S11 256GB 그레이 와이파이', i % 2 ? 'TEST_MALL/SSG' : '쿠팡'));
   const disc = D.discoverCandidates(same.map(OI.parseOffer), { maxBucket: 200 });
   ok(disc.stats.oversizedBuckets >= 1 && disc.stats.skippedPairs >= (200 * 199) / 2, '서명이 같은 거대 버킷은 건너뛰고 skippedPairs 로 센다', JSON.stringify(disc.stats));
   ok(disc.stats.enumerated <= 260 * 20, `열거한 쌍 ${disc.stats.enumerated} — O(N²) 전수가 아니다`);

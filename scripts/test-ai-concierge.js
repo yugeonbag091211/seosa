@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * AI Concierge 실사용 E2E QA.
  *
@@ -8,7 +10,7 @@
  *   scripts/test-intent.js   분류기만 따로 불러 A~E 정확도를 본다.
  *   이 파일                   api/ai.js 핸들러를 통째로 돌린다.
  *
- * 실제 파이프라인이 전부 돈다 — 의도 분류 → 조건 추출 → 쿠팡/ADPICK 검색 →
+ * 실제 파이프라인이 전부 돈다 — 의도 분류 → 조건 추출 → 쿠팡/TEST_MALL 검색 →
  * 가격 기록 조회 → 랭킹 → 답변 생성 → 후처리. 그래서 프롬프트만 고치고
  * 실제로는 데이터가 안 들어가는 상태를 여기서 잡을 수 있다.
  *

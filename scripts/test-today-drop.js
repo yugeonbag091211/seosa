@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * 홈 핫딜 «오늘 가격 하락» — 정의 + 계약 회귀 시험. 완전 오프라인.
@@ -342,7 +344,7 @@ section('3) 옵션이 다르면 비교하지 않는다');
     !== TD.seriesKeyOf({ product_id: 'p1', mall: '쿠팡', vendor_item_id: 'vB' }),
     '옵션이 다르면 다른 계열');
   ok(TD.seriesKeyOf({ product_id: 'p1', mall: '쿠팡', vendor_item_id: '' })
-    !== TD.seriesKeyOf({ product_id: 'p1', mall: 'ADPICK', vendor_item_id: '' }),
+    !== TD.seriesKeyOf({ product_id: 'p1', mall: 'TEST_MALL', vendor_item_id: '' }),
     '몰이 다르면 다른 계열');
   eq(TD.optionIdOf({ vendor_item_id: '', item_id: '', link: 'https://x?itemId=77&vendorItemId=99' }),
     '99', '컬럼이 비면 link 의 vendorItemId 를 쓴다 (_price.vendorIdOf 규칙)');

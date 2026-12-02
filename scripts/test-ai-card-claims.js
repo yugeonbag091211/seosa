@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 const assert=require('node:assert/strict');
 const CLAIM=require('../api/_ai-card-claims');
 const H=require('./_ai-chat-harness');
@@ -25,7 +27,7 @@ check('중고 상품은 제외했고',[],false,/중고 상품은 제외했고/);
 for(const [pid,title,price]of [
  ['NEW','Apple 에어팟 프로 2세대 USB-C 무선 이어폰 본품',430600],
  ['USED','(중고이어폰)애플 에어팟 프로 2세대',180500]
-])H.addProduct({pid:'CC-'+pid,vid:'CC-'+pid,mall:'ADPICK',title,price,
+])H.addProduct({pid:'CC-'+pid,vid:'CC-'+pid,mall:'TEST_MALL',title,price,
  keys:['에어팟 프로 2'],history:[[0,price]]});
 (async()=>{
  const r=await H.ask({question:'에어팟 프로 2 지금 사도 좋을까?'},{

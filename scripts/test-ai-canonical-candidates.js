@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /**
  * AI 후보 창 · canonical 최저가 종단 회귀 — 2026-10-15 PR #145 사후 감사. 완전 오프라인.
  *
@@ -6,17 +8,17 @@
  *
  * ── 실측 사고 ──────────────────────────────────────────────────────
  *   "소니 WH-CH730N 최저가 확인해줘" → AI 는 묶음 밖 쿠팡 199,000원만 권했다.
- *   운영 묶음: 더블유컨셉코리아 189,000 · 예스이십사 199,000 · GS SHOP 199,000 (전부 ADPICK).
+ *   운영 묶음: 더블유컨셉코리아 189,000 · 예스이십사 199,000 · GS SHOP 199,000 (전부 TEST_MALL).
  *   #145 가 공급원 교차 정렬을 넣었지만 운영 재현은 그대로였다. 원인은 세 겹이었다.
- *     1) AI 가 «소니 WH-CH730N» 원문으로 검색해 /api/search 의 ADPICK 캐시 키
- *        («소니 wh ch730n»)를 못 맞혔다 → 실호출은 대기 0 이라 리미터에 거절 → ADPICK 0건.
+ *     1) AI 가 «소니 WH-CH730N» 원문으로 검색해 /api/search 의 TEST_MALL 캐시 키
+ *        («소니 wh ch730n»)를 못 맞혔다 → 실호출은 대기 0 이라 리미터에 거절 → TEST_MALL 0건.
  *     2) 식별 점수가 부속·중고·렌탈·세트에도 1.0 이라, 그런 글이 앞을 채우면 교차해도
  *        정확한 묶음 구성원이 8개 창 밖으로 밀렸다.
  *     3) 묶음을 랭킹 «뒤» 에 접고 AI 가격은 대표 판매처 값(199,000)을 그대로 읽었다.
  *        카드만 189,000원이고 답변·정렬은 199,000원이었다.
  *
  * ── 무엇을 지키는가 ────────────────────────────────────────────────
- *   A. 공급원 순서 기아: 쿠팡 정확 6 + ADPICK [무관, 구성원×3] → 구성원이 창 안
+ *   A. 공급원 순서 기아: 쿠팡 정확 6 + TEST_MALL [무관, 구성원×3] → 구성원이 창 안
  *   B. 부속·중고·렌탈·세트 폭주에도 구성원이 창 안, 정확 모델이 언제나 앞
  *   C. 적대적 형제·부속·옵션·상태·세트·렌탈은 정확 모델과 같은 등급으로 올라오지 않는다
  *   D. AI 검색어는 /api/search 캐시 키와 같다(구분자 차이만 있을 때만)
@@ -112,7 +114,7 @@ require('../api/_ratelimit').guard = () => true;
 const shop = require('../api/_shop');
 const realOrder = shop.orderAiSearchCandidates;
 /*
- * searchAll 대역: 공급원 응답(쿠팡·ADPICK)만 가짜이고, 결합은 진짜 searchAll 과 같이
+ * searchAll 대역: 공급원 응답(쿠팡·TEST_MALL)만 가짜이고, 결합은 진짜 searchAll 과 같이
  * AI 호출이면 orderAiSearchCandidates 로 한다. 넘어온 검색어·옵션을 기록한다.
  */
 const stubSearch = { coupang: [], adpick: [], calls: [] };
@@ -199,7 +201,7 @@ const MEMBERS = [
 ];
 function seedCanonicalGroup() {
   const products = MEMBERS.map((m, i) => ({
-    product_id: m.product_id, mall: 'ADPICK', mall_label: m.mall_label, vendor_item_id: '', title: m.title,
+    product_id: m.product_id, mall: 'TEST_MALL', mall_label: m.mall_label, vendor_item_id: '', title: m.title,
     lprice: m.lprice, link: ADPICK_LINK(i), image: '', keyword: '소니 wh ch730n', collected_at: NOW
   }));
   const identities = products.map(row => OI.parseOffer({
@@ -212,12 +214,12 @@ function seedCanonicalGroup() {
   tables.products = products;
   tables.canonical_product_groups = [{ id: 5, canonical_key: P.canonicalKeyOf(identity), status: 'ACTIVE', identity, confidence_tier: tier }];
   tables.canonical_product_members = products.map((row, i) => ({
-    group_id: 5, source_mall: 'ADPICK', product_id: row.product_id, mall: row.mall_label, vendor_item_id: '',
-    offer_key: 'ADPICK|' + row.product_id, identity_snapshot: P.snapshotOf(identities[i])
+    group_id: 5, source_mall: 'TEST_MALL', product_id: row.product_id, mall: row.mall_label, vendor_item_id: '',
+    offer_key: 'TEST_MALL|' + row.product_id, identity_snapshot: P.snapshotOf(identities[i])
   }));
   return products;
 }
-const adpickRow = (m, i) => mk('ADPICK', m.product_id, m.title, {
+const adpickRow = (m, i) => mk('TEST_MALL', m.product_id, m.title, {
   lprice: m.lprice, oprice: m.lprice, savePct: 0, link: ADPICK_LINK(i), image: '', mallLabel: m.mall_label,
   isCoupang: false, vendorItemId: ''
 });
@@ -230,27 +232,27 @@ const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬
   console.log('=== AI 후보 창 · canonical 최저가 회귀 (외부 호출 0회) ===');
 
   /* ── A ── */
-  section('A) 공급원 순서 기아 — 쿠팡 정확 6 + ADPICK [무관, 구성원×3]');
+  section('A) 공급원 순서 기아 — 쿠팡 정확 6 + TEST_MALL [무관, 구성원×3]');
   {
     const q = '소니 WH-CH730N';
     const coupang = Array.from({ length: 6 }, (_, i) => coupangRow(i));
-    const adpick = [mk('ADPICK', 'irrelevant', '[해외] KUANJIE 소니 FX3 FX30 카메라 케이지 액세서리')]
+    const adpick = [mk('TEST_MALL', 'irrelevant', '[해외] KUANJIE 소니 FX3 FX30 카메라 케이지 액세서리')]
       .concat(MEMBERS.map(adpickRow));
     const window = realOrder(q, coupang, adpick).slice(0, 8);
     const members = MEMBERS.map(m => m.product_id).filter(id => ids(window).includes(id));
     ok(members.length >= 2, `구성원이 첫 8개에 들어온다 (${members.length}/3)`, ids(window).join(','));
-    ok(!ids(window).includes('irrelevant'), '무관한 ADPICK 상품은 정확 상품을 밀어내고 창에 들어오지 않는다', ids(window).join(','));
+    ok(!ids(window).includes('irrelevant'), '무관한 TEST_MALL 상품은 정확 상품을 밀어내고 창에 들어오지 않는다', ids(window).join(','));
     const ten = Array.from({ length: 10 }, (_, i) => coupangRow(i));
     const w10 = realOrder(q, ten, adpick).slice(0, 8);
     ok(MEMBERS.some(m => ids(w10).includes(m.product_id)), '쿠팡이 10개를 먼저 줘도 구성원이 창 안', ids(w10).join(','));
     const plain = realOrder(q, coupang, []);
     ok(ids(plain).join() === ids(coupang).join(), '쿠팡만 있으면 같은 점수의 원래 순서를 그대로 둔다');
     const only = realOrder(q, [], adpick);
-    ok(only[0] && MEMBERS.some(m => m.product_id === only[0].productId), 'ADPICK 만 있어도 정확 상품이 맨 앞');
+    ok(only[0] && MEMBERS.some(m => m.product_id === only[0].productId), 'TEST_MALL 만 있어도 정확 상품이 맨 앞');
     ok(Array.isArray(realOrder(q, null, undefined)) && realOrder(q, null, undefined).length === 0, 'null/undefined 입력은 빈 배열');
     ok(realOrder(q, [null, coupang[0]], [undefined]).length === 3, 'null 원소가 있어도 던지지 않고 아무것도 버리지 않는다');
     const eq = Array.from({ length: 5 }, (_, i) => mk('쿠팡', `e${i}`, '소니 WH-CH730N 헤드폰'));
-    const eqA = Array.from({ length: 5 }, (_, i) => mk('ADPICK', `f${i}`, '소니 WH-CH730N 헤드폰'));
+    const eqA = Array.from({ length: 5 }, (_, i) => mk('TEST_MALL', `f${i}`, '소니 WH-CH730N 헤드폰'));
     ok(ids(realOrder(q, eq, eqA)).join() === 'e0,f0,e1,f1,e2,f2,e3,f3,e4,f4', '같은 점수 다수는 공급원별 순번을 안정적으로 교차');
   }
 
@@ -259,10 +261,10 @@ const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬
   {
     const q = '소니 WH-CH730N';
     const flood = [
-      mk('ADPICK', 'pad', '소니 WH-CH730N 이어패드 교체용'),
-      mk('ADPICK', 'used', '[중고] 소니 WH-CH730N'),
-      mk('ADPICK', 'rent', '소니 WH-CH730N 렌탈 월 9900원'),
-      mk('ADPICK', 'set', '소니 WH-CH730N 2개 세트')
+      mk('TEST_MALL', 'pad', '소니 WH-CH730N 이어패드 교체용'),
+      mk('TEST_MALL', 'used', '[중고] 소니 WH-CH730N'),
+      mk('TEST_MALL', 'rent', '소니 WH-CH730N 렌탈 월 9900원'),
+      mk('TEST_MALL', 'set', '소니 WH-CH730N 2개 세트')
     ].concat(MEMBERS.map(adpickRow));
     ['pad', 'used', 'rent', 'set'].forEach(id => {
       const t = flood.find(x => x.productId === id).title;
@@ -290,8 +292,8 @@ const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬
       ['bundle', '소니 WH-CH730N', '소니 WH-CH730N 노이즈캔슬링 헤드폰', '소니 WH-CH730N 2개 세트']
     ];
     for (const [kind, q, exact, other] of cases) {
-      // 나쁜 후보를 쿠팡 맨 앞에, 정확 모델을 ADPICK 뒤에 둔다 — 공급원 순서가 정답과 정반대.
-      const ordered = realOrder(q, [mk('쿠팡', 'other', other)], [mk('ADPICK', 'exact', exact)]);
+      // 나쁜 후보를 쿠팡 맨 앞에, 정확 모델을 TEST_MALL 뒤에 둔다 — 공급원 순서가 정답과 정반대.
+      const ordered = realOrder(q, [mk('쿠팡', 'other', other)], [mk('TEST_MALL', 'exact', exact)]);
       ok(ordered[0].productId === 'exact', `[${kind}] «${q}»: 정확 모델이 «${other}» 보다 앞`, ids(ordered).join(','));
       // 하류 식별 계약(_aiidentity.partition)도 같은 등급으로 보지 않는다.
       const contract = AIID.buildContract({ query: q, titles: [exact, other] });
@@ -338,15 +340,15 @@ const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬
     // 운영과 같이 189,000원 판매처는 이번 검색 결과에 없다. 묶음 DB 로만 알 수 있다.
     // 운영과 같이 묶음 밖 쿠팡에도, 묶음 최저가 오퍼에도 가격 기록이 있다. 대표(예스이십사)의
     // 기록만 떼고 표시 오퍼 기록을 안 붙이면 묶음이 기록 가점을 잃고 쿠팡 199,000원 아래로 간다.
-    tables.price_history = [histRow('c0', '쿠팡', 'v0', 199000, 0), histRow('wconcept-730', 'ADPICK', '', 189000, 0),
-      histRow('ssg-730', 'ADPICK', '', 199000, 0),
-      histRow('yes24-730', 'ADPICK', '', 215000, 3), histRow('yes24-730', 'ADPICK', '', 199000, 0)];
+    tables.price_history = [histRow('c0', '쿠팡', 'v0', 199000, 0), histRow('wconcept-730', 'TEST_MALL', '', 189000, 0),
+      histRow('ssg-730', 'TEST_MALL', '', 199000, 0),
+      histRow('yes24-730', 'TEST_MALL', '', 215000, 3), histRow('yes24-730', 'TEST_MALL', '', 199000, 0)];
     /*
      * 후보 창은 2026-10-15 운영 캐시(«소니 wh ch730n»)와 같은 모양이다. 싼 부속(7,070~46,320원)이
      * 창에 함께 있어 «이번 후보 안에서의» 가격 가점 차이가 거의 없다 — 그래서 기록 가점(+4)
      * 하나가 1위를 가른다. 쿠팡 정확 상품을 6개 깔면 이 함정이 가려진다(A 절에서 따로 본다).
      */
-    const adpickExtra = (id, title, lprice, mallLabel) => mk('ADPICK', id, title, {
+    const adpickExtra = (id, title, lprice, mallLabel) => mk('TEST_MALL', id, title, {
       lprice, image: '', mallLabel, link: `https://biz.adpick.co.kr/offer/${id}`, isCoupang: false, vendorItemId: ''
     });
     stubSearch.coupang = [

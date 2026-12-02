@@ -52,22 +52,18 @@ function section(name) { console.log(`\n${name}`); }
  *  평가한다 (scripts/test-filters.js 가 프론트 Filters 를 다루는 방식과 같다).
  * ------------------------------------------------------------------ */
 function loadRules() {
-  const adpickSrc = fs.readFileSync(path.join(__dirname, '..', 'api', '_adpick.js'), 'utf8');
   const shopSrc   = fs.readFileSync(path.join(__dirname, '..', 'api', '_shop.js'), 'utf8');
 
-  const cm = adpickSrc.match(/const CONTENT_PLATFORM_PATTERN = (\/.*?\/[a-z]*);/);
-  if (!cm) throw new Error('api/_adpick.js 에서 CONTENT_PLATFORM_PATTERN 을 찾지 못했습니다');
 
   const fnm = shopSrc.match(/const USED_PATTERN[\s\S]*?\nfunction detectCondition\([\s\S]*?\n\}/);
   if (!fnm) throw new Error('api/_shop.js 에서 detectCondition 을 찾지 못했습니다');
 
   // eslint-disable-next-line no-new-func
-  const factory = new Function(`${fnm[0]}\nreturn { detectCondition, CONTENT_PLATFORM_PATTERN: ${cm[1]} };`);
+  const factory = new Function(fnm[0] + '\nreturn { detectCondition };');
   return factory();
 }
 
-const { detectCondition, CONTENT_PLATFORM_PATTERN } = loadRules();
-const isContentPlatform = cp => CONTENT_PLATFORM_PATTERN.test(String(cp || ''));
+const { detectCondition } = loadRules();
 
 /* ------------------------------------------------------------------ *
  *  2026-11-20 프로덕션 "노트북" 검색 결과 14건 (실측 그대로).
@@ -90,38 +86,10 @@ const LAPTOP_SEARCH_2026_11_20 = [
 ];
 
 /* ------------------------------------------------------------------ */
-section('1. 강의·전자책 플랫폼은 쇼핑 결과가 아니다');
-
-const kept    = LAPTOP_SEARCH_2026_11_20.filter(x => !isContentPlatform(x.cp));
-const removed = LAPTOP_SEARCH_2026_11_20.filter(x =>  isContentPlatform(x.cp));
-
-check(removed.length === 3, '실측 14건 중 강의 3건이 제외된다', { 제외: removed.length });
-check(removed.every(x => /인프런|크몽/.test(x.cp)), '제외된 것은 인프런·크몽 상품뿐이다',
-  removed.map(x => x.cp));
-check(kept.length === 11, '나머지 11건은 그대로 남는다', { 유지: kept.length });
-
-// 플랫폼이 추가돼도 같은 규칙으로 걸려야 한다.
-['인프런', 'Inflearn', '크몽', 'kmong', '클래스101', '패스트캠퍼스', '유데미', 'Udemy']
-  .forEach(cp => check(isContentPlatform(cp), `콘텐츠 플랫폼으로 인식: ${cp}`));
-
-/* ★ 실제 쇼핑몰이 잘못 걸리면 멀쩡한 상품이 사라진다 — 오탐이 가장 위험하다. */
-['쿠팡', 'SSG', 'Hmall', '11번가', '롯데홈쇼핑', 'GS SHOP', '알리', 'G마켓', '오늘의집', '예스이십사', '리퍼연구소']
-  .forEach(cp => check(!isContentPlatform(cp), `실제 쇼핑몰은 통과: ${cp}`));
+// The retired affiliate search supplied content-platform rows. Retain real retail condition fixtures only.
+const kept = LAPTOP_SEARCH_2026_11_20.filter(x => !['크몽','인프런'].includes(x.cp));
 
 /* ------------------------------------------------------------------ */
-section('2. 최저가·가격대가 실제 상품 기준으로 계산된다');
-
-const prices = kept.map(x => x.price);
-const lowest = Math.min(...prices);
-const highest = Math.max(...prices);
-
-check(lowest !== 32170, '★ 최저가가 더 이상 강의 가격(32,170원)이 아니다', { 최저가: lowest });
-check(lowest === 219000, '최저가 = 219,000원 (실제 상품 중 최저)', { 최저가: lowest });
-check(highest === 3449000, '최고가 = 3,449,000원', { 최고가: highest });
-
-// 강의가 섞여 있던 시절의 가격대 하한과 다르다는 것을 명시적으로 고정한다.
-check(lowest > 200000, '가격대 하한이 노트북으로서 말이 되는 범위다', { 최저가: lowest });
-
 /* ------------------------------------------------------------------ */
 section('3. 중고·리퍼·해외직구는 거르지 않고 표시한다');
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 가격 정확도 회귀 테스트 — 쿠팡 호출 0회 / 운영 Supabase 접근 0회.
  *
@@ -1722,7 +1724,7 @@ function recordedPrice(productId) {
       { mallName: '쿠팡', targetProducts: 750, collectorSuccessProducts: 630, todayPriceProducts: 650, uncoveredProducts: 100,
         attemptedProducts: 710, skippedProducts: 40, noMatchProducts: 80,
         attemptCalls: 230, attemptSuccess: 215, attemptFailed: 15, recorded: 620, status: 'completed' },
-      { mallName: 'ADPICK', targetProducts: 200, collectorSuccessProducts: 170, todayPriceProducts: 174, uncoveredProducts: 26,
+      { mallName: 'TEST_MALL', targetProducts: 200, collectorSuccessProducts: 170, todayPriceProducts: 174, uncoveredProducts: 26,
         attemptedProducts: 190, skippedProducts: 10, noMatchProducts: 20,
         attemptCalls: 70, attemptSuccess: 65, attemptFailed: 5, recorded: 60, status: 'completed' }
     ],
@@ -1825,7 +1827,7 @@ function recordedPrice(productId) {
         '★ 두 축의 차이가 어디서 왔는지 메일이 설명한다');
   check(html.includes('800'), 'products 전체 수가 포함된다');
   check(html.includes('680'), '전체 저장 수가 포함된다');
-  check(html.includes('쿠팡') && html.includes('ADPICK'), '몰별 결과에 쿠팡·ADPICK 이 각각 표시된다');
+  check(html.includes('쿠팡') && html.includes('TEST_MALL'), '몰별 결과에 쿠팡·TEST_MALL 이 각각 표시된다');
   check(html.includes('620') && html.includes('60'), '몰별 저장 수가 각각 표시된다');
   check(html.includes('blocked'), '실패 원인별 카테고리가 포함된다');
   check(html.includes('noMatch'), 'noMatch 카테고리가 포함된다');

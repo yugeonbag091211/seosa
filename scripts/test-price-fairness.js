@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 구매 적정가(_pricestat.fairness) 테스트 — 외부 호출 0회, DB 접근 0회.
  *
@@ -227,11 +229,11 @@ section('[11] 옵션 identity — 다른 vid 는 절대 섞이지 않는다');
     '★ 모르는 옵션이면 남의 가격을 빌려 쓰지 않는다', `obs=${c.obs}`);
 }
 
-/* ── 12) 몰별 — ADPICK / 쿠팡 ──────────────────────────────────── */
-section('[12] ADPICK · 쿠팡 — 계산은 몰과 무관하게 같다');
+/* ── 12) 몰별 — TEST_MALL / 쿠팡 ──────────────────────────────────── */
+section('[12] TEST_MALL · 쿠팡 — 계산은 몰과 무관하게 같다');
 {
   /*
-   * ADPICK 에는 vendor_item_id 개념이 없다(api/_shop.js fetchAdpick 주석).
+   * TEST_MALL 에는 vendor_item_id 개념이 없다(api/_shop.js fetchAdpick 주석).
    * 그래서 행에 옵션 표시가 전혀 없고, sameVendorRows 의 레거시 폴백이
    * 상품 단위로 본다. 그 경로에서도 같은 결론이 나와야 한다.
    */
@@ -251,7 +253,7 @@ section('[12] ADPICK · 쿠팡 — 계산은 몰과 무관하게 같다');
   const ad = fairness(toPts(adpickRows, ''), 40000, TODAY);
   const cp = fairness(toPts(coupangRows, 'VID1'), 40000, TODAY);
 
-  check(ad.level === 'very_cheap', 'ADPICK — 최저권', `${ad.level} pct=${ad.pctRank}`);
+  check(ad.level === 'very_cheap', 'TEST_MALL — 최저권', `${ad.level} pct=${ad.pctRank}`);
   check(cp.level === 'very_cheap', '쿠팡 — 최저권', `${cp.level} pct=${cp.pctRank}`);
   check(ad.pctRank === cp.pctRank && ad.median === cp.median,
     '★ 같은 가격 계열이면 몰이 달라도 같은 숫자', `${ad.pctRank} vs ${cp.pctRank}`);

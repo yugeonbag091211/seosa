@@ -1,8 +1,10 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /*
  * 몰별 독립 수집(runMallCollection) 테스트.
  *
- * 실제 쿠팡/ADPICK API를 부르지 않는다.
+ * 실제 쿠팡/TEST_MALL API를 부르지 않는다.
  *
  * ★ 이 테스트는 운영 Supabase 에 절대 쓰면 안 된다.
  *
@@ -11,8 +13,8 @@
  *   그 값이 운영 products / price_history 에 그대로 upsert 된다.
  *
  *   실제로 이 파일 초판이 그 사고를 냈다 (2026-08-29): 픽스처
- *   ADPICK-p0 / p4 / p8 이 운영 products 에 들어갔고, 그 뒤 GitHub Actions
- *   수집기가 픽스처 keyword(ADPICK-kw000 등)로 ADPICK 을 검색하기까지 했다.
+ *   TEST_MALL-p0 / p4 / p8 이 운영 products 에 들어갔고, 그 뒤 GitHub Actions
+ *   수집기가 픽스처 keyword(TEST_MALL-kw000 등)로 TEST_MALL 을 검색하기까지 했다.
  *
  *   그래서 아래 스텁은 다음 둘 중 하나만 돌려준다.
  *     · 매칭되지 않는 productId  → obsMap 에 안 들어간다
@@ -34,7 +36,7 @@
 'use strict';
 
 const {
-  runMallCollection, categorizeFailure, isCoupangRow, isAdpickRow, kstToday,
+  runMallCollection, categorizeFailure, isCoupangRow, kstToday,
   chunkIdsByLength, ID_BATCH_CHARS
 } = require('./collect-all-prices');
 
@@ -104,31 +106,29 @@ function makeRows(mall, n, withKeyword = true) {
   console.log('[1] mall 분류');
   check('쿠팡 mall 값', isCoupangRow({ mall: '쿠팡' }));
   check('link 에 coupang 이 있으면 쿠팡', isCoupangRow({ mall: '기타', link: 'https://www.coupang.com/vp/products/1' }));
-  check('ADPICK mall 값', isAdpickRow({ mall: 'ADPICK' }));
-  check('쿠팡은 ADPICK 이 아니다', !isAdpickRow({ mall: '쿠팡' }));
-  check('네이버는 둘 다 아니다(연동 없음 → 기타로 빠짐)', !isCoupangRow({ mall: '네이버' }) && !isAdpickRow({ mall: '네이버' }));
+  check('Unconnected merchant is not Coupang', !isCoupangRow({ mall: 'TEST_MALL' }));
   console.log('');
 
   /* ── 2. 실패 사유 분류 ────────────────────────────────────── */
   console.log('[2] 실패 사유 분류(categorizeFailure)');
   eq('쿠팡 차단', categorizeFailure('쿠팡 차단: Access denied'), 'blocked');
   eq('운영 로그의 쿠팡 HTTP 401 차단', categorizeFailure('쿠팡 API 401: {'), 'blocked');
-  eq('ADPICK 차단 문구(중단)', categorizeFailure('호출 중단 중 (12초 남음): HTTP 429'), 'blocked');
+  eq('TEST_MALL 차단 문구(중단)', categorizeFailure('호출 중단 중 (12초 남음): HTTP 429'), 'blocked');
   eq('예산 소진', categorizeFailure('실행당 호출 예산 400회 소진'), 'budget');
   eq('오래된 캐시', categorizeFailure('오래된 캐시 — 오늘 가격으로 쓸 수 없음'), 'staleCache');
-  eq('키 미설정', categorizeFailure('ADPICK 키 미설정'), 'noKeys');
+  eq('키 미설정', categorizeFailure('TEST_MALL 키 미설정'), 'noKeys');
   eq('분당 상한', categorizeFailure('호출 생략: 인스턴스 분당 한도 20/20'), 'rateLimit');
   eq('알 수 없는 사유', categorizeFailure('무슨 일이 있었나'), 'other');
   console.log('');
 
   /* ── 3. 한 몰이 전부 실패해도 다른 몰은 영향받지 않는다 ─────── */
-  console.log('[3] 몰 독립성 — 쿠팡이 전부 예외를 던져도 ADPICK 은 정상 처리된다');
+  console.log('[3] 몰 독립성 — 쿠팡이 전부 예외를 던져도 TEST_MALL 은 정상 처리된다');
   {
     const coupangRows = makeRows('쿠팡', 6);
-    const adpickRows = makeRows('ADPICK', 6);
+    const adpickRows = makeRows('TEST_MALL', 6);
 
     const coupangFetch = async () => { throw new Error('쿠팡 네트워크 오류(시뮬레이션)'); };
-    // ADPICK 은 호출만 성공하고, 매칭되는 productId 는 절대 주지 않는다(DB 쓰기 방지).
+    // TEST_MALL 은 호출만 성공하고, 매칭되는 productId 는 절대 주지 않는다(DB 쓰기 방지).
     const adpickFetch = async () => ({ ok: true, items: [{ productId: 'NO-MATCH', lprice: 1000, oprice: 1000, link: '', image: '', itemId: '', vendorItemId: '' }], reason: '' });
 
     const deadline = Date.now() + 5000;
@@ -136,7 +136,7 @@ function makeRows(mall, n, withKeyword = true) {
       mallName: '쿠팡', rows: coupangRows, fetchAllFn: coupangFetch, savedState: null, deadlineTs: deadline
     });
     const adpickResult = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'ADPICK', rows: adpickRows, fetchAllFn: adpickFetch, savedState: null, deadlineTs: deadline
+      mallName: 'TEST_MALL', rows: adpickRows, fetchAllFn: adpickFetch, savedState: null, deadlineTs: deadline
     });
 
     eq('쿠팡: 대상 6개', coupangResult.targetProducts, 6);
@@ -145,11 +145,11 @@ function makeRows(mall, n, withKeyword = true) {
     eq('쿠팡: 저장 0행(DB 접근 없음)', coupangResult.recorded, 0);
     check('쿠팡: 실패 사유가 예외 메시지로 기록됨', coupangResult.failedKeywords.length > 0);
 
-    eq('ADPICK: 대상 6개', adpickResult.targetProducts, 6);
-    eq('ADPICK: 처리 상품 6개(호출은 성공)', adpickResult.processedProducts, 6);
-    eq('ADPICK: 수집 성공 상품 0개(매칭 없음 — no-match 는 성공이 아니다)', adpickResult.collectorSuccessProducts, 0);
-    eq('ADPICK: 저장 0행', adpickResult.recorded, 0);
-    check('★ 쿠팡이 전부 실패해도 ADPICK 결과는 멀쩡하다(독립 실행 확인)',
+    eq('TEST_MALL: 대상 6개', adpickResult.targetProducts, 6);
+    eq('TEST_MALL: 처리 상품 6개(호출은 성공)', adpickResult.processedProducts, 6);
+    eq('TEST_MALL: 수집 성공 상품 0개(매칭 없음 — no-match 는 성공이 아니다)', adpickResult.collectorSuccessProducts, 0);
+    eq('TEST_MALL: 저장 0행', adpickResult.recorded, 0);
+    check('★ 쿠팡이 전부 실패해도 TEST_MALL 결과는 멀쩡하다(독립 실행 확인)',
       adpickResult.processedProducts === 6 && coupangResult.processedProducts === 6);
     assertNoWrite('[3] 몰 독립성 케이스', coupangResult, adpickResult);
   }
@@ -158,9 +158,9 @@ function makeRows(mall, n, withKeyword = true) {
   /* ── 4. target ≠ attempted ≠ success ≠ recorded — 숫자를 섞지 않는다 ── */
   console.log('[4] 대상/시도/성공/저장 숫자 분리');
   {
-    const rows = makeRows('ADPICK', 10);
+    const rows = makeRows('TEST_MALL', 10);
     const fetchStub = async (kw) => {
-      const idx = Number(kw.replace('ADPICK-kw', ''));
+      const idx = Number(kw.replace('TEST_MALL-kw', ''));
       // 홀수 검색어: 호출은 성공했지만 결과가 비었다 (매칭 0건).
       if (idx % 2 !== 0) return { ok: true, items: [], reason: '' };
       /*
@@ -168,10 +168,10 @@ function makeRows(mall, n, withKeyword = true) {
        * → "조회는 성공(hit)했는데 저장은 안 된" 경우를 DB 쓰기 없이 재현한다.
        *   가격을 0 보다 크게 주면 그 순간 운영 DB 에 upsert 된다(파일 머리말 참고).
        */
-      return { ok: true, items: [{ productId: `ADPICK-p${idx}`, lprice: 0, oprice: 0, link: '', image: '', itemId: '', vendorItemId: '' }], reason: '' };
+      return { ok: true, items: [{ productId: `TEST_MALL-p${idx}`, lprice: 0, oprice: 0, link: '', image: '', itemId: '', vendorItemId: '' }], reason: '' };
     };
     const result = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'ADPICK', rows, fetchAllFn: fetchStub, savedState: null, deadlineTs: Date.now() + 5000
+      mallName: 'TEST_MALL', rows, fetchAllFn: fetchStub, savedState: null, deadlineTs: Date.now() + 5000
     });
     eq('대상 상품(targetProducts) = 10', result.targetProducts, 10);
     eq('처리 상품 수(processedProducts) = 10 (전부 이번 실행에서 처리)', result.processedProducts, 10);
@@ -204,19 +204,19 @@ function makeRows(mall, n, withKeyword = true) {
   /* ── 6. 재시도 목록이 몰별로 분리된다 ─────────────────────── */
   console.log('[6] 재시도 목록 — 이전 실행의 실패 검색어를 이어받는다(몰별로 별도)');
   {
-    const rows = makeRows('ADPICK', 4);
+    const rows = makeRows('TEST_MALL', 4);
     // 이전 실행에서 kw000, kw001 이 실패했다고 저장된 상태를 흉내낸다.
     const savedState = {
       job_date: TODAY, cursor_key: rows[3].keyword, processed: 4, total: 4, status: 'running',
-      last_result: { failedKeywords: ['ADPICK-kw000', 'ADPICK-kw001'] }
+      last_result: { failedKeywords: ['TEST_MALL-kw000', 'TEST_MALL-kw001'] }
     };
     let retried = [];
     const fetchStub = async (kw) => { retried.push(kw); return { ok: true, items: [], reason: '' }; };
     const result = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'ADPICK', rows, fetchAllFn: fetchStub, savedState, deadlineTs: Date.now() + 5000
+      mallName: 'TEST_MALL', rows, fetchAllFn: fetchStub, savedState, deadlineTs: Date.now() + 5000
     });
     check('★ 커서 이후 남은 그룹이 없어도 재시도 목록만으로 다시 시도한다',
-      retried.includes('ADPICK-kw000') && retried.includes('ADPICK-kw001'),
+      retried.includes('TEST_MALL-kw000') && retried.includes('TEST_MALL-kw001'),
       `retried=${JSON.stringify(retried)}`);
     eq('재시도까지 전부 성공하면 완료 상태로 전환', result.status, 'completed');
     assertNoWrite('[6] 재시도 케이스', result);
@@ -244,15 +244,15 @@ function makeRows(mall, n, withKeyword = true) {
      * 상품 단위로 세면 noMatch 는 8이 된다 — 그 값이 나오면 회귀다.
      */
     const rows = Array.from({ length: 12 }, (_, i) => ({
-      product_id: `ADPICK-g${i}`, mall: 'ADPICK',
-      title: `묶음 상품 ${i}`, keyword: `ADPICK-grp${i % 3}`, link: '', image: ''
+      product_id: `TEST_MALL-g${i}`, mall: 'TEST_MALL',
+      title: `묶음 상품 ${i}`, keyword: `TEST_MALL-grp${i % 3}`, link: '', image: ''
     }));
     const fetchStub = async (kw) => {
-      if (kw === 'ADPICK-grp1') return { ok: false, items: [], reason: 'ADPICK 차단: HTTP 429' };
+      if (kw === 'TEST_MALL-grp1') return { ok: false, items: [], reason: 'TEST_MALL 차단: HTTP 429' };
       return { ok: true, items: [], reason: '' };     // 호출은 성공, 매칭 0건
     };
     const r = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'ADPICK', rows, fetchAllFn: fetchStub, savedState: null, deadlineTs: Date.now() + 5000
+      mallName: 'TEST_MALL', rows, fetchAllFn: fetchStub, savedState: null, deadlineTs: Date.now() + 5000
     });
 
     const catSum = Object.values(r.failureCategories).reduce((s, v) => s + v, 0);
@@ -322,7 +322,7 @@ function makeRows(mall, n, withKeyword = true) {
    */
   console.log('[9] 이어받기(resume) — 앞 실행이 확보한 상품을 되돌리지 않는다');
   {
-    const rows = makeRows('ADPICK', 10);
+    const rows = makeRows('TEST_MALL', 10);
     // 앞선 실행이 오늘 이미 확보한 상품 6개 (= 실제 사고의 582 자리).
     const alreadyToday = new Set(rows.slice(0, 6).map(p => `${p.product_id}|${p.mall}`));
     const collectedTodayFn = async () => alreadyToday;
@@ -334,7 +334,7 @@ function makeRows(mall, n, withKeyword = true) {
       last_result: { failedKeywords: [], secondPassDone: [] }
     };
     const r = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'ADPICK', rows, fetchAllFn: fetchStub, savedState,
+      mallName: 'TEST_MALL', rows, fetchAllFn: fetchStub, savedState,
       deadlineTs: Date.now() + 5000, collectedTodayFn
     });
 
@@ -622,13 +622,13 @@ function makeRows(mall, n, withKeyword = true) {
    *  Z. "오늘 이미 기록됨" 조회의 .in() URI 상한  (2026-09-05 실측 버그)
    *
    *  collectedTodayKeys 가 400개 «고정» 으로 잘랐다. 쿠팡 product_id 는 10자라
-   *  괜찮았지만 ADPICK 은 sha256 hex(64자)여서 400개면 URI 가 26,000자가 되고
+   *  괜찮았지만 TEST_MALL 은 sha256 hex(64자)여서 400개면 URI 가 26,000자가 되고
    *  PostgREST 가 400 Bad Request 로 거절한다. 게다가 호출부가 error 를 버려서
    *  (`const { data } = ...`) 실패가 조용히 "0건" 이 됐다.
    *
    *  운영 읽기 전용 재현: 배치 400 → 0행(오류 2/2) · 배치 200/100 → 72행 · 정답 72행.
    *
-   *  결과: ADPICK 은 매 실행 "오늘 기록 0개" 로 보고 이미 확보한 상품까지
+   *  결과: TEST_MALL 은 매 실행 "오늘 기록 0개" 로 보고 이미 확보한 상품까지
    *  전부 다시 불렀다. 403 이 난 공급자에게 불필요한 요청을 반복한 것이다.
    *  리포트 불변조건(수집성공 ≤ 오늘가격보유)도 매번 깨졌다.
    * ============================================================== */
@@ -641,7 +641,7 @@ function makeRows(mall, n, withKeyword = true) {
     const cChunks = chunkIdsByLength(coupangIds);
     const cost = ids => ids.reduce((n, s) => n + s.length + 3, 0);
 
-    check('★★ 모든 배치가 URI 예산 안에 들어간다 (ADPICK 64자 id)',
+    check('★★ 모든 배치가 URI 예산 안에 들어간다 (TEST_MALL 64자 id)',
       aChunks.every(c => cost(c) <= ID_BATCH_CHARS),
       `최대 ${Math.max(...aChunks.map(cost))} > ${ID_BATCH_CHARS}`);
     check('★★ 모든 배치가 URI 예산 안에 들어간다 (쿠팡 10자 id)',
@@ -657,7 +657,7 @@ function makeRows(mall, n, withKeyword = true) {
       `최대 배치 ${Math.max(...cChunks.map(c => c.length))}개`);
 
     const flatA = aChunks.flat(), flatC = cChunks.flat();
-    check('★★ 한 개도 잃지 않는다 (ADPICK)',
+    check('★★ 한 개도 잃지 않는다 (TEST_MALL)',
       flatA.length === adpickIds.length && new Set(flatA).size === adpickIds.length,
       `${flatA.length} vs ${adpickIds.length}`);
     check('★★ 한 개도 잃지 않는다 (쿠팡)',

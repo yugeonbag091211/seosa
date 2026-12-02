@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 'use strict';
 /*
  * SEOSA 레이더 · 목표가 · 구매판단 · 퍼널 — 완전 오프라인.
  *
- * ★ 외부 호출 0회. 운영 Supabase·쿠팡·ADPICK·OpenRouter 를 부르지 않는다.
+ * ★ 외부 호출 0회. 운영 Supabase·쿠팡·TEST_MALL·OpenRouter 를 부르지 않는다.
  *   가짜 Supabase 가 products / price_history / hotdeals / funnel_events 를
  *   흉내 낸다.
  *
@@ -227,9 +229,9 @@ function seed() {
       .some(e => e.type === 'DECISION_BUY'), 'BUY 로 전환');
     ok(!R.changesFor({ seenDecision: 'BUY' }, { price: 1000, decision: 'BUY' })
       .some(e => e.type === 'DECISION_BUY'), '원래 BUY 였으면 «변화» 가 아니다');
-    ok(R.changesFor({}, { price: 1000, cheaper: { mall: 'ADPICK', price: 900 } })
+    ok(R.changesFor({}, { price: 1000, cheaper: { mall: 'TEST_MALL', price: 900 } })
       .some(e => e.type === 'CHEAPER_MALL'), '더 싼 판매처');
-    ok(!R.changesFor({}, { price: 1000, cheaper: { mall: 'ADPICK', price: 1100 } })
+    ok(!R.changesFor({}, { price: 1000, cheaper: { mall: 'TEST_MALL', price: 1100 } })
       .some(e => e.type === 'CHEAPER_MALL'), '더 비싸면 «더 싼 곳» 이 아니다');
     eq(R.changesFor({ seenPrice: 1000 }, { price: 0 }).length, 0, '현재가가 없으면 아무 말도 하지 않는다');
   }

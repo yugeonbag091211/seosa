@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 /* Pure offline checks — NEVER call a real API/DB. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,8 +13,8 @@ const product = days => ({ collected_at: new Date(dayStartMs - days * 86400000).
 check('provider recovery ordering uses dated weights', () => {
   assert.equal(Planner.recoveryProbability('쿠팡', 1), 0.587);
   assert.equal(Planner.recoveryProbability('쿠팡', 8), 0.071);
-  assert.equal(Planner.recoveryProbability('ADPICK', 1), 0.48);
-  assert.equal(Planner.recoveryProbability('ADPICK', 30), 0.06);
+  assert.equal(Planner.recoveryProbability('TEST_MALL', 1), 0.16);
+  assert.equal(Planner.recoveryProbability('TEST_MALL', 30), 0.16);
 });
 check('one recent target beats up to eight stale targets only when expected value is higher', () => {
   const recent = { q: 'recent', rows: [product(2)] };
@@ -25,21 +27,11 @@ check('enough stale targets can still win — not a hard discard', () => {
   const b = { q: 'stale', rows: Array.from({ length: 10 }, () => product(40)) };
   assert.deepEqual(Planner.orderRecoveryQueue([a,b], { mall:'쿠팡',dayStartMs }).map(x=>x.q), ['stale','recent']);
 });
-check('ADPICK now prioritizes a recent target over three stale targets', () => {
-  const recent = { q:'recent', rows:[product(4)] };
-  const stale = { q:'stale', rows:[product(50), product(50), product(50)] };
-  assert.deepEqual(Planner.orderRecoveryQueue([stale,recent],{mall:'ADPICK',dayStartMs}).map(x=>x.q),['recent','stale']);
-});
-check('ADPICK still considers stale groups when their aggregate expected yield is larger', () => {
-  const recent = { q:'recent', rows:[product(4)] };
-  const stale = { q:'stale', rows:Array.from({length:9}, () => product(50)) };
-  assert.deepEqual(Planner.orderRecoveryQueue([recent,stale],{mall:'ADPICK',dayStartMs}).map(x=>x.q),['stale','recent']);
-});
-check('ADPICK missing / invalid observation dates are never treated as recent', () => {
-  assert.equal(Planner.recoveryProbability('ADPICK',null),0.06);
-  assert.equal(Planner.recoveryProbability('ADPICK',NaN),0.06);
-  assert.equal(Planner.recoveryProbability('ADPICK',7),0.48);
-  assert.equal(Planner.recoveryProbability('ADPICK',7.01),0.06);
+check('Unconfigured providers use flat ordering prior', () => {
+  const recent = { q: 'recent', rows: [product(4)] };
+  const stale = { q: 'stale', rows: [product(50), product(50), product(50)] };
+  assert.deepEqual(Planner.orderRecoveryQueue([recent, stale], { mall: 'TEST_MALL', dayStartMs }).map(x => x.q), ['stale','recent']);
+  assert.equal(Planner.recoveryProbability('TEST_MALL', null), 0.16);
 });
 check('stable tie-break keeps original round order', () => {
   const a={q:'a',rows:[product(1)]},b={q:'b',rows:[product(1)]};

@@ -1,4 +1,6 @@
 'use strict';
+process.env.NODE_ENV = 'test';
+process.env.SEOSA_TEST_MALL = 'TEST_MALL';
 
 // New questions through the actual handler with mocked LLM, shopping and DB.
 // One question passes only if the real device appears and the wrong type does not.
@@ -8,7 +10,7 @@ const crypto = require('crypto');
 const H = require('./_ai-chat-harness');
 let feed = [];
 require('../api/_shop').searchAll = async () => ({items: feed.map(x => ({...x, _source: 'api'})), from: 'api', blocked: false});
-const item = (id, title, price) => ({productId: id, vendorItemId: id, title, lprice: price, mall: 'ADPICK', mallLabel: 'ADPICK', link: 'https://example.com/'+id, image: '', isCoupang: false});
+const item = (id, title, price) => ({productId: id, vendorItemId: id, title, lprice: price, mall: 'TEST_MALL', mallLabel: 'TEST_MALL', link: 'https://example.com/'+id, image: '', isCoupang: false});
 const groups = [
   { type:'laptop', query:'노트북', good:'LG 울트라PC 15U50R 인텔 i5 8GB 256GB 노트북', bad:[
     '노트북 활용법 온라인 교육', '노트북으로 돈버는 방법 온라인 교육', '노트북 입문자를 위한 코딩 클래스', '노트북 하나로 3억 번 AI 바이브코딩 사업의 모든것', '노트북 온라인 강의 입문' ], questions:[
