@@ -248,46 +248,7 @@ const sentLabelKey = n => db.upserts.products.flat().filter(r => r.product_id ==
     batches.length === 2 && batches[0].every(r => r.mall_label) && batches[1].every(r => !('mall_label' in r)));
   check('두 행 모두 저장된다', prodOf(3).mall_label === 'Hmall' && prodOf(4) && prodOf(4).lprice === 6000);
 
-  console.log('\n[C] 수집기 ADPICK 경로 — cp_name 이 저장까지 간다');
-  reset();
-  const {
-    fetchAdpickAll, runMallCollection
-  } = require('./collect-all-prices');
-  const today = new Date().toISOString();
-  db.adpick_search_cache.push({
-    keyword: '오프라인 수집 키워드', req_limit: 20, fetched_at: today,
-    items: [
-      { title: '상품 10', price: 12000, photo: '', cpCode: 'x', cpName: 'GS SHOP', mallLabel: 'GS SHOP', commissionlink: LINK(10) },
-      { title: '상품 11', price: 13000, photo: '', cpCode: 'y', cpName: '', mallLabel: '', commissionlink: LINK(11) }
-    ]
-  });
-  const fr = await fetchAdpickAll('오프라인 수집 키워드');
-  check('fetchAdpickAll 이 캐시에서 읽었다 (외부 호출 없음)', fr.ok === true && fr.items.length === 2, fr.reason);
-  check('fetchAdpickAll 항목에 mallLabel 이 실린다', fr.items[0] && fr.items[0].mallLabel === 'GS SHOP',
-    JSON.stringify(fr.items[0] && fr.items[0].mallLabel));
-  check('cp_name 이 없으면 빈 값 (추측하지 않는다)', fr.items[1] && fr.items[1].mallLabel === '');
-
-  const seen = [];
-  const rows = [10, 11].map(n => ({
-    product_id: adpickProductId(LINK(n)), mall: 'ADPICK', title: `상품 ${n}`, keyword: '오프라인 수집 키워드',
-    link: LINK(n), image: '', vendor_item_id: '', item_id: ''
-  }));
-  await runMallCollection({
-    mallName: 'ADPICK', rows, savedState: null, deadlineTs: Date.now() + 5000,
-    fetchAllFn: async () => fr,
-    collectedTodayFn: async () => new Set(),
-    cacheHintFn: async () => new Map(),
-    recordPricesFn: async (observations) => {
-      seen.push(...observations);
-      return { saved: observations.length, recorded: observations.length, rejected: 0, suspect: 0, errors: [],
-        recordedKeys: observations.map(o => `${o.productId}|${o.mall}`) };
-    }
-  });
-  const o10 = seen.find(o => o.productId === adpickProductId(LINK(10)));
-  const o11 = seen.find(o => o.productId === adpickProductId(LINK(11)));
-  check('수집기 관측치가 mallLabel 을 recordPrices 까지 들고 간다', o10 && o10.mallLabel === 'GS SHOP',
-    JSON.stringify(o10 && o10.mallLabel));
-  check('이름 없는 상품의 관측치는 빈 mallLabel', o11 && o11.mallLabel === '');
+  // [C] 수집기 ADPICK 경로 — 2026-12-02 ADPICK 공급원 중단으로 제거(api/_adpick.js RETIRED).
 
   console.log(`\n결과: ${pass} 통과 / ${fail} 실패`);
   process.exit(fail ? 1 : 0);
