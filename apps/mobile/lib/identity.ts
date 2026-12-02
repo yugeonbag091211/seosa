@@ -34,7 +34,6 @@ export function parseProductKey(key: string): ProductIdentity | null {
 
 /** The backend mall id for Coupang. Display labels (mallLabel) are never compared against this. */
 export const COUPANG = '쿠팡';
-export const ADPICK = 'ADPICK';
 
 /**
  * A Coupang row without an option id cannot be tied to one sellable unit. The server's AI

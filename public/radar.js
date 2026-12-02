@@ -43,7 +43,6 @@
       if (want && got && want !== got) return '';
       return s;
     }
-    if (host === 'biz.adpick.co.kr') return u.protocol === 'https:' ? s : '';
     return s;
   }
   /** ★ 숫자가 아니면 null. 문자열 '0' 도 NaN 도 undefined 도 전부 «모름» 이다. */
