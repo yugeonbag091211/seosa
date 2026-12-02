@@ -242,8 +242,7 @@ async function searchCatalogRaw(query, { db, liveSearch, mapRow, identity, minPr
     queries++;
     const response=await ordered(withExclusions(condition,notWords)).limit(40);
     if(response.error) throw new Error('Catalog read failed');
-    // TODO: DB 정리 SQL 실행 후 삭제
-    return Array.isArray(response.data) ? response.data.filter(r => !(r && r.mall === 'ADPICK')) : [];
+    return Array.isArray(response.data) ? response.data : [];
   };
   const lookupConjunction=async filters=>{
     let builder=source.from('products').select('*');
@@ -251,8 +250,7 @@ async function searchCatalogRaw(query, { db, liveSearch, mapRow, identity, minPr
     queries++;
     const response=await ordered(withExclusions(builder,notWords)).limit(40);
     if(response.error) throw new Error('Catalog constrained read failed');
-    // TODO: DB 정리 SQL 실행 후 삭제
-    return Array.isArray(response.data) ? response.data.filter(r => !(r && r.mall === 'ADPICK')) : [];
+    return Array.isArray(response.data) ? response.data : [];
   };
   const lookupPriced=async fragment=>{
     let builder=source.from('products').select('*').ilike('title','%'+fragment+'%');
@@ -261,8 +259,7 @@ async function searchCatalogRaw(query, { db, liveSearch, mapRow, identity, minPr
     queries++;
     const response=await ordered(withExclusions(builder,notWords)).limit(40);
     if(response.error) throw new Error('Catalog bounded-price read failed');
-    // TODO: DB 정리 SQL 실행 후 삭제
-    return Array.isArray(response.data) ? response.data.filter(r => !(r && r.mall === 'ADPICK')) : [];
+    return Array.isArray(response.data) ? response.data : [];
   };
   const rows=[], seen=new Set();
   const add=group=>{

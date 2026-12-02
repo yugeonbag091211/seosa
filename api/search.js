@@ -389,8 +389,6 @@ async function handler(req, res) {
       noStore(res);
     }
     // 구매 링크는 공통 관문(_affiliate)을 지난 값만 내보낸다. 저장(saveProducts)은 위에서 원본으로 끝났다.
-    // TODO: DB 정리 SQL 실행 후 삭제
-    ranked = ranked.filter(it => !(it && it.mall === 'ADPICK'));
     res.json(sanitizeItemLinks(ranked));
   } catch (e) {
     // 내부 오류 문구(Supabase·쿠팡 메시지)는 로그에만 남긴다.

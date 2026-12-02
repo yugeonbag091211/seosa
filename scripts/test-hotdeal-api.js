@@ -423,14 +423,13 @@ function reset(rows, external) { db.hotdeals = rows || []; db.external_hotdeals 
   }
 
   section('13) 방법·필터');
-  reset([deal({ mall: '쿠팡', group_key: 'a' }), deal({ mall: 'ADPICK', group_key: 'b' })]);
+  reset([deal({ mall: '쿠팡', group_key: 'a' }), deal({ mall: 'TEST_MALL', group_key: 'b' })]);
   {
-    // 2026-12-02: ADPICK 공급원 중단 — DB 에 남은 ADPICK 핫딜도 응답에서 빠진다.
-    eq((await call({ mall: 'ADPICK' })).body.items.length, 0, 'ADPICK 핫딜은 내보내지 않는다');
+    eq((await call({ mall: 'TEST_MALL' })).body.items.length, 1, 'other merchant filter');
     eq((await call({ mall: '쿠팡' })).body.items.length, 1, 'mall 필터');
-    eq((await call({ status: 'VERIFIED_HOT' })).body.items.length, 1, 'status 필터');
-    eq((await call({ status: 'REJECTED' })).body.items.length, 1, '보이면 안 되는 status 는 무시된다');
-    eq((await call({ limit: '999' })).body.items.length, 1, '과한 limit 도 안전');
+    eq((await call({ status: 'VERIFIED_HOT' })).body.items.length, 2, 'status 필터');
+    eq((await call({ status: 'REJECTED' })).body.items.length, 2, '보이면 안 되는 status 는 무시된다');
+    eq((await call({ limit: '999' })).body.items.length, 2, '과한 limit 도 안전');
     const r = await new Promise(resolve => {
       const res = { status(c) { this.c = c; return this; }, setHeader() { return this; },
         json(b) { resolve({ status: this.c || 200, body: b }); return this; } };

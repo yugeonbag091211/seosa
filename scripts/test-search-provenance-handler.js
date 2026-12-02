@@ -40,9 +40,7 @@ const cases=[
   assert.equal(headers['X-Seosa-Partial-Stale']==='1',partial,label);
   assert.equal(headers['X-Seosa-Partial-Results']==='1',sources.some(s=>!['api','cache'].includes(s)),label);
   assert.equal(/^public/.test(headers['Cache-Control']||''),edge,label);
-  // 2026-12-02: ADPICK 상품은 응답에서 빠진다(공급원 중단).
-  assert.ok(Array.isArray(body)&&body.length===items.filter(i=>i.mall!=='ADPICK').length,label+' body');
-  assert.ok(body.every(i=>i.mall!=='ADPICK'),label+' no ADPICK');
+  assert.ok(Array.isArray(body)&&body.length===items.length,label+' body');
   assert.ok(headers['Access-Control-Expose-Headers'].includes('X-Seosa-Partial-Stale'));
   pass++;
  }
