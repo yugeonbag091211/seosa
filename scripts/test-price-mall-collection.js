@@ -20,7 +20,7 @@ process.env.SEOSA_TEST_MALL = 'TEST_MALL';
  *     · 매칭되지 않는 productId  → obsMap 에 안 들어간다
  *     · 가격 0                   → addRow 가 버린다
  *   두 경우 모두 obsMap 이 비어 saveAll() 이 즉시 return 하므로 DB 를 건드리지 않는다.
- *   (저장 경로 자체의 검증은 test-adpick.js / test-price.js 가 가짜 supabase 로 한다)
+ *   (저장 경로 자체의 검증은 test-제휴몰.js / test-price.js 가 가짜 supabase 로 한다)
  *   assertNoWrite() 로 매 케이스마다 저장 경로에 들어가지 않았는지 확인한다.
  *   (운영 DB 를 실제로 훑는 확인: node scripts/verify-collection-no-write.js)
  *
@@ -29,7 +29,7 @@ process.env.SEOSA_TEST_MALL = 'TEST_MALL';
  *   - 몰마다 자기 시간 예산(deadlineTs)을 지킨다
  *   - target/attempted/success/recorded 를 같은 숫자로 섞지 않는다
  *   - 재시도 목록이 몰별로 분리된다
- *   - isCoupangRow/isAdpickRow 분류, categorizeFailure 분류
+ *   - isCoupangRow/is제휴몰Row 분류, categorizeFailure 분류
  *
  *   node scripts/test-price-mall-collection.js
  */
@@ -125,18 +125,18 @@ function makeRows(mall, n, withKeyword = true) {
   console.log('[3] 몰 독립성 — 쿠팡이 전부 예외를 던져도 TEST_MALL 은 정상 처리된다');
   {
     const coupangRows = makeRows('쿠팡', 6);
-    const adpickRows = makeRows('TEST_MALL', 6);
+    const affiliateRows = makeRows('TEST_MALL', 6);
 
     const coupangFetch = async () => { throw new Error('쿠팡 네트워크 오류(시뮬레이션)'); };
     // TEST_MALL 은 호출만 성공하고, 매칭되는 productId 는 절대 주지 않는다(DB 쓰기 방지).
-    const adpickFetch = async () => ({ ok: true, items: [{ productId: 'NO-MATCH', lprice: 1000, oprice: 1000, link: '', image: '', itemId: '', vendorItemId: '' }], reason: '' });
+    const affiliateFetch = async () => ({ ok: true, items: [{ productId: 'NO-MATCH', lprice: 1000, oprice: 1000, link: '', image: '', itemId: '', vendorItemId: '' }], reason: '' });
 
     const deadline = Date.now() + 5000;
     const coupangResult = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
       mallName: '쿠팡', rows: coupangRows, fetchAllFn: coupangFetch, savedState: null, deadlineTs: deadline
     });
-    const adpickResult = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
-      mallName: 'TEST_MALL', rows: adpickRows, fetchAllFn: adpickFetch, savedState: null, deadlineTs: deadline
+    const affiliateResult = await runMallCollection({ recordPricesFn: NO_WRITE, cacheHintFn: NO_HINT,
+      mallName: 'TEST_MALL', rows: affiliateRows, fetchAllFn: affiliateFetch, savedState: null, deadlineTs: deadline
     });
 
     eq('쿠팡: 대상 6개', coupangResult.targetProducts, 6);
@@ -145,13 +145,13 @@ function makeRows(mall, n, withKeyword = true) {
     eq('쿠팡: 저장 0행(DB 접근 없음)', coupangResult.recorded, 0);
     check('쿠팡: 실패 사유가 예외 메시지로 기록됨', coupangResult.failedKeywords.length > 0);
 
-    eq('TEST_MALL: 대상 6개', adpickResult.targetProducts, 6);
-    eq('TEST_MALL: 처리 상품 6개(호출은 성공)', adpickResult.processedProducts, 6);
-    eq('TEST_MALL: 수집 성공 상품 0개(매칭 없음 — no-match 는 성공이 아니다)', adpickResult.collectorSuccessProducts, 0);
-    eq('TEST_MALL: 저장 0행', adpickResult.recorded, 0);
+    eq('TEST_MALL: 대상 6개', affiliateResult.targetProducts, 6);
+    eq('TEST_MALL: 처리 상품 6개(호출은 성공)', affiliateResult.processedProducts, 6);
+    eq('TEST_MALL: 수집 성공 상품 0개(매칭 없음 — no-match 는 성공이 아니다)', affiliateResult.collectorSuccessProducts, 0);
+    eq('TEST_MALL: 저장 0행', affiliateResult.recorded, 0);
     check('★ 쿠팡이 전부 실패해도 TEST_MALL 결과는 멀쩡하다(독립 실행 확인)',
-      adpickResult.processedProducts === 6 && coupangResult.processedProducts === 6);
-    assertNoWrite('[3] 몰 독립성 케이스', coupangResult, adpickResult);
+      affiliateResult.processedProducts === 6 && coupangResult.processedProducts === 6);
+    assertNoWrite('[3] 몰 독립성 케이스', coupangResult, affiliateResult);
   }
   console.log('');
 
@@ -634,10 +634,10 @@ function makeRows(mall, n, withKeyword = true) {
    * ============================================================== */
   console.log('Z. 오늘 기록 조회 배치 — id 길이로 자른다');
   {
-    const adpickIds = Array.from({ length: 756 }, (_, i) => String(i).padStart(64, 'a'));
+    const affiliateIds = Array.from({ length: 756 }, (_, i) => String(i).padStart(64, 'a'));
     const coupangIds = Array.from({ length: 1610 }, (_, i) => String(1000000000 + i));
 
-    const aChunks = chunkIdsByLength(adpickIds);
+    const aChunks = chunkIdsByLength(affiliateIds);
     const cChunks = chunkIdsByLength(coupangIds);
     const cost = ids => ids.reduce((n, s) => n + s.length + 3, 0);
 
@@ -658,13 +658,13 @@ function makeRows(mall, n, withKeyword = true) {
 
     const flatA = aChunks.flat(), flatC = cChunks.flat();
     check('★★ 한 개도 잃지 않는다 (TEST_MALL)',
-      flatA.length === adpickIds.length && new Set(flatA).size === adpickIds.length,
-      `${flatA.length} vs ${adpickIds.length}`);
+      flatA.length === affiliateIds.length && new Set(flatA).size === affiliateIds.length,
+      `${flatA.length} vs ${affiliateIds.length}`);
     check('★★ 한 개도 잃지 않는다 (쿠팡)',
       flatC.length === coupangIds.length && new Set(flatC).size === coupangIds.length,
       `${flatC.length} vs ${coupangIds.length}`);
     check('★ 순서를 보존한다',
-      JSON.stringify(flatA) === JSON.stringify(adpickIds));
+      JSON.stringify(flatA) === JSON.stringify(affiliateIds));
     check('★ 빈 입력은 빈 배열', chunkIdsByLength([]).length === 0);
     check('★ 예산보다 긴 id 하나도 버리지 않는다',
       chunkIdsByLength(['x'.repeat(ID_BATCH_CHARS + 500)]).flat().length === 1);

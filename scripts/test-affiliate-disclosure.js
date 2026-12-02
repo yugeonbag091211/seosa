@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 제휴 링크 경제적 이해관계 고지 — 회귀 테스트 (2026-09-29, ADPICK 승인 요청)
+ * 제휴 링크 경제적 이해관계 고지 — 회귀 테스트 (2026-09-29, 제휴몰 승인 요청)
  *
  * 지키는 것
- *   1. 제휴 구매 링크(쿠팡 파트너스·ADPICK)가 있는 모든 화면에 고지 문구가 있다.
+ *   1. 제휴 구매 링크(쿠팡 파트너스·제휴몰)가 있는 모든 화면에 고지 문구가 있다.
  *   2. 고지는 그 화면의 구매 링크보다 «앞» 에 있다 — 같은 섹션·모달 안에서
  *      DOM 순서가 먼저다. 푸터·약관에만 있는 상태로 돌아가면 실패한다.
  *   3. 제휴 링크가 없는 곳(약관·개인정보·링크 없는 상품 페이지·404 ·
@@ -81,7 +81,7 @@ const PLACEMENTS = [
 
   section('2. HTML 에 박힌 제휴 링크는 하나도 빠짐없이 같은 화면의 고지 뒤에 있다');
   // 정적 외부 링크 중 sponsored 이거나 제휴 도메인인 것 전부
-  const re = /<a\b[^>]*href="(https:\/\/(?:link\.coupang\.com|biz\.adpick\.co\.kr|[^"]*adpick)[^"]*)"[^>]*>/g;
+  const re = /<a\b[^>]*href="(https:\/\/(?:link\.coupang\.com|biz\.affiliate\.co\.kr|[^"]*affiliate)[^"]*)"[^>]*>/g;
   let m, count = 0;
   while ((m = re.exec(html))) {
     count++;
@@ -90,7 +90,7 @@ const PLACEMENTS = [
     const prevScreen = Math.max(html.lastIndexOf('class="hc-slide', at), html.lastIndexOf('<section', at));
     ok(prevNote > prevScreen, `정적 제휴 링크 ${m[1]} 앞에 같은 화면의 고지`);
   }
-  ok(count >= 1, '정적 제휴 링크를 실제로 찾았다(2026-12-02 ADPICK 히어로 링크 제거 후 쿠팡 1개)', `${count}개`);
+  ok(count >= 1, '정적 제휴 링크를 실제로 찾았다(2026-12-02 AFFILIATE 히어로 링크 제거 후 쿠팡 1개)', `${count}개`);
 
   section('3. JS 로 그리는 AI 답변 카드도 카드 묶음 앞에 고지를 붙인다');
   const constM = html.match(/var AFF_NOTE_HTML = '([^']*)';/);
@@ -139,8 +139,8 @@ const PLACEMENTS = [
 
   section('7. 제휴 URL·열기 방식은 그대로다');
   ok(html.includes('href="https://link.coupang.com/a/hb5vuuKbV6" target="_blank" rel="noopener noreferrer sponsored nofollow"'), '히어로 헤드폰 쿠팡 링크 그대로');
-  // 2026-12-02 ADPICK 연동 중단 — 히어로 예시 카드는 SEOSA 검색으로 연결한다.
-  ok(!html.includes('biz.adpick.co.kr/r4544668'), '히어로 ADPICK 제휴 링크 제거');
+  // 2026-12-02 제휴몰 연동 중단 — 히어로 예시 카드는 SEOSA 검색으로 연결한다.
+  ok(!html.includes('affiliate.example.com/r4544668'), '히어로 AFFILIATE 제휴 링크 제거');
   ok(html.includes("window.open(url, '_blank', 'noopener,noreferrer');"), 'openLink: 원래 URL 을 그대로 새 탭으로');
   // 2026-10-04: 구매 링크 관문(Fmt.buyUrl)을 지난다. 관문은 링크를 통과(같은 문자열) 또는
   // 차단('')할 뿐 고쳐 쓰지 않는다 — 실제 동작은 scripts/test-user-flow.js 가 실행해서 본다.
@@ -196,16 +196,16 @@ const PLACEMENTS = [
 
   const nowIso = new Date().toISOString();
   const kst = n => new Date(Date.now() + 9 * 3600e3 - n * 86400e3).toISOString().slice(0, 10);
-  // ADPICK commissionlink 모양 — 추적 쿼리가 한 글자라도 바뀌면 안 된다
-  const ADPICK_LINK = 'https://adpick.co.kr/?ac=click&site=abc123&ad=987&pid=a3f9c2&sub=seosa&url=https%3A%2F%2Fwww.ssg.com%2Fitem%2FitemView.ssg%3FitemId%3D1000&x=1';
+  // 제휴몰 commissionlink 모양 — 추적 쿼리가 한 글자라도 바뀌면 안 된다
+  const AFFILIATE_LINK = 'https://affiliate.co.kr/?ac=click&site=abc123&ad=987&pid=a3f9c2&sub=seosa&url=https%3A%2F%2Fwww.ssg.com%2Fitem%2FitemView.ssg%3FitemId%3D1000&x=1';
   const COUPANG_LINK = 'https://link.coupang.com/re/AFFSDP?lptag=AF8789251&pageKey=7001&itemId=8001&vendorItemId=9001&traceid=V0-153';
   db.products.push(
-    { id: 1, product_id: 'a3f9c2', mall: 'ADPICK', mall_label: 'SSG', keyword: '무선 이어폰', title: '무선 이어폰 A', lprice: 12000, oprice: 12000, save_pct: 0, link: ADPICK_LINK, image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
+    { id: 1, product_id: 'a3f9c2', mall: 'AFFILIATE', mall_label: 'SSG', keyword: '무선 이어폰', title: '무선 이어폰 A', lprice: 12000, oprice: 12000, save_pct: 0, link: AFFILIATE_LINK, image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
     { id: 2, product_id: '7001', mall: '쿠팡', keyword: '무선 이어폰', title: '무선 이어폰 B', lprice: 22000, oprice: 22000, save_pct: 0, link: COUPANG_LINK, image: '', collected_at: nowIso, item_id: '8001', vendor_item_id: '9001' },
     { id: 3, product_id: '7002', mall: '쿠팡', keyword: '무선 이어폰', title: '무선 이어폰 링크없음', lprice: 9900, oprice: 9900, save_pct: 0, link: '', image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
   );
   let hid = 1;
-  for (const [pid, mall, base] of [['a3f9c2', 'ADPICK', 12000], ['7001', '쿠팡', 22000], ['7002', '쿠팡', 9900]]) {
+  for (const [pid, mall, base] of [['a3f9c2', 'AFFILIATE', 12000], ['7001', '쿠팡', 22000], ['7002', '쿠팡', 9900]]) {
     for (let i = 0; i < 10; i++) db.price_history.push({ id: hid++, product_id: pid, mall, vendor_item_id: pid === '7001' ? '9001' : '', price: base + (i % 3) * 300, recorded_date: kst(9 - i), recorded_at: nowIso });
   }
   function call(query) {
@@ -220,7 +220,7 @@ const PLACEMENTS = [
     });
   }
   const escAttr = s => s.replace(/&/g, '&amp;');
-  for (const [pid, mall, link] of [['a3f9c2', 'ADPICK', ADPICK_LINK], ['7001', '쿠팡', COUPANG_LINK]]) {
+  for (const [pid, mall, link] of [['a3f9c2', 'AFFILIATE', AFFILIATE_LINK], ['7001', '쿠팡', COUPANG_LINK]]) {
     const r = await call({ __route: 'page', pid, mall });
     const t = r.text;
     ok(r.status === 200, `${mall} 상품 페이지 200`, String(r.status));

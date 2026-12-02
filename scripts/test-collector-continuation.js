@@ -31,7 +31,7 @@ function lanes(over = {}) {
     { mall: '쿠팡', stopCause: 'none', apiCalls: 0, dayUsedAfter: 3400, dayBudget: 3400, hasKey: true, refused: false,
       ...(over.coupang || {}) },
     { mall: 'TEST_MALL', stopCause: 'time', apiCalls: 244, dayUsedAfter: 1972, dayBudget: 3000, hasKey: true, refused: false,
-      ...(over.adpick || {}) }
+      ...(over.affiliate || {}) }
   ];
 }
 const decide = (over, extra = {}) => C.continuationDecision({ lanes: lanes(over), nowMs: NOON, dayEndMs: DAY_END, ...extra });
@@ -45,43 +45,43 @@ console.log('\n── 이어 붙이는 경우 ──');
 }
 {
   // 10-16 05:39 실행: 쿠팡이 실행 예산 700 에서 멈췄지만 하루 예산은 2,040/3,400.
-  const d = decide({ coupang: { stopCause: 'budget', apiCalls: 700, dayUsedAfter: 2040 }, adpick: { apiCalls: 245, dayUsedAfter: 734 } });
+  const d = decide({ coupang: { stopCause: 'budget', apiCalls: 700, dayUsedAfter: 2040 }, affiliate: { apiCalls: 245, dayUsedAfter: 734 } });
   eq('실행 예산으로 멈췄고 하루 예산이 남음 → 이어 붙인다', d.continue, true);
   eq('두 제공자 모두 열린 레인으로 센다', (d.malls || []).join(','), '쿠팡,TEST_MALL');
 }
 
 console.log('\n── 호출 총량의 천장: 하루 예산 ──');
 {
-  const d = decide({ adpick: { stopCause: 'budget', dayUsedAfter: 3000 } });
+  const d = decide({ affiliate: { stopCause: 'budget', dayUsedAfter: 3000 } });
   eq('TEST_MALL 하루 예산 소진 → 이어 붙이지 않는다', d.continue, false);
   eq('사유 nothing_left', d.reason, 'nothing_left');
 }
 {
-  const d = decide({ adpick: { stopCause: 'time', dayUsedAfter: 3001 } });
+  const d = decide({ affiliate: { stopCause: 'time', dayUsedAfter: 3001 } });
   eq('시간 종료여도 하루 예산을 넘었으면 이어 붙이지 않는다', d.continue, false);
 }
 {
-  const d = decide({ coupang: { stopCause: 'budget', apiCalls: 60, dayUsedAfter: 3400 }, adpick: { stopCause: 'none', apiCalls: 10 } });
+  const d = decide({ coupang: { stopCause: 'budget', apiCalls: 60, dayUsedAfter: 3400 }, affiliate: { stopCause: 'none', apiCalls: 10 } });
   eq('쿠팡 하루 예산 소진 + TEST_MALL 끝까지 돎 → 이어 붙이지 않는다', d.continue, false);
 }
 
 console.log('\n── 실패·차단·잠금 상실·대기 ──');
 eq('실패한 실행(exitCode 1)은 이어 붙이지 않는다', decide({}, { exitCode: 1 }).continue, false);
-eq('제공자 거절(래치) 레인은 열린 레인이 아니다', decide({ adpick: { refused: true } }).continue, false);
-eq('키 없는 레인은 열린 레인이 아니다', decide({ adpick: { hasKey: false } }).continue, false);
+eq('제공자 거절(래치) 레인은 열린 레인이 아니다', decide({ affiliate: { refused: true } }).continue, false);
+eq('키 없는 레인은 열린 레인이 아니다', decide({ affiliate: { hasKey: false } }).continue, false);
 ['pending', 'blocked', 'lock_lost', 'noKeys', '', 'none'].forEach(s => {
-  eq(`종료 사유 '${s}' → 이어 붙이지 않는다 (다음 예약 칸 몫)`, decide({ adpick: { stopCause: s } }).continue, false);
+  eq(`종료 사유 '${s}' → 이어 붙이지 않는다 (다음 예약 칸 몫)`, decide({ affiliate: { stopCause: s } }).continue, false);
 });
 
 console.log('\n── 헛도는 사슬 끊기 ──');
 {
-  const d = decide({ adpick: { apiCalls: 0 } });
+  const d = decide({ affiliate: { apiCalls: 0 } });
   eq('이번 실행 외부 호출 0회 → 이어 붙이지 않는다', d.continue, false);
   eq('사유 no_progress', d.reason, 'no_progress');
 }
 {
   // 자정 2분 전 마감 창 안에서 바로 떠서 호출 없이 끝난 실행 — 사슬이 여기서 끊겨야 한다.
-  const d = C.continuationDecision({ lanes: lanes({ adpick: { apiCalls: 0, stopCause: 'time' } }), nowMs: DAY_END - 60000, dayEndMs: DAY_END });
+  const d = C.continuationDecision({ lanes: lanes({ affiliate: { apiCalls: 0, stopCause: 'time' } }), nowMs: DAY_END - 60000, dayEndMs: DAY_END });
   eq('마감이 이미 지난 실행(호출 0)은 이어 붙이지 않는다', d.continue, false);
 }
 eq('레인 정보가 없으면 이어 붙이지 않는다', C.continuationDecision({ nowMs: NOON, dayEndMs: DAY_END }).continue, false);

@@ -31,7 +31,7 @@ pass(shop.isChannelCanaryProduct(tagged), 'tagged search item classified as tran
 pass(!shop.isChannelCanaryProduct(legacy), 'legacy item not classified as canary');
 pass(!shop.recordableNonCanary(tagged), 'tagged canary cannot be persisted as a product');
 pass(shop.recordableNonCanary(legacy), 'legacy item remains recordable');
-pass(shop.recordableNonCanary({ mall: 'TEST_MALL', link: 'https://biz.adpick.co.kr/r123', _source: 'api' }),
+pass(shop.recordableNonCanary({ mall: 'TEST_MALL', link: 'https://affiliate.example.com/r123', _source: 'api' }),
   'TEST_MALL remains recordable in a channel canary');
 
 (async () => {

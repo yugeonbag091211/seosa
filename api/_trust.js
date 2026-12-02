@@ -395,15 +395,15 @@ async function attachTrust(items, opts = {}) {
     /*
      * ★ 출처는 항목별로 본다. 배치 하나로 뭉뚱그리면 안 된다.
      *
-     *   searchAll 은 쿠팡 + ADPICK 을 한 배열로 합쳐서 주는데, opts.source 에는
+     *   searchAll 은 쿠팡 + 제휴몰 을 한 배열로 합쳐서 주는데, opts.source 에는
      *   쿠팡의 from 만 들어온다(_shop.searchAll 의 `from: coupang.from`). 두 소스는
-     *   서로 독립적으로 성공·차단되므로 그 값이 ADPICK 항목의 실제 출처와 어긋난다.
+     *   서로 독립적으로 성공·차단되므로 그 값이 제휴몰 항목의 실제 출처와 어긋난다.
      *
      *   어긋나면 사용자에게 사실이 아닌 말을 한다 — 이 모듈이 막으려는 바로 그것이다.
-     *     쿠팡 api + ADPICK stale-cache → ADPICK 카드가 age=0 으로 강제되어
+     *     쿠팡 api + 제휴몰 stale-cache → 제휴몰 카드가 age=0 으로 강제되어
      *                                    "방금 쇼핑몰에서 확인한 가격입니다" 라고 말한다.
-     *                                    실제로는 최대 48시간(_adpick.STALE_MAX_MS) 전 값이다.
-     *     쿠팡 stale-cache + ADPICK api → 방금 받아온 ADPICK 가격을 STALE 로 깎아
+     *                                    실제로는 최대 48시간(제거된 제휴 모듈) 전 값이다.
+     *     쿠팡 stale-cache + 제휴몰 api → 방금 받아온 제휴몰 가격을 STALE 로 깎아
      *                                    "응답을 받지 못해 마지막 저장값" 이라고 말한다.
      *
      *   저장 경로(_shop.saveProducts)는 이미 항목별 _source 로 판정한다. 표시 경로도

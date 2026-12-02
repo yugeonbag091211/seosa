@@ -280,9 +280,9 @@ function reset(rows, external) { db.hotdeals = rows || []; db.external_hotdeals 
   section('6) 같은 상품은 한 카드');
   reset([
     deal({ group_key: 'G1', is_primary: true, group_size: 3, hot_score: 90,
-      group_lowest_price: 9000, group_lowest_mall: 'ADPICK',
+      group_lowest_price: 9000, group_lowest_mall: 'AFFILIATE',
       group_offers: [
-        { mall: 'ADPICK', price: 9000, url: 'https://ad/1', status: 'GOOD_DEAL', productId: 'x' },
+        { mall: 'AFFILIATE', price: 9000, url: 'https://ad/1', status: 'GOOD_DEAL', productId: 'x' },
         { mall: '쿠팡', price: 10000, url: 'https://link.coupang.com/a/1', status: 'VERIFIED_HOT', productId: 'pid1' }
       ] }),
     deal({ group_key: 'G1', is_primary: false, group_size: 3, hot_score: 88 }),
@@ -297,7 +297,7 @@ function reset(rows, external) { db.hotdeals = rows || []; db.external_hotdeals 
     ok(!!g1, 'G1 대표 카드가 남는다');
     eq(g1.offerCount, 3, '군집 크기를 알려 준다');
     eq(g1.lowestPrice, 9000, '현재 최저가');
-    eq(g1.lowestMall, 'ADPICK', '최저가 몰');
+    eq(g1.lowestMall, 'AFFILIATE', '최저가 몰');
     eq(g1.isLowest, false, '내가 최저가가 아니라고 사실대로 말한다');
     eq(g1.otherOfferCount, 1, '다른 판매처 개수 (자기 자신 제외)');
   }
@@ -400,9 +400,9 @@ function reset(rows, external) { db.hotdeals = rows || []; db.external_hotdeals 
   missingColumns = [];
 
   section('12) 상세');
-  reset([deal({ group_key: 'G', group_size: 2, group_lowest_price: 9000, group_lowest_mall: 'ADPICK',
+  reset([deal({ group_key: 'G', group_size: 2, group_lowest_price: 9000, group_lowest_mall: 'AFFILIATE',
     group_offers: [
-      { mall: 'ADPICK', price: 9000, url: 'https://ad/1', status: 'GOOD_DEAL', productId: 'x' },
+      { mall: 'AFFILIATE', price: 9000, url: 'https://ad/1', status: 'GOOD_DEAL', productId: 'x' },
       { mall: '쿠팡', price: 10000, url: 'https://link.coupang.com/a/1', status: 'VERIFIED_HOT', productId: 'pid1' }
     ] })]);
   {
@@ -414,7 +414,7 @@ function reset(rows, external) { db.hotdeals = rows || []; db.external_hotdeals 
       ok(Object.prototype.hasOwnProperty.call(d, k), `상세 필드 ${k} 유지`);
     });
     eq(d.otherOffers.length, 1, '다른 판매처 (자기 자신 제외)');
-    eq(d.otherOffers[0].mall, 'ADPICK', '다른 판매처의 몰');
+    eq(d.otherOffers[0].mall, 'AFFILIATE', '다른 판매처의 몰');
     eq(d.otherOffers[0].price, 9000, '다른 판매처의 값');
     eq(d.signals.priceDropPercent, 16.7, '상세에도 신호가 있다');
     eq((await call({ id: '999' })).status, 404, '없는 id 는 404');

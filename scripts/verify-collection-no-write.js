@@ -17,7 +17,7 @@
  *   node scripts/verify-collection-no-write.js
  *
  * 픽스처 product_id 는 전부 "<mall>-p<n>" 꼴이라 like 로 한 번에 잡힌다.
- * 운영 데이터의 product_id 는 쿠팡=숫자, ADPICK=sha256 hex 라 절대 겹치지 않는다.
+ * 운영 데이터의 product_id 는 쿠팡=숫자, 제휴몰=sha256 hex 라 절대 겹치지 않는다.
  */
 'use strict';
 
@@ -25,7 +25,7 @@ require('./_env.js');
 
 const supabase = require('../api/_supabase');
 
-const LIKE = 'product_id.like.ADPICK-p%,product_id.like.쿠팡-p%';
+const LIKE = 'product_id.like.AFFILIATE-p%,product_id.like.쿠팡-p%';
 
 (async () => {
   const [{ data: prods, error: e1 }, { data: hist, error: e2 }] = await Promise.all([

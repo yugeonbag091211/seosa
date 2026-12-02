@@ -153,7 +153,7 @@ function fakeClient(rows) {
     enrich: async (_d, changed) => { assert.equal(changed[0].image_url, ''); changed[0].metadata.imageLookup = { outcome: 'no-safe-candidate' }; } });
   assert.equal(probedToken, 0, 'a search_img.php token is not even probed');
   assert.equal(s5.before.deadImage, 1); assert.equal(s5.deadCleared, 1);
-  assert.equal(tokenClient.updates[0].patch.metadata.imageDeadReason, 'ephemeral-adpick');
+  assert.equal(tokenClient.updates[0].patch.metadata.imageDeadReason, 'ephemeral-affiliate');
 
   // 6) dry-run — 사진을 열어 보지 않는다. 판정 없는 사진을 «죽음» 으로 세지 않는다(운영 dry-run 이 86 으로 찍었다)
   const dryClient = fakeClient([rows[1], tokenRow, rows[0]]);

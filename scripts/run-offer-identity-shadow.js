@@ -231,7 +231,7 @@ async function loadOffers(db, opts) {
       // 짧고 안정적인 키. products 의 logical key 와 1:1 이다.
       key: `${r.mall}|${r.product_id}`,
       title: r.title,
-      // 화면 표시 이름이 다르면 다른 판매처다 (ADPICK/SSG ≠ ADPICK/롯데홈쇼핑).
+      // 화면 표시 이름이 다르면 다른 판매처다 (제휴몰/SSG ≠ 제휴몰/롯데홈쇼핑).
       mall: r.mall_label ? `${r.mall}/${r.mall_label}` : r.mall,
       // products 의 실제 열 값을 그대로 보존한다 (shadow 행이 products 를 가리켜야 하므로).
       productId: r.product_id,

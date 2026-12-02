@@ -4,7 +4,7 @@
  *
  * ── 무엇이 실제이고 무엇이 아닌가 ──────────────────────────────────
  *
- *   실제: LLM 공급자 호출, 쿠팡·ADPICK 검색 호출, DB «읽기», api/ai.js 핸들러 전체
+ *   실제: LLM 공급자 호출, 쿠팡·제휴몰 검색 호출, DB «읽기», api/ai.js 핸들러 전체
  *   막음: DB 쓰기 전부 (api/_supabase.js 읽기 전용 가드 — SEOSA_DB_READONLY=1 없이는 실행하지 않는다)
  *
  * 그래서 Preview 배포·SSO 없이도 실호출 검증을 할 수 있다. 네트워크로 Vercel 에 가지 않고
@@ -38,7 +38,7 @@ const only = arg('only', '');
 const requireLiveSearch = argv.includes('--require-live-search');
 const askOne = arg('ask', '');
 const outFile = arg('out', '');
-/* 호출 사이 간격(ms) — ADPICK·쿠팡 분당 제한 때문에 붙여 던지면 두 번째부터 검색이 SKIP 된다(실측). */
+/* 호출 사이 간격(ms) — 제휴몰·쿠팡 분당 제한 때문에 붙여 던지면 두 번째부터 검색이 SKIP 된다(실측). */
 const DELAY = Number(arg('delay', 7500));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -230,7 +230,7 @@ async function runTurns(c) {
   } else cases = Object.keys(SUITES).reduce((all, k) => all.concat(SUITES[k]), []);
 
   /*
-   * 호출 사이를 띄운다 — ADPICK 은 분당 간격 제한이 있고(api/_adpick.js), 쿠팡은 분당 창이 있다.
+   * 호출 사이를 띄운다 — 제휴몰 은 분당 간격 제한이 있고(제거된 제휴 모듈), 쿠팡은 분당 창이 있다.
    * 붙여서 던지면 두 번째 질문부터 검색이 SKIP 되어 "검색 실패" 만 검증하게 된다(실측).
    */
   let first = true;

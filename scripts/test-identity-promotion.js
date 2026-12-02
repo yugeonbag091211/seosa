@@ -184,36 +184,36 @@ function freshIdentity(title, key, mall, productId, vendorItemId) {
   ok(P.canonicalKeyOf(promoteA.canonicalIdentity) === promoteA.canonicalKey, 'canonical key is stable');
 
   /* Bare TEST_MALL is an affiliate source with unknown underlying merchant. It must never auto-promote. */
-  const bareAdpickVsLabeled = [
+  const bareAffiliateVsLabeled = [
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u1', 'TEST_MALL', 'u1', ''),
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u2', 'TEST_MALL/Hmall', 'u2', '')
   ];
   const unknownMerchantHeld = P.evaluateGroup({
     run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2, confidence_tier: 'A' },
-    members: bareAdpickVsLabeled, observedRuns: 1, minRuns: 1
+    members: bareAffiliateVsLabeled, observedRuns: 1, minRuns: 1
   });
   ok(unknownMerchantHeld.decision === 'HOLD' && unknownMerchantHeld.reasonCodes.includes('HOLD_UNKNOWN_MERCHANT')
     && unknownMerchantHeld.merchantCount === 1 && unknownMerchantHeld.unknownMerchantCount === 1,
   'bare TEST_MALL cannot satisfy promotion cross-merchant evidence');
 
-  const bareAdpickVsKnown = [
+  const bareAffiliateVsKnown = [
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u3', 'TEST_MALL', 'u3', ''),
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'KNOWN|u4', 'KNOWN_MERCHANT', 'u4', '')
   ];
   const unknownSourceHeld = P.evaluateGroup({
     run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2, confidence_tier: 'A' },
-    members: bareAdpickVsKnown, observedRuns: 1, minRuns: 1
+    members: bareAffiliateVsKnown, observedRuns: 1, minRuns: 1
   });
   ok(unknownSourceHeld.decision === 'HOLD' && unknownSourceHeld.reasonCodes.includes('HOLD_UNKNOWN_MERCHANT'),
   'bare TEST_MALL plus a known external merchant stays HOLD');
 
-  const explicitAdpickMerchants = [
+  const explicitAffiliateMerchants = [
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u5', 'TEST_MALL/Hmall', 'u5', ''),
     freshIdentity('Samsung Galaxy Buds3 Pro SM-R630 White 4006381333931 new', 'TEST_MALL|u6', 'TEST_MALL/Lotte', 'u6', '')
   ];
   const explicitMerchantsPromote = P.evaluateGroup({
     run: { status: 'completed' }, group: { member_count: 2, merchant_count: 2, confidence_tier: 'A' },
-    members: explicitAdpickMerchants, observedRuns: 1, minRuns: 1
+    members: explicitAffiliateMerchants, observedRuns: 1, minRuns: 1
   });
   ok(explicitMerchantsPromote.decision === 'PROMOTE' && explicitMerchantsPromote.merchantCount === 2,
   'two labeled TEST_MALL merchants remain promotable');

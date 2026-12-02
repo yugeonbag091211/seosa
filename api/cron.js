@@ -88,7 +88,7 @@ const DISPATCH_WORKFLOW = 'volatile-prices.yml';
  * 수집기가 "이미 저장된 상품"만 되찾으므로 가격 기록이 얕게 남는다.
  *
  * 상위 검색어 몇 개를 매일 한 번씩 새로 받아 두면 홈 셀렉션·가격 기록이
- * 수요 쪽으로 자란다. 호출은 키워드당 쿠팡 1회 + ADPICK 1회 — 하루 최대
+ * 수요 쪽으로 자란다. 호출은 키워드당 쿠팡 1회 + 제휴몰 1회 — 하루 최대
  * DEMAND_SEED_MAX(6)종이라 비용 증가는 무시할 수준이다.
  *
  * search_stats 는 사람이 친 말이라 소음이 섞인다(오타·내부 점검용 문자열).
@@ -312,7 +312,7 @@ module.exports = Object.assign(async function handler(req, res) {
  *  한 칸 둔다 — 두 스케줄러가 서로의 백업이 된다.
  *
  *  ★ 여기서 수집을 돌리지 않는다. Vercel 함수 상한은 60초이고 재확인은
- *    판매처 최소 호출 간격(쿠팡 6초/ADPICK 12초) 때문에 수 분이 걸린다.
+ *    판매처 최소 호출 간격(쿠팡 6초/제휴몰 12초) 때문에 수 분이 걸린다.
  *    그래서 GitHub Actions 에 workflow_dispatch 만 보낸다 — dispatch 는
  *    schedule 과 달리 큐에 앉지 않고 즉시 실행된다.
  *

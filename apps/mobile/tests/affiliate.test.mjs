@@ -8,10 +8,10 @@ import { purchaseTarget } from '../lib/affiliate.ts';
 import { toSavedItem, restoreSaved } from '../lib/savedModel.ts';
 
 /*
- * Pre-release check «Coupang / ADPICK affiliate link use in native mobile app».
+ * Pre-release check «Coupang / 제휴몰 affiliate link use in native mobile app».
  *
  * These tests prove only what the code does to the URL: nothing. Whether Coupang Partners and
- * ADPICK allow their links in a native app is a policy question these tests cannot answer —
+ * 제휴몰 allow their links in a native app is a policy question these tests cannot answer —
  * docs/STORE_READINESS.md keeps it open until the partners confirm.
  *
  * The samples have the shape of real server links (same hosts, same parameter names);
@@ -25,10 +25,10 @@ const SAMPLES = [
   'https://link.coupang.com/re/AFFSDP?lptag=AF0000000&pageKey=8082654809&itemId=20000000000&vendorItemId=95768196637&traceid=V0-153-0000000000000000&requestid=20260930120000000000000000&token=31850C%7CGM',
   // Coupang Partners short link
   'https://link.coupang.com/a/abcdEFGH12',
-  // ADPICK commission link
-  'https://biz.adpick.co.kr/r0000000',
-  // ADPICK tracked link with query and fragment
-  'https://adpick.co.kr/?ac=link&ad=00000&aff=0000&subid=seosa-app#m',
+  // 제휴몰 commission link
+  'https://affiliate.example.com/r0000000',
+  // 제휴몰 tracked link with query and fragment
+  'https://affiliate.co.kr/?ac=link&ad=00000&aff=0000&subid=seosa-app#m',
 ];
 
 const row = link => ({ title: 'T', lprice: 1000, mall: '쿠팡', productId: '1', vendorItemId: '2', link });
@@ -87,7 +87,7 @@ test('no app code builds, rewrites or wraps affiliate URLs', () => {
     const s = fs.readFileSync(f, 'utf8');
     const rel = path.relative(ROOT, f);
     // Building partner URLs or adding tracking parameters in the app would change attribution.
-    if (/lptag=|subid=|AFFSDP|link\.coupang\.com|adpick\.co\.kr/i.test(s)) offenders.push(`${rel}: partner URL literal`);
+    if (/lptag=|subid=|AFFSDP|link\.coupang\.com|affiliate\.co\.kr/i.test(s)) offenders.push(`${rel}: partner URL literal`);
     // A relay/redirect in front of the link (…/go?url=, /out?, /redirect) — the web avoids this on purpose.
     if (/[/?&](go|out|redirect|r)\?(url|u|to)=/i.test(s) || /\/redirect\b/i.test(s)) offenders.push(`${rel}: redirect pattern`);
     if (/encodeURIComponent\([^)]*\blink\b/.test(s)) offenders.push(`${rel}: link re-encoded`);

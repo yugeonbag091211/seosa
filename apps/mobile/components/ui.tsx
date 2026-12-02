@@ -75,7 +75,7 @@ export function ErrorState({ error, onRetry, style }: { error: unknown; onRetry?
   );
 }
 
-/** Required wherever a purchase link is reachable (web .aff-note — ADPICK approval, 공정위 표시). */
+/** Required wherever a purchase link is reachable (web .aff-note — 제휴몰 approval, 공정위 표시). */
 export function AffiliateNote({ style }: { style?: ViewStyle }) {
   return (
     <View style={[styles.note, style]}>

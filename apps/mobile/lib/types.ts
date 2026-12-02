@@ -6,9 +6,9 @@
 
 /**
  * The key that identifies a sellable unit. All three parts matter:
- *   productId     — the product page (Coupang) or a hash of the commission link (ADPICK)
- *   mall          — backend mall id ('쿠팡' | 'ADPICK' | legacy). Never the display label.
- *   vendorItemId  — the option actually sold (Coupang). Always '' for ADPICK.
+ *   productId     — the product page (Coupang) or a hash of the commission link (제휴몰)
+ *   mall          — backend mall id ('쿠팡' | '제휴몰' | legacy). Never the display label.
+ *   vendorItemId  — the option actually sold (Coupang). Always '' for 제휴몰.
  * Coupang packs different options under one productId, so dropping vendorItemId mixes their prices.
  */
 export type ProductIdentity = {
@@ -24,7 +24,7 @@ export type Trust = { level: string; label: string; reasons: TrustReason[] };
 export type Product = ProductIdentity & {
   title: string;
   price: number;
-  /** Display name of the mall (ADPICK rows carry the partner mall name here). */
+  /** Display name of the mall (제휴몰 rows carry the partner mall name here). */
   mallLabel: string;
   image: string;
   /** Affiliate URL exactly as the server gave it. Opened as-is, never rebuilt. */

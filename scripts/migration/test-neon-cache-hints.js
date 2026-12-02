@@ -30,7 +30,7 @@ async function main() {
     const Collector = require('../../scripts/collect-all-prices');
     console.log = log;
 
-    for (const mall of ['쿠팡', 'ADPICK']) {
+    for (const mall of ['쿠팡', 'AFFILIATE']) {
       console.log(`\n[${mall}]`);
       // 찾는 상품: 그 몰의 products 전체 ID
       const ids = [];
@@ -61,7 +61,7 @@ async function main() {
       }
       // 응답 크기 비교: 예전은 (keyword, items) 전체, 새것은 결과 JSON 한 덩이
       const rpcText = await conn.query('select octet_length(public.search_cache_hints($1, $2)::text)::bigint b', [mall, [...want]]);
-      const legacyText = await conn.query(`select coalesce(sum(octet_length(keyword) + octet_length(items::text)),0)::bigint b from ${mall === 'ADPICK' ? 'adpick_search_cache' : 'coupang_search_cache'}`);
+      const legacyText = await conn.query(`select coalesce(sum(octet_length(keyword) + octet_length(items::text)),0)::bigint b from ${mall === 'AFFILIATE' ? 'affiliate_search_cache' : 'coupang_search_cache'}`);
       console.log(`       전송: 예전 ${(Number(legacyText.rows[0].b) / 1048576).toFixed(1)}MB → 새것 ${(Number(rpcText.rows[0].b) / 1024).toFixed(1)}KB · 시간 예전 ${legacy.ms}ms / 새것 ${viaRpc.ms}ms`);
     }
   } finally {

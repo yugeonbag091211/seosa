@@ -82,7 +82,7 @@ function group(arr, keyOf) {
 
   const today = kstToday();
   const pKey = r => `${r.product_id}|${r.mall}`;
-  /** 옵션까지 포함한 이력 계열 키. 쿠팡은 vid 로 갈리고 ADPICK 은 vid 가 ''. */
+  /** 옵션까지 포함한 이력 계열 키. 쿠팡은 vid 로 갈리고 제휴몰 은 vid 가 ''. */
   const sKey = r => `${r.product_id}|${r.mall}|${r.vendor_item_id || ''}`;
 
   const histByPidMall = group(H, pKey);

@@ -126,13 +126,13 @@ for(let k=0;k<handlerCats.length;k++){
  for(let j=0;j<10;j++){
   const lo=5+j*2+k,hi=lo+4,p=(lo+2)*10000;
   fixturePrices.push({cat,lo,hi,p});
-  H.addProduct({pid:'P3600-'+k+'-'+j,vid:'V3600-'+k+'-'+j,mall:'ADPICK',
+  H.addProduct({pid:'P3600-'+k+'-'+j,vid:'V3600-'+k+'-'+j,mall:'AFFILIATE',
    title:'테스트브랜드 '+cat+' '+(k+1)+'시리즈 '+(j+1)+'형',
    price:p,keys:[cat,cat.replace(/\s+/g,'')],history:[[0,p],[1,p]]});
  }
  // Real Production trap replicated: apparel with the literal search keyword
  if(cat==='헤드셋'||cat==='헤드폰')H.addProduct({
-  pid:'P3600-TRAP-'+k,vid:'V3600-TRAP-'+k,mall:'ADPICK',
+  pid:'P3600-TRAP-'+k,vid:'V3600-TRAP-'+k,mall:'AFFILIATE',
   title:cat+' 인기 스트릿 패션 라운드넥 반팔 티셔츠',
   price:55080,keys:[cat],history:[[0,55080]]});
 }

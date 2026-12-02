@@ -301,9 +301,9 @@ async function collect(out, since) {
   /*
    * ── 부분 커버리지 ─────────────────────────────────────────────────
    *
-   * ADPICK 만 연결됐는데 그 매출만 합쳐 놓고 "SEOSA GMV = 50만원" 이라고
-   * 하면 거짓이다. 쿠팡이 우리 트래픽의 대부분인데 그쪽 전환을 못 세고
-   * 있으므로, 그 합계는 «전체 GMV» 가 아니라 «측정된 일부» 다.
+   * 제휴사 하나만 연결됐는데 그 매출만 합쳐 놓고 "SEOSA GMV = 50만원" 이라고
+   * 하면 거짓이다. 연결 안 된 제휴사의 전환을 못 세고 있다면 그 합계는
+   * «전체 GMV» 가 아니라 «측정된 일부» 다.
    *
    *   measuredConfirmedGmv  지금 셀 수 있는 만큼의 확정 매출
    *   gmv                   모든 활성 provider 가 연결됐을 때만 숫자
@@ -375,15 +375,6 @@ async function attachPartnerChannelDaily(out, since) {
  */
 function conversionCoverage() {
   const byProvider = {};
-
-  /*
-   * ADPICK — 공식 계약 확인 + 엔드포인트 probe 로 존재 확인(2026-09-07).
-   * 다만 성과추적 API 는 IP whitelist 가 필수이고 현재 실행 환경은 출구 IP 가
-   * 고정되지 않는다. 그래서 «연결됨» 이 아니라 blocked 다.
-   */
-  byProvider.adpick = process.env.ADPICK_API_KEY
-    ? (process.env.ADPICK_CONVERSION_WHITELISTED === '1' ? 'connected' : 'blocked')
-    : 'inactive';
 
   /*
    * 쿠팡 — 2026-09-07 read-only probe 에서 orders 는 200/rCode 0 이지만 0건이라

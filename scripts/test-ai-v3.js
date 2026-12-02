@@ -7,7 +7,7 @@ const items = [
   { productId: 'lap1', title: 'LG 그램 노트북 15인치', lprice: 720000, shippingFee: 0, mall: '쿠팡', link: 'https://example.com/lap1', _source: 'api' },
   { productId: 'lap2', title: 'LG 그램 노트북 충전기', lprice: 25000, shippingFee: 0, mall: '쿠팡', link: 'https://example.com/lap2', _source: 'api' },
   { productId: 'lap3', title: 'LG 그램 노트북 16인치', lprice: 810000, shippingFee: 0, mall: '쿠팡', link: 'https://example.com/lap3', _source: 'api' },
-  { productId: 'lap4', title: '삼성 갤럭시북 노트북', lprice: 760000, shippingFee: 0, mall: 'ADPICK', link: 'https://example.com/lap4', _source: 'cache' },
+  { productId: 'lap4', title: '삼성 갤럭시북 노트북', lprice: 760000, shippingFee: 0, mall: 'AFFILIATE', link: 'https://example.com/lap4', _source: 'cache' },
   { productId: 'tab1', title: 'Apple iPad 태블릿', lprice: 480000, shippingFee: 0, mall: '쿠팡', link: 'https://example.com/tab1', _source: 'api' },
   { productId: 'bad', title: '노트북 노트북', lprice: 5000, mall: '쿠팡', link: 'javascript:alert(1)' },
   { productId: 'noShip', title: 'ASUS 노트북', lprice: 600000, mall: '쿠팡', link: 'https://example.com/noShip', _source: 'cache' },
@@ -41,7 +41,7 @@ function makeRes(){
   });
   await test('excluded vendor and merchant filter',()=>{
     const plan=core.sanitizePlan({query:'노트북',category:'노트북',exclusions:['삼성'],mallOnly:'쿠팡'}, {}, '노트북 삼성 빼고 쿠팡에서');
-    assert(!core.validateCandidates(plan,items).accepted.some(x=>x.id==='ADPICK:lap4'));
+    assert(!core.validateCandidates(plan,items).accepted.some(x=>x.id==='AFFILIATE:lap4'));
   });
   await test('model hallucination cannot add invented ID to cards',()=>{
     const plan={mode:'recommend'};
@@ -137,7 +137,7 @@ function makeRes(){
     const out=await core.createEngine({
       planModel:async()=>({mode:'recommend',query:'',category:'',maxPrice:null,exclusions:[],mallOnly:''}),
       searchProducts:async()=>items,
-      decideModel:async()=>({productIds:['쿠팡:lap1','ADPICK:lap4']})
+      decideModel:async()=>({productIds:['쿠팡:lap1','AFFILIATE:lap4']})
     },{message:'그중에서 어떤 게 나아?',state:{lastQuery:'노트북',category:'노트북',maxPrice:800000,exclusions:['삼성'],mallOnly:''}});
     assert.equal(out.state.lastQuery,'노트북');
     assert.equal(out.state.maxPrice,800000);

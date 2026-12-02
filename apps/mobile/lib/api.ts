@@ -5,7 +5,7 @@ import type { AiAnswer, CommunityDeal, HomeFeed, PriceHistory, PricePoint, Produ
  * SEOSA API client. Pure (no React Native import) so node tests drive it with a fake fetch.
  *
  * It calls exactly the endpoints the web calls, with the same parameters:
- *   GET  /api/search?keyword=                     검색 (쿠팡·ADPICK, 서버 캐시)
+ *   GET  /api/search?keyword=                     검색 (쿠팡·제휴몰, 서버 캐시)
  *   GET  /api/history?productId=&mall=&vendorItemId=&deal=1   가격 이력 + 서버 판정
  *   GET  /api/hotdeals?view=today-drop&limit=60   오늘 가격 하락 (웹 홈과 같은 목록)
  *   GET  /api/hotdeals?view=external&limit=60     커뮤니티 발견 핫딜 (웹 홈과 같은 목록)
@@ -82,7 +82,7 @@ export function isRetryable(error: unknown): boolean {
 }
 
 export const TIMEOUTS = {
-  search: 25_000,   // Coupang + ADPICK + DB write on a cache miss
+  search: 25_000,   // Coupang + AFFILIATE + DB write on a cache miss
   history: 15_000,
   drops: 15_000,    // cold miss measured ~6 s
   init: 20_000,     // cold miss measured 13–14.5 s (2026-09-28); edge-cached for 5 min otherwise

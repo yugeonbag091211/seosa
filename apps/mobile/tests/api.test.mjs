@@ -86,7 +86,7 @@ test('history: option-level query exactly like the web modal', async () => {
   assert.equal(h.points.length, 1);
   assert.equal(h.deal.label, '보통');
 
-  await api.history({ productId: 'h', mall: 'ADPICK', vendorItemId: '' });
+  await api.history({ productId: 'h', mall: 'AFFILIATE', vendorItemId: '' });
   assert.equal(f.calls[1].url.searchParams.has('vendorItemId'), false);
 });
 
@@ -107,11 +107,11 @@ test('today drops: the web home query', async () => {
 
 test('history batch sends option keys', async () => {
   const f = fake(() => ({ body: { '1|쿠팡|2': [{ date: '2026-09-29', price: 900 }] } }));
-  const m = await createApi({ baseUrl: 'https://seosa.ai.kr', fetchImpl: f.impl }).historyBatch(['1|쿠팡|2', '1|쿠팡|2', 'h|ADPICK']);
+  const m = await createApi({ baseUrl: 'https://seosa.ai.kr', fetchImpl: f.impl }).historyBatch(['1|쿠팡|2', '1|쿠팡|2', 'h|AFFILIATE']);
   assert.equal(f.calls[0].url.pathname, '/api/history-batch');
-  assert.deepEqual(JSON.parse(f.calls[0].url.searchParams.get('keys')), ['1|쿠팡|2', 'h|ADPICK']);
+  assert.deepEqual(JSON.parse(f.calls[0].url.searchParams.get('keys')), ['1|쿠팡|2', 'h|AFFILIATE']);
   assert.equal(m['1|쿠팡|2'][0].price, 900);
-  assert.deepEqual(m['h|ADPICK'], []);
+  assert.deepEqual(m['h|AFFILIATE'], []);
 });
 
 test('auth: two steps, token returned, code never echoed', async () => {

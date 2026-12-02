@@ -105,7 +105,7 @@ const NEW_MIGRATIONS = [
   '2026-08-24-payment-pending-and-auth-attempts.sql',
   '2026-08-24-price-drop-top-orphan-policy.sql',
   '2026-08-25-analytics.sql',
-  '2026-09-05-adpick-api-calls.sql',
+  '2026-09-05-affiliate-api-calls.sql',
   '2026-09-12-external-hotdeals.sql',
   /*
    * 2026-09-19: 함수는 이미 운영에 있고 파일만 뒤늦게 들어왔다 (2026-09-20 감사).

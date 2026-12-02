@@ -701,7 +701,7 @@ var Fmt = {
    *         lptag · lptag 없음 · /re/PCS… · 상품 페이지 원본 URL 은 막는다.
    *         항목이 옵션(vendorItemId)을 알면 링크의 옵션과 같아야 한다 —
    *         «가격은 A 옵션, 링크는 B 옵션» 이 되지 않게.
-   *   ADPICK commissionlink 는 그대로. 그 밖의 호스트는 스킴만 본다.
+   *   제휴몰 commissionlink 는 그대로. 그 밖의 호스트는 스킴만 본다.
    * 막히면 '' — 화면은 «링크 없음» 으로 그린다. 원본 URL 로 되살리지 않는다.
    */
   buyUrl: function(link, it) {
@@ -1205,7 +1205,7 @@ var Skeleton = {
  *  [7-2] MallBrand — 몰 이름을 보여주는 유일한 통로
  *
  *  검색 카드·비교표·위시리스트·최근 본 상품이 각자 몰 이름을 그려 왔는데,
- *  ADPICK cp_name(예: '오늘의집', 'SSG')이 들어오면서 네 곳을 따로 손봐야
+ *  제휴몰 cp_name(예: '오늘의집', 'SSG')이 들어오면서 네 곳을 따로 손봐야
  *  했다. 그 반복을 없애려고 렌더링을 이 한 곳으로 모은다.
  *
  *  ★ mall(백엔드 raw 식별자)은 여기서 색상 판단에 절대 쓰지 않는다.
@@ -1261,10 +1261,10 @@ var MallBrand = {
    * 몰 표시 컴포넌트. 검색 카드/썸네일 배지, 비교표, 위시리스트, 최근 본
    * 상품이 전부 이 함수 하나만 호출한다.
    *
-   * @param {string} mall       백엔드 raw 식별자(예: 'ADPICK', '쿠팡'). 색상
+   * @param {string} mall       백엔드 raw 식별자(예: '제휴몰', '쿠팡'). 색상
    *                            판단에는 쓰이지 않고, mallLabel이 없을 때의
    *                            폴백 표시값으로만 쓰인다.
-   * @param {string} mallLabel  사용자에게 보여줄 실제 몰 이름(ADPICK은 cp_name
+   * @param {string} mallLabel  사용자에게 보여줄 실제 몰 이름(제휴몰은 cp_name
    *                            기반, 예: '오늘의집'). 있으면 항상 이 값을 보여준다.
    * @param {object} [opts]
    *   variant  'chip'(기본 — 점 + 텍스트, 카드/비교표/위시/최근본) |
@@ -1278,7 +1278,7 @@ var MallBrand = {
     var color = MallBrand.colorOf(label);
     // 로고 이미지 자산이 아직 없어(2026-08-27 기준) 텍스트로만 그린다.
     // 색이 확인되면 인라인 style로 얹는다 — 기존 클래스 색을 항상 덮어써야
-    // 하므로(예: ADPICK 공통색보다 우선), specificity 싸움 없이 인라인이 낫다.
+    // 하므로(예: 제휴몰 공통색보다 우선), specificity 싸움 없이 인라인이 낫다.
     if (variant === 'pill') {
       /*
        * 예전엔 확인된 색을 텍스트 전체에 칠했다(예: 쿠팡 배지 전체가 빨강,
@@ -1557,10 +1557,10 @@ var Card = {
     // data-pid: Card.read 가 이 카드의 상품을 정확히 되찾기 위한 값.
     // 없으면 같은 이름·같은 몰의 다른 상품과 캐시 키가 겹쳐 링크가 뒤바뀐다.
     //
-    // data-mall: 화면에 찍히는 .mall-line 텍스트(m.name)는 ADPICK 상품이면
+    // data-mall: 화면에 찍히는 .mall-line 텍스트(m.name)는 제휴몰 상품이면
     // cp_name 기반 표시 이름(예: '알리', 'SSG')일 수 있어 몰마다 문자열이 다르다.
     // 반면 상품 식별(AppState.products 조회, /api/history 재조회)에는 항상
-    // 저장된 raw mall('ADPICK' 등)이 필요하다. 표시 이름과 raw mall이 같은
+    // 저장된 raw mall('제휴몰' 등)이 필요하다. 표시 이름과 raw mall이 같은
     // 값이라는 전제가 깨지므로(2026-08-26), 이 둘을 분리해 raw 값을 attribute로
     // 따로 심어 둔다 — Card.read가 이 값으로 되찾는다.
     return '<div class="card" data-glyph="' + glyph + '"'
@@ -1616,7 +1616,7 @@ var Card = {
     if (!card) return null;
     var title = Fmt.textOf(card.querySelector('.p-title'));
     // 식별자는 반드시 raw mall(data-mall)을 쓴다. .mall-line 텍스트는 표시용
-    // 이름(ADPICK은 cp_name 기반)이라 그걸로 조회하면 어긋난다(위 Card.html 주석 참고).
+    // 이름(제휴몰은 cp_name 기반)이라 그걸로 조회하면 어긋난다(위 Card.html 주석 참고).
     // data-mall이 없는 옛 카드(캐시된 페이지 등)에는 텍스트로 폴백한다.
     var mall  = card.dataset.mall || Fmt.textOf(card.querySelector('.mall-line'));
     var pid   = card.dataset.pid || '';
@@ -1626,8 +1626,8 @@ var Card = {
       title: title,
       lprice: stored.isCanonicalGroup === true ? Fmt.int(stored.lprice) : Fmt.priceOf(card.querySelector('.price')),
       mall: mall,
-      // 화면에 보여줄 몰 이름. ADPICK은 cp_name 기반(예: '알리') — 위시/공유가
-      // raw mall('ADPICK')을 그대로 보여주지 않도록 별도로 들고 다닌다.
+      // 화면에 보여줄 몰 이름. 제휴몰은 cp_name 기반(예: '알리') — 위시/공유가
+      // raw mall('제휴몰')을 그대로 보여주지 않도록 별도로 들고 다닌다.
       mallLabel: stored.mallLabel || mall,
       // 가격 그래프·알림이 상품명이 아니라 상품 단위로 붙도록 같이 넘긴다.
       productId: pid || stored.productId || '',
@@ -1696,7 +1696,7 @@ document.addEventListener('error', function(e) {
   img.style.display = 'none';
   /*
    * 핫딜 썸네일 (2026-10-09). 예전엔 이 갈래가 없어 사진만 숨기고 빈 칸이 남았다.
-   * ADPICK search_img.php 사진은 몇 시간 뒤 404 가 되는 임시 주소라 운영 핫딜
+   * 제휴몰 search_img.php 사진은 몇 시간 뒤 404 가 되는 임시 주소라 운영 핫딜
    * 54장 중 29장이 그 빈 칸이었다. 사진 없는 카드(Drop.rowHTML)와 같은 글리프로 맞춘다.
    */
   if (dthumb && !dthumb.querySelector('.glyph')) {
@@ -1781,7 +1781,7 @@ var Grid = {
     items.forEach(function(it, i) {
       if (!it || !it.title) return;
       // 카드의 data-mall(raw) / data-pid 와 같은 키를 써야 Card.read가 다시 찾을 수 있다.
-      // 표시 이름(Fmt.mall(it).name)이 아니라 raw mall로 키를 잡아야 한다 — ADPICK은
+      // 표시 이름(Fmt.mall(it).name)이 아니라 raw mall로 키를 잡아야 한다 — 제휴몰은
       // cp_name에 따라 표시 이름이 상품마다 달라 키가 흩어진다(Card.html 주석 참고).
       AppState.products[productKey(it.title, it.mall, it.productId, it.vendorItemId)] = it;
 
@@ -3890,7 +3890,7 @@ var Drop = {
     }
     return {
       title: it.title || '', image: it.image || '', mall: it.mall || '',
-      // ADPICK 은 표시 이름(cp_name)과 저장 키(mall)가 다르다 — 따로 들고 간다.
+      // 제휴몰 은 표시 이름(cp_name)과 저장 키(mall)가 다르다 — 따로 들고 간다.
       mallLabel: it.mallLabel || '',
       productId: it.productId || '', vendorItemId: it.vendorItemId || '',
       lprice: cur, oprice: prev, savePct: Math.max(0, pct),
@@ -3930,7 +3930,7 @@ var Drop = {
     if (!it || !it.title) return '';
     /*
      * Drop.read가 data-mall(raw)로 다시 찾으므로 저장 키는 raw mall을 쓴다.
-     * 화면에 보여줄 이름(m.name, ADPICK이면 cp_name 기반)은 raw mall과 다를 수
+     * 화면에 보여줄 이름(m.name, 제휴몰이면 cp_name 기반)은 raw mall과 다를 수
      * 있어서 별도로 data-mall-label에 심어 둔다(Fmt.mall 주석 참고 — 표시
      * 이름과 저장값이 같아야 한다는 예전 전제가 가격 그래프 버그의 원인이었다).
      */
@@ -4116,7 +4116,7 @@ var Drop = {
       title: title,
       lprice: Fmt.int(row.dataset.price),
       mall: mall,
-      // 화면 표시용 몰 이름(ADPICK은 cp_name 기반). Card.read와 같은 이유로 분리한다.
+      // 화면 표시용 몰 이름(제휴몰은 cp_name 기반). Card.read와 같은 이유로 분리한다.
       mallLabel: row.dataset.mallLabel || stored.mallLabel || mall,
       productId: pid || stored.productId || '',
       /*
@@ -4193,8 +4193,8 @@ var Wish = {
         Track.ev('radar_save');
         AppState.wish.push({
           title: info.title, price: info.lprice, mall: info.mall,
-          // 위시 목록 화면에 보여줄 이름(ADPICK은 cp_name 기반). mall(raw)을
-          // 그대로 보여주면 'ADPICK' 이라고만 뜬다 — 실제 판매처 이름을 남긴다.
+          // 위시 목록 화면에 보여줄 이름(제휴몰은 cp_name 기반). mall(raw)을
+          // 그대로 보여주면 '제휴몰' 이라고만 뜬다 — 실제 판매처 이름을 남긴다.
           mallLabel: info.mallLabel || info.mall,
           // 최신가 갱신을 상품명이 아니라 상품 단위로 하기 위해 같이 저장한다.
           productId: info.productId || '',
@@ -4382,7 +4382,7 @@ var Recent = {
       link:   info.link  || cached.link  || '',
       image:  info.image || cached.image || '',
       mall:   info.mall  || cached.mall  || '',
-      // 화면 표시용 몰 이름(ADPICK은 cp_name 기반) — 최근 본 상품 카드도 이걸로 그린다.
+      // 화면 표시용 몰 이름(제휴몰은 cp_name 기반) — 최근 본 상품 카드도 이걸로 그린다.
       mallLabel: info.mallLabel || cached.mallLabel || info.mall || cached.mall || '',
       productId: info.productId || cached.productId || '',
       // 옵션도 함께 남긴다 — 다시 열 때 그 옵션의 이력과 링크를 찾는다.
@@ -5251,7 +5251,7 @@ var Chat = {
         // 서버가 SEOSA 카탈로그에서 정확한 상품·옵션을 찾을 때만 쓰는 선택자다.
         // price/history 등 브라우저 문맥의 사실은 서버가 읽지 않는다(api/_aicontext.js).
         vendorItemId: String(it.vendorItemId || ''),
-        // 백엔드 몰 식별자('쿠팡'·'ADPICK'). mall 은 화면 표시 이름이라 식별에 못 쓴다.
+        // 백엔드 몰 식별자('쿠팡'·'제휴몰'). mall 은 화면 표시 이름이라 식별에 못 쓴다.
         mallId: String(it.mall || ''),
         title: String(it.title || ''),
         mall: m.name,
@@ -6190,8 +6190,8 @@ var Compare = {
    *
    * ── 왜 이것이 필요한가 (2026-08-30 3차) ──────────────────────
    * 동일 상품 매칭의 정답은 GTIN/MPN 인데, 감사 결과 **쿠팡 검색 API도
-   * ADPICK 도 그 값을 주지 않는다**(쿠팡: productId/Name/Price/Url/Image/
-   * discountPrice/isRocket/isFreeShipping, ADPICK: title/price/link/photo/
+   * 제휴몰 도 그 값을 주지 않는다**(쿠팡: productId/Name/Price/Url/Image/
+   * discountPrice/isRocket/isFreeShipping, 제휴몰: title/price/link/photo/
    * cp_code/cp_name). DB 컬럼을 추가해도 채울 소스가 없다.
    *
    * 그래서 우리가 가진 유일한 모델 단서는 **제목에 섞여 있는 코드**다.
@@ -6524,7 +6524,7 @@ var Compare = {
        * ★ 이 가격이 무엇인지 밝힌다 (지시 7항).
        *
        *   배송비 금액은 어느 API 도 주지 않아(쿠팡은 무료배송 여부만,
-       *   ADPICK 은 그것도 없음) 총비용을 계산할 수 없다.
+       *   제휴몰 은 그것도 없음) 총비용을 계산할 수 없다.
        *
        *   2026-09-04 감사에서 하나 더 확인됐다 — 우리는 이 값이 "상품가"
        *   인지도 모른다. 쿠팡 파트너스 검색 API 응답에는 가격 종류를 말해

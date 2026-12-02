@@ -47,7 +47,7 @@ const GROUP_WINDOW_HOURS = 72;
 /**
  * 커뮤니티 핫딜 → 제휴 상품 연결은 «정확도 우선».
  * 한 실행에서 너무 많은 쇼핑 API를 부르지 않도록 신규/미매칭 딜 일부만 보강한다.
- * 12건 × (쿠팡+ADPICK)도 기존 각 공급자 리미터/캐시를 그대로 거친다.
+ * 12건 × (쿠팡+제휴몰)도 기존 각 공급자 리미터/캐시를 그대로 거친다.
  */
 const AFFILIATE_LOOKUP_LIMIT = Math.max(0, Math.min(30,
   Number(process.env.EXTERNAL_HOTDEAL_AFFILIATE_LOOKUPS) || 20));
@@ -235,7 +235,7 @@ function safeImageUrl(value) {
 /*
  * ── 사진 URL 은 «실제로 열리는가» 로 판정한다 (2026-09-26) ──────────────
  *
- *   ADPICK 검색 응답의 photo 가 가리키는
+ *   제휴몰 검색 응답의 photo 가 가리키는
  *   d2iaagr1j041pi.cloudfront.net/apis/search_img.php?code=… 는 원 서버(Apache)가
  *   404 text/html 을 준다(리퍼러·UA 무관, 표본 20/20). 카드 사진 143장 중 63장이 이 주소였고,
  *   화면에서는 깨진 사진 위에 «참고 이미지» 표시만 남았다. 형식 검사(https)만으로는
@@ -243,7 +243,7 @@ function safeImageUrl(value) {
  *   본문은 읽지 않고 헤더만 본 뒤 끊는다. 한 실행 안에서는 URL 별로 결과를 기억한다.
  */
 /*
- * ── ADPICK 사진 주소는 «임시 토큰» 이다 (2026-09-26 실측) ─────────────
+ * ── 제휴몰 사진 주소는 «임시 토큰» 이다 (2026-09-26 실측) ─────────────
  *
  *   search_img.php?code=… 는 발급 직후에는 200 image/jpeg 인데, 검색 캐시 fetched_at
  *   기준 7시간 이상 지난 코드는 전부 404 였다(0~0.5시간 3/4 가 200, 7h+ 9/9 가 404).
@@ -628,7 +628,7 @@ function affiliateCandidateKey(item) {
 }
 
 /**
- * 미매칭 커뮤니티 딜을 SEOSA의 기존 제휴 검색 통로(쿠팡 Partners + ADPICK)로
+ * 미매칭 커뮤니티 딜을 SEOSA의 기존 제휴 검색 통로(쿠팡 Partners + 제휴몰)로
  * 한 번 더 찾는다. 외부 글의 일반 링크를 제휴 링크처럼 재사용하지 않는다.
  *
  * MATCH_THRESHOLD(0.75)보다 높은 0.90을 요구한다. 돈이 걸리는 버튼은
@@ -872,8 +872,8 @@ async function dropDeadImages(rows, opts) {
   for (const row of rows || []) {
     const url = safeImageUrl(row && row.image_url);
     if (!url) continue;
-    // ADPICK 임시 토큰은 지금 열려도 몇 시간 뒤 죽는다 — 열어 보지 않고 비운다.
-    const p = isEphemeralImageUrl(url) ? { ok: false, reason: 'ephemeral-adpick' } : await probe(url);
+    // 제휴몰 임시 토큰은 지금 열려도 몇 시간 뒤 죽는다 — 열어 보지 않고 비운다.
+    const p = isEphemeralImageUrl(url) ? { ok: false, reason: 'ephemeral-affiliate' } : await probe(url);
     if (!p || p.ok || p.transient) continue;
     const meta = { ...(row.metadata || {}) };
     IMAGE_META_KEYS.forEach(k => { delete meta[k]; });
@@ -1100,7 +1100,7 @@ async function main(options) {
     let imageCare = { droppedDead: 0, carriedImages: 0, carriedAffiliates: 0 };
     if (!dryRun) {
       const probeOpts = { probeImage: opts.probeImage, nowMs };
-      // 이번 행의 죽은 사진(카탈로그 ADPICK 주소 등) → 앞 실행이 찾은 것 이어받기 → 이어받은 것도 검사
+      // 이번 행의 죽은 사진(카탈로그 제휴몰 주소 등) → 앞 실행이 찾은 것 이어받기 → 이어받은 것도 검사
       imageCare.droppedDead += await dropDeadImages(current, probeOpts);
       Object.assign(imageCare, await carryStoredEnrichment(db, current));
       imageCare.droppedDead += await dropDeadImages(current, probeOpts);

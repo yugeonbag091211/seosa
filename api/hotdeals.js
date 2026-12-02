@@ -926,7 +926,7 @@ async function fetchProducts(cards, signal) {
  * 구매 링크 우선순위 — 기존 규칙을 그대로 따른다.
  *
  *   1) 엔진이 정리해 둔 제휴 링크 (hotdeals.affiliate_url)
- *   2) 상품 카탈로그의 링크      (products.link — ADPICK 은 이것이 제휴 링크다)
+ *   2) 상품 카탈로그의 링크      (products.link — 제휴몰 은 이것이 제휴 링크다)
  *   3) 원장에 남은 링크          (price_history.link)
  *
  * 셋 다 없으면 빈 문자열이다. 화면은 링크 없는 카드를 «링크 없음» 으로 그린다

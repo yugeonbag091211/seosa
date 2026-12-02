@@ -233,13 +233,13 @@ section('[11] 옵션 identity — 다른 vid 는 절대 섞이지 않는다');
 section('[12] TEST_MALL · 쿠팡 — 계산은 몰과 무관하게 같다');
 {
   /*
-   * TEST_MALL 에는 vendor_item_id 개념이 없다(api/_shop.js fetchAdpick 주석).
+   * TEST_MALL 에는 vendor_item_id 개념이 없다(api/_shop.js 제거된 제휴 함수 주석).
    * 그래서 행에 옵션 표시가 전혀 없고, sameVendorRows 의 레거시 폴백이
    * 상품 단위로 본다. 그 경로에서도 같은 결론이 나와야 한다.
    */
   const prices = [50000, 48000, 47000, 46000, 45000, 44000, 43000, 42000, 41000, 40000];
 
-  const adpickRows = prices.map((p, i) => ({
+  const affiliateRows = prices.map((p, i) => ({
     vendor_item_id: '', recorded_at: null, recorded_date: daysAgo(10 - i), price: p
   }));
   const coupangRows = prices.map((p, i) => ({
@@ -250,7 +250,7 @@ section('[12] TEST_MALL · 쿠팡 — 계산은 몰과 무관하게 같다');
     .map(r => ({ date: observedKstDate(r), price: Math.round(Number(r.price) || 0) }))
     .filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.price > 0);
 
-  const ad = fairness(toPts(adpickRows, ''), 40000, TODAY);
+  const ad = fairness(toPts(affiliateRows, ''), 40000, TODAY);
   const cp = fairness(toPts(coupangRows, 'VID1'), 40000, TODAY);
 
   check(ad.level === 'very_cheap', 'TEST_MALL — 최저권', `${ad.level} pct=${ad.pctRank}`);

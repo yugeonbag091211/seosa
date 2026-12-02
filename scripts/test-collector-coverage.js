@@ -15,7 +15,7 @@ process.env.SEOSA_TEST_MALL = 'TEST_MALL';
  *   [4] 공급자 일시 쿨다운은 기다렸다 이어가고, 거절은 남은 그룹을 건드리지 않고 멈춘다
  *   [5] 예산 소진 즉시 정지 — 남은 그룹을 «보류» 로 훑지 않는다 (laneGate 없이도)
  *   [6] 체크포인트 → 이어받기: 중단된 실행의 스냅숏으로 다음 실행이 중복 없이 잇는다
- *   [7] fetchCoupangAll/fetchAdpickAll — 일시 장애는 래치하지 않고 거절만 래치, 당일 캐시 TTL
+ *   [7] fetchCoupangAll/제거된 제휴 함수 — 일시 장애는 래치하지 않고 거절만 래치, 당일 캐시 TTL
  */
 'use strict';
 
@@ -49,7 +49,7 @@ inject('api/_supabase.js', {
 });
 inject('api/_notify.js', { send: () => Promise.resolve({ ok: true }) });
 
-/* 공급자 모듈 — [7] 에서 fetchCoupangAll/fetchAdpickAll 의 판정만 본다. */
+/* 공급자 모듈 — [7] 에서 fetchCoupangAll/제거된 제휴 함수 의 판정만 본다. */
 const coupangFake = {
   script: [], calls: [], blockedUntil: 0, blockReason: '',
   async searchCoupang(kw, opts) {
@@ -392,7 +392,7 @@ function world(n, budget) {
     const firstRun = w.log.map(x => x.kw);
     const last = snaps[snaps.length - 1];
     check('스냅숏에 시도 목록이 누적된다', last.collectorAttempted.length === firstRun.length, `${last.collectorAttempted.length}/${firstRun.length}`);
-    // runLocked 의 이어받기 모양 = mallStateFromSnapshot + last_result 로 조립 (coupangSaved/adpickSaved 참고)
+    // runLocked 의 이어받기 모양 = mallStateFromSnapshot + last_result 로 조립 (coupangSaved/제휴몰 참고)
     const m = C.mallStateFromSnapshot(last);
     const resumed = { job_date: TODAY, ...m, last_result: { ...m.last_result, failedKeywords: m.failedKeywords,
       collectorCovered: m.collectorCovered, collectorAttempted: m.collectorAttempted, collectorOptionMismatches: m.collectorOptionMismatches } };
@@ -426,7 +426,7 @@ function world(n, budget) {
   }
   console.log('');
 
-  /* ── 7. fetchCoupangAll / fetchAdpickAll ──────────────────────── */
+  /* ── 7. fetchCoupangAll / 제거된 제휴 함수 ──────────────────────── */
   console.log('[7] 공급자 경로 — 일시 장애는 래치하지 않고, 거절만 실행 끝까지 멈춘다');
   {
     const warn = console.warn, err = console.error;

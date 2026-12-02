@@ -70,8 +70,8 @@ jobs:
           path: .day-cache/hotdeal-history.json.gz
           key: hotdeal-history-v1-${{ steps.kst.outputs.date }}
 
-      # ADPICK_AFFILIATE_ID는 공식 쇼핑메이트 핫딜 SDK용 회원 식별자다.
-      # GitHub Secret이 없으면 빈 문자열이 전달되고 ADPICK source만 자동 비활성화된다.
+      # 제휴몰 설정값는 공식 쇼핑메이트 핫딜 SDK용 회원 식별자다.
+      # GitHub Secret이 없으면 빈 문자열이 전달되고 제휴몰 source만 자동 비활성화된다.
       # 값 자체는 코드/로그에 남기지 않는다.
       - name: Collect verified hot deals
         env:
@@ -113,7 +113,7 @@ jobs:
           SEOSA_NEON_EXPERIMENTAL: ${{ vars.SEOSA_NEON_EXPERIMENTAL }}
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           # 외부 커뮤니티 글을 SEOSA 제휴 상품으로 안전하게 재탐색할 때만 쓴다.
-          # 기존 _coupang/_adpick 리미터·캐시를 그대로 거치며 secret 값은 로그에 쓰지 않는다.
+          # 기존 _coupang/제거된 제휴 모듈 리미터·캐시를 그대로 거치며 secret 값은 로그에 쓰지 않는다.
           COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
           COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
           EXTERNAL_HOTDEAL_PPOMPPU_ENABLED: ${{ vars.EXTERNAL_HOTDEAL_PPOMPPU_ENABLED }}
@@ -129,8 +129,8 @@ jobs:
 
       # Fill existing photo-less community cards as a small, separate bounded pass.
       # Uses the normal shared provider limiters; a failure cannot hide internal HOT.
-      # Cards whose stored photo no longer loads (ADPICK search_img.php 404) are re-searched too.
-      # 12 cards × (쿠팡 ≤3 + ADPICK 1). ADPICK stays at this process's default 3/min, 10 s gap,
+      # Cards whose stored photo no longer loads (제휴몰 search_img.php 404) are re-searched too.
+      # 12 cards × (쿠팡 ≤3 + 제휴몰 1). 제휴몰 stays at this process's default 3/min, 10 s gap,
       # so with the price collector's 5/min the key never exceeds 8/min (official 10/min).
       #
       # ★ One backslash. In a `run: |` block `\\` is a literal backslash for bash: the

@@ -10,7 +10,7 @@
  * ★ 읽기만 한다. products 를 SELECT 할 뿐 INSERT/UPDATE/DELETE/RPC 를 하지 않는다.
  *   군집 결과를 DB 에 쓰지 않는다 (Phase 1 offline evaluator).
  * ★ 판매 글 제목은 표준출력에 내보내지 않는다(집계만). --sample-out 을 준 경우에만 로컬 파일로 쓴다 —
- *   ADPICK 응답 저장 조항 때문에 그 파일은 저장소에 넣지 않는다.
+ *   제휴몰 응답 저장 조항 때문에 그 파일은 저장소에 넣지 않는다.
  */
 'use strict';
 
@@ -56,7 +56,7 @@ function top(map, n) {
   const offers = rows.map(r => ({
     key: `${r.mall}|${r.product_id}`,
     title: r.title,
-    // 판매처 = 백엔드 mall + ADPICK 제휴몰 표시 이름 (같은 ADPICK 이라도 SSG·롯데홈쇼핑은 다른 판매처다)
+    // 판매처 = 백엔드 mall + 제휴몰 표시 이름 (같은 제휴몰 이라도 SSG·롯데홈쇼핑은 다른 판매처다)
     mall: r.mall_label ? `${r.mall}/${r.mall_label}` : r.mall,
     productId: r.product_id,
     vendorItemId: r.vendor_item_id || '',

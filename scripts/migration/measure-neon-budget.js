@@ -39,11 +39,11 @@ async function partA(url) {
   const avg = ns.length ? ns.reduce((a, b) => a + b, 0) / ns.length : 0;
   console.log(`  price_history 신규 행/일: 평균 ${avg.toFixed(0)} · 최대 ${Math.max(...ns)} (${days.length}일) → ${MB(avg * Number(ph.total) / Number(ph.n))}/일 · ${MB(avg * 30 * Number(ph.total) / Number(ph.n))}/월`);
   const logs = await q(`select 'coupang_api_calls' t, count(*) filter (where created_at >= now() - interval '30 days')::int n30, pg_total_relation_size('coupang_api_calls')::bigint b, count(*)::int n from coupang_api_calls
-    union all select 'adpick_api_calls', count(*) filter (where created_at >= now() - interval '30 days')::int, pg_total_relation_size('adpick_api_calls')::bigint, count(*)::int from adpick_api_calls`).catch(() => []);
+    union all select 'affiliate_api_calls', count(*) filter (where created_at >= now() - interval '30 days')::int, pg_total_relation_size('affiliate_api_calls')::bigint, count(*)::int from affiliate_api_calls`).catch(() => []);
   logs.forEach(r => console.log(`  ${r.t}: ${r.n}행 ${MB(Number(r.b))} (최근 30일 ${r.n30}행)`));
 
   console.log('\n[A) 수집기의 큰 읽기 — 한 번 읽을 때 Neon 이 내보낼 텍스트 크기]');
-  for (const t of ['coupang_search_cache', 'adpick_search_cache']) {
+  for (const t of ['coupang_search_cache', 'affiliate_search_cache']) {
     const [r] = await q(`select count(*)::int n, coalesce(sum(octet_length(keyword) + octet_length(items::text)), 0)::bigint b,
       count(*) filter (where fetched_at >= now() - interval '24 hours')::int fresh from ${t}`);
     console.log(`  ${t} 전체 스캔(keyword, items): ${r.n}행 · ${MB(Number(r.b))} (24시간 안 행 ${r.fresh})`);

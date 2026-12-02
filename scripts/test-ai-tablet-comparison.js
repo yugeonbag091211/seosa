@@ -50,7 +50,7 @@ const questions=[
  try{
   shop.searchAll=async (...args)=>{
    const result=await originalSearch(...args);
-   return {...result,from:'api',freshAnswered:true,providerSources:{coupang:'api',adpick:'none'}};
+   return {...result,from:'api',freshAnswered:true,providerSources:{coupang:'api',affiliate:'none'}};
   };
   const partial=await H.ask({question:'아이패드 vs 갤럭시탭 가격 비교해줘'},
     {classify:'B',answer:'확인한 범위에서 두 기기를 비교했어요.'});

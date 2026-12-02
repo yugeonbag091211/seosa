@@ -12,7 +12,7 @@ process.env.SEOSA_TEST_MALL = 'TEST_MALL';
  *
  *   A) public/index.html 전역 이미지 error 처리기를 가짜 DOM 에서 그대로 실행한다
  *   B) recordPrices 가 판매처 이름을 저장하고, 빈 값으로는 기존 값을 지우지 않는다
- *   C) 수집기 TEST_MALL 경로(fetchAdpickAll → runMallCollection)가 이름을 저장까지 들고 간다
+ *   C) 수집기 TEST_MALL 경로(제거된 제휴 함수 → runMallCollection)가 이름을 저장까지 들고 간다
  *
  * ★ 네트워크도 운영 DB 도 쓰지 않는다 (가짜 supabase, fetch 차단).
  */
@@ -159,9 +159,9 @@ function dropCard(title, withImg = true) {
 /* ================================================================== *
  *  B·C — mall_label 저장 (가짜 supabase)
  * ================================================================== */
-const db = { products: [], price_history: [], adpick_search_cache: [], upserts: { products: [] } };
+const db = { products: [], price_history: [], affiliate_search_cache: [], upserts: { products: [] } };
 function reset() {
-  db.products = []; db.price_history = []; db.adpick_search_cache = []; db.upserts = { products: [] };
+  db.products = []; db.price_history = []; db.affiliate_search_cache = []; db.upserts = { products: [] };
 }
 function makeQuery(table) {
   const eqs = []; let inF = null;
@@ -213,7 +213,7 @@ require.cache[supabasePath].exports = fakeSupabase;
 
 const { recordPrices } = require('../api/_shop');
 
-const LINK = n => `https://biz.adpick.co.kr/r${n}`;
+const LINK = n => `https://affiliate.example.com/r${n}`;
 const obs = (n, price, mallLabel) => ({
   productId: ('fixture-' + n), mall: 'TEST_MALL', keyword: '테스트 키워드', title: `상품 ${n}`,
   price, oprice: price, link: LINK(n), image: '', itemId: '', vendorItemId: '', mallLabel
@@ -249,7 +249,7 @@ const sentLabelKey = n => db.upserts.products.flat().filter(r => r.product_id ==
     batches.length === 2 && batches[0].every(r => r.mall_label) && batches[1].every(r => !('mall_label' in r)));
   check('두 행 모두 저장된다', prodOf(3).mall_label === 'Hmall' && prodOf(4) && prodOf(4).lprice === 6000);
 
-  // [C] 수집기 TEST_MALL 경로 — 2026-12-02 TEST_MALL 공급원 중단으로 제거(api/_adpick.js RETIRED).
+  // [C] 수집기 TEST_MALL 경로 — 2026-12-02 TEST_MALL 공급원 중단으로 제거(제거된 제휴 모듈 RETIRED).
 
   console.log(`\n결과: ${pass} 통과 / ${fail} 실패`);
   process.exit(fail ? 1 : 0);

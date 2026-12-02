@@ -196,7 +196,7 @@ async function searchCatalogRaw(query, { db, liveSearch, mapRow, identity, minPr
   };
   if(liveAllowed){
     // Exactly one external searchAll() call per query. Its existing shared
-    // Coupang/ADPICK limiters and cache own all provider quotas.
+    // Coupang/제휴몰 limiters and cache own all provider quotas.
     try {
       const response=await liveSearch(liveSearchKeyword(term,userText,category));
       if (!response || response.failed || !Array.isArray(response.items)) providerFailed=true;

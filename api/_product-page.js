@@ -82,7 +82,7 @@ const SITEMAP_CACHE_S = 12 * 60 * 60; // 12시간
  * 그래서 아는 것만 적는다: 어디서 받은 값인지, 그리고 실제 결제 금액은
  * 판매처에서 확인해야 한다는 것. 모르는 것을 아는 척하지 않는다.
  */
-/** 실제 수집 경로와 일치하는 출처 설명. ADPICK 상품에 쿠팡 API 출처를 붙이지 않는다. */
+/** 실제 수집 경로와 일치하는 출처 설명. 제휴몰 상품에 쿠팡 API 출처를 붙이지 않는다. */
 function priceSourceNote(mall) {
   const raw = String(mall || '');
   const source = /쿠팡|COUPANG/i.test(raw) ? '쿠팡 파트너스 검색 API' : '연동 판매처 상품 정보';
@@ -105,7 +105,7 @@ function won(n) {
   const v = Math.round(Number(n) || 0);
   return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
-/** product_id 로 받아들일 모양. 쿠팡은 숫자, ADPICK 은 sha256 hex. */
+/** product_id 로 받아들일 모양. 쿠팡은 숫자, 제휴몰 은 sha256 hex. */
 const PID_RE = /^[0-9a-f]{1,64}$/i;
 function cleanPid(v) {
   const s = String(v == null ? '' : v).trim();
@@ -457,7 +457,7 @@ const CSS = [
 ].join('');
 
 /**
- * 제휴 링크 경제적 이해관계 고지 (2026-09-29, ADPICK 승인 요청).
+ * 제휴 링크 경제적 이해관계 고지 (2026-09-29, 제휴몰 승인 요청).
  * 판매처 링크가 있을 때만 그 버튼 «바로 위» 에 붙는다. 문구를 줄이지 마라 —
  * scripts/test-affiliate-disclosure.js 가 public/index.html 과 같은 문구인지 본다.
  */
@@ -479,7 +479,7 @@ function describeForMeta(v) {
   return SEO.productDescription({
     title: SEO.cleanText(product.title),
     price: v.price,
-    // 판매처를 아는 경우만 이름을 쓴다 — "현재 ADPICK 99,000원" 은 ADPICK 이 판다는 말이 된다.
+    // 판매처를 아는 경우만 이름을 쓴다 — "현재 제휴몰 99,000원" 은 제휴몰 이 판다는 말이 된다.
     mall: SEO.sellerOf(v.row),
     lastDate: points.length ? points[points.length - 1].date : '',
     summary: SEO.priceSummary(points, stat)
@@ -600,10 +600,10 @@ function renderPage(v, siblings, ctx) {
     url,
     image: shareImg,
     description: desc,
-    // 쿠팡이 준 판매 단위 식별자만 — ADPICK 의 product_id 는 우리가 만든 해시라 sku 가 아니다.
+    // 쿠팡이 준 판매 단위 식별자만 — 제휴몰 의 product_id 는 우리가 만든 해시라 sku 가 아니다.
     sku: !canonical && product.isCoupang && product.vendorItemId ? String(product.vendorItemId) : undefined,
     brand: brand ? brand.name : undefined,
-    // 판매처를 모르면 seller 를 쓰지 않는다 — "ADPICK" 은 판매처가 아니다.
+    // 판매처를 모르면 seller 를 쓰지 않는다 — "제휴몰" 은 판매처가 아니다.
     offers: [{ price: displayPrice, seller: canonical ? displayMerchant : (seller || undefined) }]
   }) : null;
 

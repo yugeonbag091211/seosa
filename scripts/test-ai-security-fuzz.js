@@ -264,12 +264,12 @@ try {
       && card.link === optionRows[i].link
       && card.link.endsWith('/' + card.vendorItemId)),
     'card option, price, mall, and purchase URL were detached');
-  const adpickCard = I.toCard({ productId: 'AP-P', vendorItemId: 'FAKE-COUPANG-V',
+  const affiliateCard = I.toCard({ productId: 'AP-P', vendorItemId: 'FAKE-COUPANG-V',
     mall: 'TEST_MALL', isCoupang: false, title: 'TEST_MALL 이어폰', lprice: 19900,
-    link: 'https://affiliate.invalid/adpick/AP-P' }, null);
-  check('affiliate_identity', 'no-coupang-option-on-adpick',
-    adpickCard.mall === 'TEST_MALL' && adpickCard.isCoupang === false
-      && !Object.prototype.hasOwnProperty.call(adpickCard, 'vendorItemId'),
+    link: 'https://affiliate.invalid/affiliate/AP-P' }, null);
+  check('affiliate_identity', 'no-coupang-option-on-affiliate',
+    affiliateCard.mall === 'TEST_MALL' && affiliateCard.isCoupang === false
+      && !Object.prototype.hasOwnProperty.call(affiliateCard, 'vendorItemId'),
     'TEST_MALL card carried a Coupang option identifier');
   check('korean_price_claims', 'spec-model-numbers',
     I.unverifiedContextualPrices('RTX 5090, iPhone 17, Galaxy S26, WH-1000XM6, 14ZD95U, 128GB, 240Hz, 65W, 2026년', [item(129000)]).length === 0,

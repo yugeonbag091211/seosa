@@ -7,7 +7,7 @@
  *
  * 검색   /api/search 핸들러를 그대로 부른다. 공급자 키는 가짜, 바깥 네트워크는 막는다 →
  *        «쿠팡 캐시 적중» 경로만 탄다(트랜잭션 안에서 캐시를 방금 받은 것으로 만든다).
- *        ADPICK 은 캐시가 없으면 호출을 시도했다가 막혀 실패한다 — 한쪽 공급원 장애 때의
+ *        제휴몰 은 캐시가 없으면 호출을 시도했다가 막혀 실패한다 — 한쪽 공급원 장애 때의
  *        부분 결과 동작까지 같이 본다.
  * AI     _aicontext.loadCatalogRows · matchCatalog(옵션 일치) · _pricestat.loadStats/assess(가격 판단)
  *        · _trust.attachTrust 를 Neon 데이터로 부른다. LLM 은 부르지 않는다.
@@ -37,7 +37,7 @@ async function main() {
   const net = blockNetwork();
   process.env.COUPANG_ACCESS_KEY = 'sandbox-not-a-key';
   process.env.COUPANG_SECRET_KEY = 'sandbox-not-a-key';
-  process.env.ADPICK_API_KEY = 'sandbox-not-a-key';
+  process.env.AFFILIATE_API_KEY = 'sandbox-not-a-key';
   const warn = console.warn; const log = console.log;
   let searchItems = [];
   try {

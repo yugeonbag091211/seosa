@@ -60,9 +60,9 @@ function productionState(opts = {}) {
   const titles = opts.titles || [HYPERX, HYPERX];
   const products = [
     { id: 1, product_id: LOTTE, mall: 'TEST_MALL', mall_label: '롯데홈쇼핑', title: titles[0], lprice: 5884990, vendor_item_id: '',
-      link: 'https://biz.adpick.co.kr/preview/lotte-offer?fixture=1', image: '', keyword: 'canonical', collected_at: nowIso },
+      link: 'https://affiliate.example.com/preview/lotte-offer?fixture=1', image: '', keyword: 'canonical', collected_at: nowIso },
     { id: 2, product_id: HMALL, mall: 'TEST_MALL', mall_label: 'Hmall', title: titles[1], lprice: 6206000, vendor_item_id: '',
-      link: 'https://biz.adpick.co.kr/preview/hmall-offer?fixture=1', image: '', keyword: 'canonical', collected_at: nowIso }
+      link: 'https://affiliate.example.com/preview/hmall-offer?fixture=1', image: '', keyword: 'canonical', collected_at: nowIso }
   ];
   const groups = [Object.assign({
     id: 1, canonical_key: OLD_KEY, status: 'ACTIVE', identity: clone(PROD_IDENTITY), confidence_tier: 'A',

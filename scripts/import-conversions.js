@@ -12,9 +12,8 @@
  *
  * ── 사용법 ─────────────────────────────────────────────────────────
  *
- *   node scripts/import-conversions.js --provider=adpick --dry-run
  *   node scripts/import-conversions.js --provider=coupang --dry-run
- *   node scripts/import-conversions.js --provider=adpick --days=30 --write
+ *   node scripts/import-conversions.js --provider=coupang --days=30 --write
  *
  * ★ 기본이 dry-run 이다. --write 를 «명시해야만» DB 에 쓴다.
  *   전환 데이터는 회계 값이라, 실수로 쓰는 쪽보다 실수로 안 쓰는 쪽이 낫다.
@@ -43,7 +42,6 @@ for (const f of ['.env.local', '.env']) {
 }
 
 const C = require('../api/_conversion');
-const AC = require('../api/_adpickconv');
 
 /* ── 인자 ──────────────────────────────────────────────────────────── */
 
@@ -52,7 +50,7 @@ function arg(name, fallback) {
   if (hit) return hit.slice(name.length + 3);
   return process.argv.indexOf('--' + name) > -1 ? true : fallback;
 }
-const PROVIDER = String(arg('provider', 'adpick')).toLowerCase();
+const PROVIDER = String(arg('provider', 'coupang')).toLowerCase();
 const DAYS = parseInt(arg('days', '7'), 10) || 7;
 /** ★ --write 가 없으면 무조건 dry-run 이다. */
 const WRITE = arg('write', false) === true && arg('dry-run', false) !== true;
@@ -60,8 +58,7 @@ const WRITE = arg('write', false) === true && arg('dry-run', false) !== true;
 function log(msg, extra) {
   const line = { t: new Date().toISOString(), msg: msg };
   if (extra) Object.assign(line, extra);
-  // 어떤 경로로 들어온 문자열이든 키가 섞일 수 있다 — 출력 직전에 한 번 더 지운다.
-  console.log(AC.redact(JSON.stringify(line)));
+  console.log(JSON.stringify(line));
 }
 
 /* ── provider 등록부 ───────────────────────────────────────────────
@@ -70,15 +67,6 @@ function log(msg, extra) {
  * provider 에서 «추측한 필드» 로 회계 값을 만드는 것보다 미구현이 낫다.
  */
 const PROVIDERS = {
-  adpick: {
-    id: 'adpick',
-    source: 'adpick-report',
-    verified: true,
-    note: '공식 계약 확인 + 2026-09-07 엔드포인트 probe(403 whitelist) 로 존재 확인',
-    hasCredential: () => AC.hasKey(),
-    fetch: (days) => AC.fetchConversions({ days: days }),
-    normalize: (row) => C.fromAdpick(row)
-  },
   coupang: {
     id: 'coupang',
     source: 'coupang-report',
@@ -190,14 +178,14 @@ async function run(provider) {
 }
 
 async function main() {
-  log('start', { provider: PROVIDER, days: DAYS, write: WRITE, idField: C.adpickIdField() });
+  log('start', { provider: PROVIDER, days: DAYS, write: WRITE});
   if (!WRITE) log('mode', { note: 'dry-run — DB 에 쓰지 않는다. 쓰려면 --write 를 명시할 것.' });
   try {
     const r = await run(PROVIDER);
     log('done', r);
     if (!r.ok && !r.dryRun) process.exitCode = 1;
   } catch (e) {
-    log('failed', { error: AC.redact(e && e.message) });
+    log('failed', { error: String(e && e.message) });
     process.exitCode = 1;
   }
 }

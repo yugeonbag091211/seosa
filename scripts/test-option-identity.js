@@ -242,10 +242,10 @@ console.log('\n=== A. pickOption (순수 판정) ===\n');
  * 운영 737행 전부 vid 가 없다. 여기에 게이트를 걸면 전멸한다. */
 {
   const ad = { product_id: 'a'.repeat(64), mall: 'TEST_MALL', title: 'TEST_MALL 상품',
-    keyword: 'kw', link: 'https://adpick.example/x', image: '',
+    keyword: 'kw', link: 'https://affiliate.example/x', image: '',
     item_id: '', vendor_item_id: '' };
   const adItem = { productId: 'a'.repeat(64), title: 'TEST_MALL 상품', lprice: 5000,
-    oprice: 5000, link: 'https://adpick.example/x', image: '', mall: 'TEST_MALL',
+    oprice: 5000, link: 'https://affiliate.example/x', image: '', mall: 'TEST_MALL',
     itemId: '', vendorItemId: '' };
   const r = pickOption(ad, [adItem]);
   check('[부가] TEST_MALL 은 product_id 가 판매 단위 — 게이트를 적용하지 않는다', !!r.item);
@@ -400,9 +400,9 @@ function obs(pid, vid, price, targetVid) {
   {
     const pid = 'b'.repeat(64);
     const rows = [{ product_id: pid, mall: 'TEST_MALL', title: 'TEST_MALL 상품', keyword: 'kw-ad',
-      link: 'https://adpick.example/y', image: '', item_id: '', vendor_item_id: '' }];
+      link: 'https://affiliate.example/y', image: '', item_id: '', vendor_item_id: '' }];
     const it = { productId: pid, title: 'TEST_MALL 상품', lprice: 7000, oprice: 7000,
-      link: 'https://adpick.example/y', image: '', mall: 'TEST_MALL', itemId: '', vendorItemId: '' };
+      link: 'https://affiliate.example/y', image: '', mall: 'TEST_MALL', itemId: '', vendorItemId: '' };
     const captured = [];
     const res = await runMallCollection({
       mallName: 'TEST_MALL', rows, savedState: null, deadlineTs: Date.now() + 5000,

@@ -1000,7 +1000,7 @@ async function main() {
     scope: {
       liveModel: true, providerCalls: 'actual OpenAI Responses API only',
       handler: 'api/ai.js handler with current identity and intent fixes; synthetic catalog and search fixtures only',
-      catalog: 'synthetic deterministic fixtures; searchAll in-memory lexical retrieval, no Coupang/Adpick/Supabase reads or writes',
+      catalog: 'synthetic deterministic fixtures; searchAll in-memory lexical retrieval, no Coupang/Affiliate/Supabase reads or writes',
       otherNetwork: 'blocked and counted by fetch firewall',
       providerGate: 'OPENROUTER_API_KEY sentinel set only when no free-provider key exists, to pass api/ai.js presence gate; fetch firewall blocks its endpoint',
       environmentModel: require('../api/_openai-provider').modelFromEnv(),

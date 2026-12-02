@@ -296,7 +296,7 @@ function statsFrom(points) {
  *
  *   · 옵션 ID 를 주면 vendor_item_id 가 정확히 같은 행만 쓴다. 옛 행은 버린다.
  *   · 쿠팡인데 옵션 ID 가 없으면 아무 행도 쓰지 않는다 — 옵션을 고를 수 없다.
- *   · 옵션 개념이 없는 몰(ADPICK)은 옵션 표시가 없는 행만 쓴다.
+ *   · 옵션 개념이 없는 몰(제휴몰)은 옵션 표시가 없는 행만 쓴다.
  *
  * strictOption 결과 키는 `${productId}|${mall}|${vendorItemId}` 다. 같은
  * pid+mall 을 한 옵션만 물었을 때에 한해 예전 키(`${productId}|${mall}`)도 같은

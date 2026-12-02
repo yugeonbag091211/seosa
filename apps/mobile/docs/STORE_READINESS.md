@@ -33,7 +33,7 @@
 | 앱 밖 계정 삭제 | 🟡 | `https://seosa.ai.kr/support` 와 `/privacy#delete-account`: 로그인 이메일로 «계정 삭제 요청» 메일 → 운영자가 수동 처리(운영 절차 필요 — 아래 «사람 작업») |
 | 제휴 고지 | ✅ | 구매 링크가 보이는 모든 화면에 웹과 같은 문구, 마이에 쿠팡 파트너스 문구 |
 | 제휴 링크 무결성 | ✅ | 서버 URL 을 바이트 그대로 `Linking.openURL` (재작성·리다이렉트·WebView 없음, `tests/affiliate.test.mjs`) |
-| **쿠팡·ADPICK 네이티브 앱 채널 허용** | ⛔ **BLOCKED** | 아래 «제휴 링크 — 출시 전 필수 검증». 코드로 추정하지 않는다 |
+| **쿠팡·제휴몰(2026-12-02 중단) 네이티브 앱 채널 허용** | ⛔ **BLOCKED** | 아래 «제휴 링크 — 출시 전 필수 검증». 코드로 추정하지 않는다 |
 | 딥링크 | ✅ | `seosa://product/<productId|mall|vendorItemId>`. 400자 초과·제어문자·과대 길이 키는 거절, 나머지는 인코딩된 쿼리 값으로만 서버에 간다 (`tests/hardening.test.mjs`) |
 | 넓은 화면(태블릿·폴더블) | 🟡 | Android 16 은 API 36 대상 앱의 세로 고정을 sw≥600dp 기기에서 무시한다 → 앱 전체를 가운데 720dp 열로 제한(폰은 영향 없음). 웹 렌더 800·1280 폭 확인, **Galaxy Tab·Z Fold 실기기 미확인** |
 | iPad | ✅ | `supportsTablet: false` → iPad 에서는 iPhone 레이아웃(호환 모드)으로 실행. iPad 스크린샷 불필요. 심사관이 iPad 에서 열어도 iPhone 화면 그대로 |
@@ -58,7 +58,7 @@
 | 광고 포함 여부 | ⛔ | 앱에 광고 SDK 는 없다. 제휴 링크를 «광고» 로 신고할지는 콘솔 정의를 보고 운영자가 판단 |
 | 콘텐츠 등급 설문 | ⛔ | 콘솔에서 작성(쇼핑·가격비교, 사용자 간 소통 없음) |
 | 스토어 등록 자산 | ⛔ | 아이콘 512, 그래픽 이미지 1024×500, 폰 스크린샷 2장 이상 |
-| 제휴 정책 확인 | ⛔ | 쿠팡 파트너스·ADPICK 앱 채널 허용 — 아래 |
+| 제휴 정책 확인 | ⛔ | 쿠팡 파트너스·제휴몰(2026-12-02 중단) 앱 채널 허용 — 아래 |
 
 ## App Store
 
@@ -86,7 +86,7 @@
 | 데이터 | 언제 | 어디로 | 사용자와 연결 | 비고 |
 |---|---|---|---|---|
 | 이메일 주소 | 로그인을 고른 경우 | SEOSA 서버(Supabase), Resend(코드 메일) | 예 | 계정 관리·앱 기능. 앱에서 삭제 가능 |
-| 검색어 | 검색할 때 | SEOSA 서버 → 쿠팡·ADPICK 검색 | 아니오 | 검색 결과 캐시에 검색어 단위로 남음(누가 검색했는지는 저장 안 함). 앱은 검색 통계(`/api/stats`)를 보내지 않는다 |
+| 검색어 | 검색할 때 | SEOSA 서버 → 쿠팡·제휴몰(2026-12-02 중단) 검색 | 아니오 | 검색 결과 캐시에 검색어 단위로 남음(누가 검색했는지는 저장 안 함). 앱은 검색 통계(`/api/stats`)를 보내지 않는다 |
 | AI 질문·이전 대화·보던 상품 식별자 | AI 를 쓸 때 | SEOSA 서버 → OpenAI(1순위)·OpenRouter·Gemini·Groq | 로그인 시 요청에 토큰이 붙는다 | SEOSA DB 에 저장하지 않음. 처리자 쪽 보관은 각 사 정책 |
 | 저장한 상품·최근 검색 | 항상 | **기기에만** | — | 최신 가격 조회 때 상품 식별자만 전송(`/api/history-batch`, 저장 안 함) |
 | 로그인 토큰 | 로그인 시 | 기기 보안 저장소(Keychain / Keystore) | — | 서버에 저장하지 않음(무상태 서명 토큰) |
@@ -97,7 +97,7 @@
 ## 심사 노트 초안 (App Review Information · Play 앱 액세스)
 
 ```
-SEOSA compares product prices from Korean marketplaces (Coupang, ADPICK partners) and shows
+SEOSA compares product prices from Korean marketplaces (Coupang, 제휴몰(2026-12-02 중단) partners) and shows
 price history. Every feature works without an account; the AI assistant also runs in guest mode.
 Optional sign-in uses a 6-digit code sent to any e-mail address (no password, no social login).
 To test account deletion: 마이(My) → 이메일로 로그인 → enter an address you can read → enter the code
@@ -107,7 +107,7 @@ every screen that has one). The app sells nothing itself.
 Support: https://seosa.ai.kr/support · support@seosa.ai.kr
 ```
 
-## 제휴 링크 — 출시 전 필수 검증 (Coupang / ADPICK affiliate link use in native mobile app)
+## 제휴 링크 — 출시 전 필수 검증 (Coupang / 제휴몰(2026-12-02 중단) affiliate link use in native mobile app)
 
 **코드가 보장하는 것 (tests/affiliate.test.mjs, tests/hardening.test.mjs):**
 - 서버가 준 URL 을 바이트 그대로 `Linking.openURL` 에 넘긴다 — 검색·가격하락·AI·저장 목록 어느 경로든.
@@ -118,7 +118,7 @@ Support: https://seosa.ai.kr/support · support@seosa.ai.kr
 
 **코드로 확인할 수 없는 것 — 허용 여부를 추정하지 않는다:**
 - [ ] 쿠팡 파트너스: 네이티브 앱에서 파트너스 링크 사용 허용 여부, 채널(앱) 등록 필요 여부, 앱 내 고지 문구 요건
-- [ ] ADPICK: 같은 항목
+- [ ] 제휴몰(2026-12-02 중단): 같은 항목
 - [ ] 실기기: iOS 에서 `link.coupang.com` 링크가 쿠팡 앱(유니버설 링크) 또는 사파리로 열린 뒤 실적이 귀속되는지(파트너스 리포트로 확인)
 - [ ] 실기기: Android 에서 같은 확인
 
@@ -126,7 +126,7 @@ Support: https://seosa.ai.kr/support · support@seosa.ai.kr
 
 1. **AI 입력창과 키보드** (Android): 입력창이 키보드 위로 올라오는지. Android 15+ edge-to-edge 에서 `KeyboardAvoidingView` 가 iOS 에서만 동작하도록 되어 있다. 가려지면 수정 필요
 2. iOS 모달(AI·로그인·계정 삭제) 위에서 상품을 눌렀을 때 상세가 모달 안에 쌓이고 뒤로 가기가 자연스러운지
-3. 쿠팡·ADPICK 구매 버튼 → 쿠팡 앱/브라우저 → 실적 귀속(위 체크리스트)
+3. 쿠팡·제휴몰(2026-12-02 중단) 구매 버튼 → 쿠팡 앱/브라우저 → 실적 귀속(위 체크리스트)
 4. 이메일 문의 행: 메일 앱이 있는 기기/없는 기기
 5. Galaxy Z Fold 펼침·Galaxy Tab: 가운데 720dp 열, 회전
 6. 다크 모드 전 화면, 시스템 글자 크기 최대

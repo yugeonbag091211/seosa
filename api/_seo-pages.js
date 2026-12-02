@@ -20,7 +20,7 @@
  *   · 상품을 고르는 규칙은 화면과 같다 — 현재가가 살아 있는 행(freshRows 규칙),
  *     검색어와 관련 있는 행(relevantRows), 본품(부속 제외, _search.
  *     filterMainProductCandidates). 새 매칭 규칙을 만들지 않는다.
- *   · 읽기 전용. 아무것도 쓰지 않는다. 외부 API(쿠팡·ADPICK)를 부르지 않는다.
+ *   · 읽기 전용. 아무것도 쓰지 않는다. 외부 API(쿠팡·제휴몰)를 부르지 않는다.
  */
 
 const supabase = require('./_supabase');
@@ -53,7 +53,7 @@ const SLUG_RE = /^[a-z0-9-]{1,40}$/;
 
 function pageUrl(pid) { return `${SITE}/p/${encodeURIComponent(pid)}`; }
 function liveCutoffIso() { return new Date(Date.now() - MAX_DISPLAY_AGE_DAYS * 86400000).toISOString(); }
-/** 판매처 표시 이름. ADPICK 은 제휴 네트워크 이름이지 판매처가 아니다 — 몰 이름이 없으면 «제휴몰». */
+/** 판매처 표시 이름. 제휴몰 은 제휴 네트워크 이름이지 판매처가 아니다 — 몰 이름이 없으면 «제휴몰». */
 function mallName(r) { return r.mall_label || r.mall || ''; }
 
 /* ══════════════════════════════════════════════════════════════════

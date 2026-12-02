@@ -41,7 +41,7 @@ delete process.env.GROQ_API_KEY;
 delete process.env.OPENAI_API_KEY;
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SECRET_KEY;
-for (const k of ['COUPANG_ACCESS_KEY', 'COUPANG_SECRET_KEY', 'ADPICK_API_KEY']) delete process.env[k];
+for (const k of ['COUPANG_ACCESS_KEY', 'COUPANG_SECRET_KEY', 'AFFILIATE_API_KEY']) delete process.env[k];
 process.env.AI_SEARCH_TIMEOUT_MS = '400';
 process.env.AI_ENRICH_TIMEOUT_MS = '800';
 process.env.IDENTITY_CANONICAL_CONSUMER_ENABLED = 'true';
@@ -117,11 +117,11 @@ const realOrder = shop.orderAiSearchCandidates;
  * searchAll 대역: 공급원 응답(쿠팡·TEST_MALL)만 가짜이고, 결합은 진짜 searchAll 과 같이
  * AI 호출이면 orderAiSearchCandidates 로 한다. 넘어온 검색어·옵션을 기록한다.
  */
-const stubSearch = { coupang: [], adpick: [], calls: [] };
+const stubSearch = { coupang: [], affiliate: [], calls: [] };
 shop.searchAll = async (keyword, o = {}) => {
   stubSearch.calls.push({ keyword, opts: o });
   const c = stubSearch.coupang.map(it => ({ ...it, _source: 'api' }));
-  const a = stubSearch.adpick.map(it => ({ ...it, _source: 'cache' }));
+  const a = stubSearch.affiliate.map(it => ({ ...it, _source: 'cache' }));
   const ai = (o.coupangOpts && o.coupangOpts.source === 'ai');
   const items = ai ? realOrder(o.identityQuery || keyword, c, a) : c.concat(a);
   return { items, from: 'api', blocked: false };
@@ -190,7 +190,7 @@ async function ask(question, opts = {}) {
 
 /* ── 운영 묶음을 본뜬 fixture ────────────────────────────────────────── */
 const NOW = new Date().toISOString();
-const ADPICK_LINK = i => `https://biz.adpick.co.kr/offer/ch730n-${i}`;
+const AFFILIATE_LINK = i => `https://affiliate.example.com/offer/ch730n-${i}`;
 const MEMBERS = [
   { product_id: 'wconcept-730', mall_label: '더블유컨셉코리아', lprice: 189000,
     title: '소니/소니 노이즈캔슬링 무선 블루투스 헤드폰 WH-CH730N/디지털기기 헤드셋/이어폰' },
@@ -202,7 +202,7 @@ const MEMBERS = [
 function seedCanonicalGroup() {
   const products = MEMBERS.map((m, i) => ({
     product_id: m.product_id, mall: 'TEST_MALL', mall_label: m.mall_label, vendor_item_id: '', title: m.title,
-    lprice: m.lprice, link: ADPICK_LINK(i), image: '', keyword: '소니 wh ch730n', collected_at: NOW
+    lprice: m.lprice, link: AFFILIATE_LINK(i), image: '', keyword: '소니 wh ch730n', collected_at: NOW
   }));
   const identities = products.map(row => OI.parseOffer({
     key: row.mall + '|' + row.product_id, title: row.title, mall: row.mall_label,
@@ -219,8 +219,8 @@ function seedCanonicalGroup() {
   }));
   return products;
 }
-const adpickRow = (m, i) => mk('TEST_MALL', m.product_id, m.title, {
-  lprice: m.lprice, oprice: m.lprice, savePct: 0, link: ADPICK_LINK(i), image: '', mallLabel: m.mall_label,
+const affiliateRow = (m, i) => mk('TEST_MALL', m.product_id, m.title, {
+  lprice: m.lprice, oprice: m.lprice, savePct: 0, link: AFFILIATE_LINK(i), image: '', mallLabel: m.mall_label,
   isCoupang: false, vendorItemId: ''
 });
 const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬링 헤드폰 WH-CH730N ${['블랙', '화이트', '블루', '베이지', '그레이', '네이비'][i % 6]}`, {
@@ -236,18 +236,18 @@ const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬
   {
     const q = '소니 WH-CH730N';
     const coupang = Array.from({ length: 6 }, (_, i) => coupangRow(i));
-    const adpick = [mk('TEST_MALL', 'irrelevant', '[해외] KUANJIE 소니 FX3 FX30 카메라 케이지 액세서리')]
-      .concat(MEMBERS.map(adpickRow));
-    const window = realOrder(q, coupang, adpick).slice(0, 8);
+    const affiliate = [mk('TEST_MALL', 'irrelevant', '[해외] KUANJIE 소니 FX3 FX30 카메라 케이지 액세서리')]
+      .concat(MEMBERS.map(affiliateRow));
+    const window = realOrder(q, coupang, affiliate).slice(0, 8);
     const members = MEMBERS.map(m => m.product_id).filter(id => ids(window).includes(id));
     ok(members.length >= 2, `구성원이 첫 8개에 들어온다 (${members.length}/3)`, ids(window).join(','));
     ok(!ids(window).includes('irrelevant'), '무관한 TEST_MALL 상품은 정확 상품을 밀어내고 창에 들어오지 않는다', ids(window).join(','));
     const ten = Array.from({ length: 10 }, (_, i) => coupangRow(i));
-    const w10 = realOrder(q, ten, adpick).slice(0, 8);
+    const w10 = realOrder(q, ten, affiliate).slice(0, 8);
     ok(MEMBERS.some(m => ids(w10).includes(m.product_id)), '쿠팡이 10개를 먼저 줘도 구성원이 창 안', ids(w10).join(','));
     const plain = realOrder(q, coupang, []);
     ok(ids(plain).join() === ids(coupang).join(), '쿠팡만 있으면 같은 점수의 원래 순서를 그대로 둔다');
-    const only = realOrder(q, [], adpick);
+    const only = realOrder(q, [], affiliate);
     ok(only[0] && MEMBERS.some(m => m.product_id === only[0].productId), 'TEST_MALL 만 있어도 정확 상품이 맨 앞');
     ok(Array.isArray(realOrder(q, null, undefined)) && realOrder(q, null, undefined).length === 0, 'null/undefined 입력은 빈 배열');
     ok(realOrder(q, [null, coupang[0]], [undefined]).length === 3, 'null 원소가 있어도 던지지 않고 아무것도 버리지 않는다');
@@ -265,7 +265,7 @@ const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬
       mk('TEST_MALL', 'used', '[중고] 소니 WH-CH730N'),
       mk('TEST_MALL', 'rent', '소니 WH-CH730N 렌탈 월 9900원'),
       mk('TEST_MALL', 'set', '소니 WH-CH730N 2개 세트')
-    ].concat(MEMBERS.map(adpickRow));
+    ].concat(MEMBERS.map(affiliateRow));
     ['pad', 'used', 'rent', 'set'].forEach(id => {
       const t = flood.find(x => x.productId === id).title;
       ok(S.identityMatchScore(q, t) === 1, `전제 확인: identityMatchScore 가 «${t}» 에도 1.0 (정렬 키로 단독 사용 불가)`);
@@ -348,20 +348,20 @@ const coupangRow = i => mk('쿠팡', `c${i}`, `소니 가벼운 노이즈 캔슬
      * 창에 함께 있어 «이번 후보 안에서의» 가격 가점 차이가 거의 없다 — 그래서 기록 가점(+4)
      * 하나가 1위를 가른다. 쿠팡 정확 상품을 6개 깔면 이 함정이 가려진다(A 절에서 따로 본다).
      */
-    const adpickExtra = (id, title, lprice, mallLabel) => mk('TEST_MALL', id, title, {
-      lprice, image: '', mallLabel, link: `https://biz.adpick.co.kr/offer/${id}`, isCoupang: false, vendorItemId: ''
+    const affiliateExtra = (id, title, lprice, mallLabel) => mk('TEST_MALL', id, title, {
+      lprice, image: '', mallLabel, link: `https://affiliate.example.com/offer/${id}`, isCoupang: false, vendorItemId: ''
     });
     stubSearch.coupang = [
       Object.assign(coupangRow(0), { title: '소니 가벼운 노이즈 캔슬링 헤드폰 WH-CH730N', oprice: 199000, savePct: 0 }),
       Object.assign(coupangRow(1), { title: '소니 WH-CH700N WH-CH710N 이어폰커버 wh-ch720n이어패드 이어 패드', lprice: 11000, oprice: 11000, savePct: 0 }),
       Object.assign(coupangRow(2), { title: '스페이스쉴드 소니 WH-1000XM6 호환 헤드폰 이어 쿠션 패드 커버', lprice: 46320, oprice: 46320, savePct: 0 })
     ];
-    stubSearch.adpick = [
-      adpickRow(MEMBERS[1], 1),
-      adpickExtra('ssg-730', '[소니] [ 공식대리점 ] 소니 노이즈캔슬링 무선 헤드폰 WH-CH730N[이마트몰] [YY3006]', 199000, 'SSG'),
-      adpickRow(MEMBERS[2], 2),
-      adpickExtra('irrelevant', '[해외] KUANJIE TH-145N NATO/듀얼 소니 FX3 FX30 카메라 케이지 액세서리', 39200, '알리'),
-      adpickExtra('eartip', '[해외] 소니 WF-C500 WF-C510 WF-C700N WF-C710N 이어팁 이어폰 교체용 이어플러그', 7070, '알리')
+    stubSearch.affiliate = [
+      affiliateRow(MEMBERS[1], 1),
+      affiliateExtra('ssg-730', '[소니] [ 공식대리점 ] 소니 노이즈캔슬링 무선 헤드폰 WH-CH730N[이마트몰] [YY3006]', 199000, 'SSG'),
+      affiliateRow(MEMBERS[2], 2),
+      affiliateExtra('irrelevant', '[해외] KUANJIE TH-145N NATO/듀얼 소니 FX3 FX30 카메라 케이지 액세서리', 39200, '알리'),
+      affiliateExtra('eartip', '[해외] 소니 WF-C500 WF-C510 WF-C700N WF-C710N 이어팁 이어폰 교체용 이어플러그', 7070, '알리')
     ];
 
     const r = await ask('소니 WH-CH730N 최저가 확인해줘', { classify: 'C|소니 WH-CH730N', answerFails: true });
