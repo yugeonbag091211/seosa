@@ -120,8 +120,15 @@ function clearTransientFailures() {
   state.consecutiveTransient = 0;
 }
 
+/*
+ * 2026-12-02 ADPICK 공급원 영구 중단. 이 모듈을 거치는 모든 호출(검색·AI·가격
+ * 수집기·변동가 수집기)이 네트워크를 타지 않는다. 키가 남아 있어도 «키 없음»
+ * 으로 보이므로 수집기 레인은 'noKeys' 로 멈춘다.
+ */
+const RETIRED = true;
+
 function hasKey() {
-  return !!process.env.ADPICK_API_KEY;
+  return !RETIRED && !!process.env.ADPICK_API_KEY;
 }
 
 /**
@@ -564,6 +571,9 @@ async function searchAdpickOnce(keyword, opts = {}) {
 const pendingSearches = new Map();
 const hotCache = require('./_adpick-hot-cache').createHotCache();
 async function searchAdpick(keyword, opts = {}) {
+  if (RETIRED) {
+    return { items: [], error: 'ADPICK 공급원 중단(2026-12-02)', from: 'none', blocked: false, mismatch: false, apiCalled: false };
+  }
   const kw = String(keyword || '').trim().slice(0, 80);
   if (!kw || opts.useCache === false || opts.forceRefresh) {
     return searchAdpickOnce(keyword, opts);

@@ -9,6 +9,11 @@
 --   insert into products select * from products_adpick_backup_20261202;
 --   insert into hotdeals select * from hotdeals_adpick_backup_20261202;
 --
+-- hotdeals 는 두 갈래를 다 지운다: mall='ADPICK'(ADPICK 상품의 내부 핫딜)과
+-- source='adpick-hotdeal'(ADPICK 핫딜 API — mall 은 SSG 등 실제 판매처라 mall 로는 안 잡힌다).
+-- 2026-12-02 첫 판(#293)은 mall 조건만 있었다. 이미 실행했어도 다시 실행하면 된다
+-- (백업은 create table if not exists 라 첫 백업이 남고, 두 번째 갈래는 아래 별도 백업에 담는다).
+--
 -- price_history 는 건드리지 않는다 — 과거 기록일 뿐 화면 노출 경로가 아니다.
 -- 동일상품 묶음 테이블도 건드리지 않는다 — 그룹 무결성 제약이 있고,
 -- products 행이 사라지면 묶음 조회에서 자연히 빠진다.
@@ -16,7 +21,7 @@
 -- 0) 먼저 몇 개인지 확인 (이 블록만 실행해 봐도 된다)
 select 'products' as t, count(*) from products where mall = 'ADPICK'
 union all
-select 'hotdeals', count(*) from hotdeals where mall = 'ADPICK';
+select 'hotdeals', count(*) from hotdeals where mall = 'ADPICK' or source = 'adpick-hotdeal';
 
 -- 1) 백업 → 2) 삭제 (한 트랜잭션)
 begin;
@@ -25,9 +30,12 @@ create table if not exists products_adpick_backup_20261202 as
   select * from products where mall = 'ADPICK';
 
 create table if not exists hotdeals_adpick_backup_20261202 as
-  select * from hotdeals where mall = 'ADPICK';
+  select * from hotdeals where mall = 'ADPICK' or source = 'adpick-hotdeal';
 
-delete from hotdeals where mall = 'ADPICK';
+create table if not exists hotdeals_adpick_source_backup_20261202 as
+  select * from hotdeals where source = 'adpick-hotdeal';
+
+delete from hotdeals where mall = 'ADPICK' or source = 'adpick-hotdeal';
 delete from products where mall = 'ADPICK';
 
 commit;
@@ -35,4 +43,4 @@ commit;
 -- 3) 확인 — 둘 다 0 이어야 한다
 select 'products' as t, count(*) from products where mall = 'ADPICK'
 union all
-select 'hotdeals', count(*) from hotdeals where mall = 'ADPICK';
+select 'hotdeals', count(*) from hotdeals where mall = 'ADPICK' or source = 'adpick-hotdeal';

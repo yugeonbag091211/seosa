@@ -1310,15 +1310,19 @@ module.exports = async function handler(req, res) {
      * 순서만 바뀌고 항목은 하나도 빠지지 않으므로 커서가 어긋나지 않는다.
      */
     const ordered = sort === SORTS[DEFAULT_SORT] || sort === SORTS.drop ? byDailyDrop(rows) : rows;
-    let items = spread(dropDuplicateGroups(ordered)).map(toListItem);
+    /*
+     * 2026-12-02 ADPICK 공급원 중단. 두 갈래를 다 뺀다:
+     *   - mall 'ADPICK'          : ADPICK 검색으로 들어온 상품의 내부 핫딜
+     *   - source 'adpick-hotdeal': ADPICK 핫딜 API 행 — mall 은 실제 판매처(SSG 등)라 mall 로는 안 잡힌다
+     */
+    const isRetired = r => r && (r.mall === 'ADPICK' || r.source === 'adpick-hotdeal');
+    let items = spread(dropDuplicateGroups(ordered.filter(r => !isRetired(r)))).map(toListItem);
     if (canonicalReadEnabled) {
       items = await Canonical.collapseItems(items, { db: supabase, config: canonicalConfig });
     }
 
     // 목록은 자주 바뀌지 않는다 — 수집기가 도는 주기가 시간 단위다.
     if (canonicalReadEnabled) noStore(res); else cachePublic(res, 120);
-    // 2026-12-02: ADPICK 상품은 내보내지 않는다(_shop.withoutRetiredMalls).
-    items = require('./_shop').withoutRetiredMalls(items);
     return res.json({
       items,
       nextCursor,

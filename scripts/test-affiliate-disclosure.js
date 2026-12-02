@@ -51,7 +51,6 @@ function noteHtml(src, id) {
 const PLACEMENTS = [
   ['hero-shelf',  'class="hero-still"',         'data-label="브랜드 소개"'],
   ['hero-ai',     'id="hcHpLink"',              'data-label="AI 쇼핑"'],
-  ['hero-ai',     'href="https://biz.adpick.co.kr/r4544668"', 'data-label="AI 쇼핑"'],
   ['priceDrop',   'id="dropRows"',              '<section id="priceDrop"'],
   ['externalHot', 'id="externalHotRows"',       '<section id="externalHot"'],
   ['today',       'id="recGrid"',               '<section id="today"'],
@@ -91,7 +90,7 @@ const PLACEMENTS = [
     const prevScreen = Math.max(html.lastIndexOf('class="hc-slide', at), html.lastIndexOf('<section', at));
     ok(prevNote > prevScreen, `정적 제휴 링크 ${m[1]} 앞에 같은 화면의 고지`);
   }
-  ok(count >= 2, '정적 제휴 링크를 실제로 찾았다', `${count}개`);
+  ok(count >= 1, '정적 제휴 링크를 실제로 찾았다(2026-12-02 ADPICK 히어로 링크 제거 후 쿠팡 1개)', `${count}개`);
 
   section('3. JS 로 그리는 AI 답변 카드도 카드 묶음 앞에 고지를 붙인다');
   const constM = html.match(/var AFF_NOTE_HTML = '([^']*)';/);
@@ -140,7 +139,8 @@ const PLACEMENTS = [
 
   section('7. 제휴 URL·열기 방식은 그대로다');
   ok(html.includes('href="https://link.coupang.com/a/hb5vuuKbV6" target="_blank" rel="noopener noreferrer sponsored nofollow"'), '히어로 헤드폰 쿠팡 링크 그대로');
-  ok(html.includes('href="https://biz.adpick.co.kr/r4544668" target="_blank" rel="noopener noreferrer sponsored nofollow"'), '히어로 ADPICK 링크 그대로');
+  // 2026-12-02 ADPICK 연동 중단 — 히어로 예시 카드는 SEOSA 검색으로 연결한다.
+  ok(!html.includes('biz.adpick.co.kr/r4544668'), '히어로 ADPICK 제휴 링크 제거');
   ok(html.includes("window.open(url, '_blank', 'noopener,noreferrer');"), 'openLink: 원래 URL 을 그대로 새 탭으로');
   // 2026-10-04: 구매 링크 관문(Fmt.buyUrl)을 지난다. 관문은 링크를 통과(같은 문자열) 또는
   // 차단('')할 뿐 고쳐 쓰지 않는다 — 실제 동작은 scripts/test-user-flow.js 가 실행해서 본다.
