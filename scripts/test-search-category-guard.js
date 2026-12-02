@@ -252,6 +252,27 @@ console.log('\n17. 정확 확증 상품이 하나라도 있으면 기존대로 �
   check('가습기 본품과 신상품은 남는다', r.kept.length === 2, r.kept);
 }
 
+console.log('\n«그래픽 카드» 띄어 쓴 검색어 (2026-12-02 운영 반례)');
+{
+  const { expectedCategory } = require('../api/_search-category-guard');
+  const { analyzeQuery } = require('../api/_search');
+  const exp = q => expectedCategory(analyzeQuery(q));
+  check('「그래픽 카드」 → 전자기기', exp('그래픽 카드') === '전자기기', exp('그래픽 카드'));
+  check('「강아지 사료」 → 반려동물용품', exp('강아지 사료') === '반려동물용품', exp('강아지 사료'));
+  check('「카드」 단독은 여전히 모름', exp('카드') === null, exp('카드'));
+  check('「신용 카드」 도 모름', exp('신용 카드') === null, exp('신용 카드'));
+  const items = [
+    { productId: 'g1', title: 'MSI 지포스 RTX 3060 벤투스 2X OC D6 12GB 그래픽카드 (MSI코리아)' },
+    { productId: 'g2', title: '오픈런 아토가토 그래픽 맨투맨뒤면 게임 트럼프카드 니트패턴' },
+    { productId: 'g3', title: '[KKday 오픈특가] 괌 돌핀 드림 크루즈 투어 (3만원 상당 괌 슈퍼카드 선착순 증정)' }
+  ];
+  const map = new Map([['g1', '전자기기'], ['g2', '패션의류'], ['g3', '여행티켓']]);
+  const r = filterByCategory('그래픽 카드', items, map);
+  check('적용됨', r.applied === true, r.reason);
+  check('맨투맨·괌 투어 제외, 그래픽카드만 남음',
+    r.kept.length === 1 && r.kept[0].productId === 'g1', r.kept.map(x => x.productId));
+}
+
 const passed = checks.filter(c => c.pass).length;
 const failed = checks.length - passed;
 console.log(`\n${'='.repeat(60)}\n검색 카테고리 안전망 테스트: ${passed} PASS / ${failed} FAIL\n${'='.repeat(60)}`);
