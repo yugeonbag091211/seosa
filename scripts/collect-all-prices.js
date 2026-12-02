@@ -45,8 +45,7 @@ require('./_env');
 const supabase = require('../api/_supabase');
 const { searchCoupang, isBlocked: isCoupangBlockedGlobal, localStats: coupangLocalStats,
   activeChannelSubId: coupangChannelSubId } = require('../api/_coupang');
-const { searchAdpick, isBlocked: isAdpickBlockedGlobal, localStats: adpickLocalStats, hasKey: adpickHasKey } = require('../api/_adpick');
-const { recordPrices, searchPhraseFromTitle, adpickProductId } = require('../api/_shop');
+const { recordPrices, searchPhraseFromTitle } = require('../api/_shop');
 const { isTransientBlockReason } = require('../api/_blockreason');
 const DayCache = require('./_daycache');
 /*
@@ -144,7 +143,6 @@ const COLLECT_CACHE_TTL_MS = Number(process.env.PRICE_COLLECT_CACHE_TTL_MS) || 2
  *   그래도 «일일 한도 없음» 을 공급자에게 확인받은 것은 아니므로, 기본값은 최근 레거시
  *   사용량 범위(최대 738) 안인 740 으로 둔다. 늘리려면 카나리 실측 뒤 env 로 올린다.
  */
-const ADPICK_DAY_BUDGET = Number(process.env.ADPICK_DAY_BUDGET) || 740;
 const Planner = require('../api/_collectplan');
 
 const UPSERT_CHUNK  = 200;
@@ -160,17 +158,11 @@ const UPSERT_CHUNK  = 200;
  * 커버리지는 낮지만 0건보다는 훨씬 낫다.
  */
 const COUPANG_LIMIT = Number(process.env.COUPANG_FETCH_LIMIT) || 10;
-/** ADPICK 검색 API limit 상한은 20 (api/_adpick.js ADPICK_MAX_LIMIT). */
-const ADPICK_LIMIT  = Number(process.env.ADPICK_FETCH_LIMIT) || 20;
 
 // 배치 실행이라 사용자 대기 시간이 없다. 호출 간격을 넉넉히 벌려
 // 라이브 검색(/api/search)이 쓸 몫을 분당 절반 이상 남겨둔다.
 const COUPANG_MIN_GAP_MS  = 4000;    // → 이 스크립트만으로는 분당 최대 15회
 const COUPANG_MAX_WAIT_MS = 120000;
-// ADPICK은 api/_adpick.js 자체 상한(분당 20회, 기본 간격 1초)이 쿠팡보다 느슨하다.
-// 이 스크립트는 그보다 더 보수적으로 잡아 라이브 검색(/api/search) 몫을 남긴다.
-const ADPICK_MIN_GAP_MS   = Number(process.env.ADPICK_COLLECT_MIN_GAP_MS) || 1500;
-const ADPICK_MAX_WAIT_MS  = 60000;
 /*
  * 실행당 쿠팡 호출 상한.
  *
@@ -273,9 +265,6 @@ const COUPANG_RUN_BUDGET  = Number(process.env.COUPANG_RUN_BUDGET) || 700;
  */
 const COUPANG_DAY_BUDGET = Number(process.env.COUPANG_DAY_BUDGET) || 3400;
 
-/** ADPICK 도 같은 안전판. ADPICK 수집 대상 712개 / 검색어 75종(2026-09-03 실측)이라
- *  이 값을 넘길 일이 당분간 없지만, 폭주 방지용으로 똑같이 둔다. */
-const ADPICK_RUN_BUDGET   = Number(process.env.ADPICK_RUN_BUDGET) || 400;
 
 /* ── 배치 진행 설정 ────────────────────────────────────────────────
  *
@@ -477,85 +466,8 @@ const FACET_DRY_STOP      = Number(process.env.PRICE_FACET_DRY_STOP) || 2;
  */
 const RUN_TIME_BUDGET_MS = Number(process.env.PRICE_RUN_BUDGET_MS) || 50 * 60 * 1000;
 
-/*
- * ── 몰별 시간 배분 (2026-09-03 감사에서 "절반씩"을 버렸다) ──────────
- *
- * ★ 절반씩 나누는 것이 왜 틀렸나 — 두 몰의 일이 같은 크기가 아니다.
- *
- *   실측 (2026-09-03 운영 DB):
- *     쿠팡    수집 대상 1,548개 / 고유 검색어 399종
- *             호출 간격 6초  → 1차 패스만으로 399 × 6s = 39.9분
- *     ADPICK  수집 대상   712개 / 고유 검색어  75종
- *             호출 간격 1.5초 → 1차 패스 전체가 75 × 1.5s = 1.9분
- *
- *   그런데 예전 배분은 RUN_TIME_BUDGET_MS(50분)의 절반인 25분을 ADPICK 몫으로
- *   묶어 두고 쿠팡에 25분만 줬다. 쿠팡은 **1차 패스조차** 25분 안에 끝낼 수
- *   없고(39.9분 필요), ADPICK 은 2분이면 끝날 일에 25분을 배정받았다.
- *   즉 매 실행마다 23분이 아무 일도 하지 않는 쪽에 묶여 있었다.
- *
- *   (운영 로그도 같은 결론이다 — 2026-09-02T19:14Z 실행은 쿠팡 전용으로
- *    50분을 다 쓰고도 61배치 중 50배치, 1,262/1,548 에서 시간이 끊겼다.)
- *
- * ★ 그래서 "ADPICK 이 실제로 필요한 만큼만" 떼어 두고 나머지를 쿠팡에 준다.
- *
- *   ADPICK_RESERVE_MS 8분 = 1.5초 간격으로 320회. 1차 패스(75회)의 네 배가
- *   넘으므로 회수 패스까지 충분하다. 쿠팡이 이 시각에 멈추므로 ADPICK 은
- *   최소 8분을 보장받고, 쿠팡이 일찍 끝나면 그만큼 더 받는다(예전과 같다).
- *
- * ★ 호출 속도는 이 배분과 무관하다. 간격(COUPANG_MIN_GAP_MS 6초 /
- *   ADPICK_MIN_GAP_MS 1.5초)·전역 분당 상한·서킷 브레이커는 그대로다.
- *   달라지는 것은 "쓰지도 않을 시간을 붙잡고 있는가" 뿐이다.
- */
-const ADPICK_RESERVE_MS = Number(process.env.PRICE_ADPICK_RESERVE_MS) || 8 * 60 * 1000;
-
-/*
- * ── 1차가 끝난 «이후» 실행의 배분 (2026-09-08 감사) ──────────────────
- *
- * ★ 위 8분은 «1차 패스가 아직 남은 실행» 에 맞춘 값이고, 그 자리에서는 옳다.
- *   쿠팡 1차는 검색어 411종 = 411호출이 필요하고 42분(420회)에 겨우 들어간다.
- *   여기를 줄이면 1차가 다음 실행으로 밀린다 — 1차는 호출당 1.65개를 내는
- *   가장 좋은 패스라 미룰 이유가 없다.
- *
- * ★ 그런데 하루의 두 번째 이후 실행은 사정이 정반대다. 그때 쿠팡은 회수
- *   패스만 도는데, 그 «꼬리» 의 생산성이 ADPICK 보다 한참 낮다.
- *
- *   실측 (KST 2026-09-08, gh run 34169333695 — 그날 네 번째 실행):
- *     쿠팡    42분 / 418호출 → 회수  25개  =  0.60 개/분
- *     ADPICK   8분 /  47호출 → 회수  30개  =  3.75 개/분
- *   같은 1분을 ADPICK 에 주는 것이 6.3배 낫다. 같은 실행에서 ADPICK 은
- *   8분을 다 쓰고도 회수 검색어 1,356종과 미수집 242개를 남긴 채 끝났다.
- *
- *   왜 이렇게 갈리는가: 쿠팡의 좋은 후보(캐시 힌트)는 하루 안에 마른다
- *     힌트 후보  run2 1,211종 → run3 494종 → run4 12종
- *   마르고 나면 남는 것은 facet(0.05/호출)과 사다리(0.02~0.08/호출)뿐이다.
- *   반면 ADPICK 은 후보가 남아돌고 응답 하나가 최대 20건을 실어 온다.
- *
- * ★ 그래서 «1차가 끝난 실행» 에서만 ADPICK 몫을 20분으로 늘린다.
- *   쿠팡은 30분(=300호출)을 받는다. 잃는 것은 꼬리 120호출 ≈ 7개,
- *   얻는 것은 ADPICK 12분 ≈ 45개다.
- *
- * ★ 이 변경은 외부 호출을 «늘리지 않는다». 오히려 쿠팡 호출이 실행당
- *   420 → 300 으로 줄어든다. 호출 간격(쿠팡 6초 / ADPICK 1.5초)도, 전역
- *   분당 상한도, 하루 상한도 한 자리 그대로다. 바뀌는 것은 같은 50분을
- *   어느 쪽에 쓰는가 하나뿐이다.
- */
-/* 한 줄로 둔다 — test-second-pass 의 상수 파서가 줄 단위로 숫자를 읽는다. */
-const ADPICK_RESERVE_LATE_MS = Number(process.env.PRICE_ADPICK_RESERVE_LATE_MS) || 20 * 60 * 1000;
-
-/**
- * 이 실행의 ADPICK 몫을 정한다.
- * @param {boolean} coupangPass1Done 쿠팡 1차 패스가 오늘 이미 끝났는가
- */
-function adpickReserveMs(coupangPass1Done) {
-  return coupangPass1Done ? ADPICK_RESERVE_LATE_MS : ADPICK_RESERVE_MS;
-}
-
-/** 쿠팡 몫 — 전체에서 ADPICK 예약분을 뺀 나머지. 최소한 절반은 보장한다. */
-function coupangBudgetMs(reserveMs) {
-  return Math.max(RUN_TIME_BUDGET_MS - reserveMs, Math.floor(RUN_TIME_BUDGET_MS / 2));
-}
-/** 1차가 남은 실행의 쿠팡 몫 (기존 상수 — 테스트가 소스에서 이 관계를 읽는다). */
-const COUPANG_BUDGET_MS = coupangBudgetMs(ADPICK_RESERVE_MS);
+// The active lane receives the full run budget, subject to the KST deadline.
+const COUPANG_BUDGET_MS = RUN_TIME_BUDGET_MS;
 
 /*
  * ── 실행 마감은 KST 자정을 넘지 않는다 (2026-09-26) ─────────────────
@@ -653,7 +565,6 @@ const COUP_SECRET  = process.env.COUPANG_SECRET_KEY;
 console.log('[환경변수 진단]');
 console.log('  COUPANG_ACCESS_KEY :', COUP_ACCESS  ? `설정됨 (${COUP_ACCESS.length}자)` : '❌ 없음');
 console.log('  COUPANG_SECRET_KEY :', COUP_SECRET  ? `설정됨 (${COUP_SECRET.length}자)` : '❌ 없음');
-console.log('  ADPICK_API_KEY     :', adpickHasKey() ? '설정됨' : '❌ 없음 (ADPICK 수집을 건너뜁니다)');
 console.log('  SUPABASE_URL       :', process.env.SUPABASE_URL       ? '설정됨' : '❌ 없음');
 console.log('  SUPABASE_SECRET_KEY:', process.env.SUPABASE_SECRET_KEY ? '설정됨' : '❌ 없음');
 // Neon 전환 스위치(api/_supabase.js). 값은 찍지 않는다 — 켜졌는지와 URL 유무만.
@@ -665,9 +576,6 @@ console.log('');
 // ─── 유틸 ────────────────────────────────────────────────────
 function isCoupangRow(p) {
   return p.mall === '쿠팡' || (p.link && p.link.includes('coupang'));
-}
-function isAdpickRow(p) {
-  return p.mall === 'ADPICK';
 }
 
 /* ── 판매 단위(옵션) 게이트 ─────────────────────────────────────────
@@ -939,68 +847,9 @@ async function fetchCoupangAll(keyword, limit = COUPANG_LIMIT) {
   };
 }
 
-// ─── 몰별 API 호출 상태 (ADPICK) ───────────────────────────
-/*
- * ── ADPICK 차단 표시 (2026-09-08 감사에서 «영구 래치» 를 버렸다) ──────
- *
- * ★ 무엇이 잘못돼 있었나 — 2분짜리 차단이 8분짜리 예산을 통째로 죽였다.
- *
- *   ADPICK 은 간헐적으로 15초 타임아웃을 낸다(만성적이다 — 09-06·09-07·09-08
- *   실행 로그에 모두 있다). 3연속이면 api/_adpick.js 의 서킷 브레이커가
- *   «2분» 열린다 (noteTransientFailure → COOLDOWN_MIN.network = 2).
- *
- *   그런데 여기서는 그 한 번을 _adpickBlocked = true 로 받아 **이번 실행이
- *   끝날 때까지 영원히** ADPICK 호출을 막았다. 모듈이 2분 뒤 스스로 풀어도
- *   이 플래그가 남아 있어 아무도 다시 부르지 않았다.
- *
- *   실측 (gh run 34164621465, 2026-09-07T21:51Z 실행):
- *     ADPICK 몫 8분(ADPICK_RESERVE_MS) 중 실제로 쓴 시간 **70초**.
- *     22:33:39 시작 → facet 4회(그중 3회 타임아웃) → 22:34:49 종료.
- *     사다리 r1..r10 은 0회. 6.8분과 회수 검색어 1,564종을 통째로 버렸다.
- *     그날 ADPICK 미수집 242개 중 223개가 그 회수 패스를 기다리는 상품이었다.
- *
- * ★ 그래서 «지금 차단인가» 의 판정은 api/_adpick.js 의 시각 기반 상태
- *   (isAdpickBlockedGlobal) 하나에만 맡긴다. 그쪽이 사유별로 정확한 시간을
- *   안다 — 네트워크 2분 / HTTP 429 15분 / 403·401 60분 (COOLDOWN_MIN).
- *   즉 «진짜 심각한 차단» 은 여전히 실행 전체를 덮고(60분 > 실행 50분),
- *   짧은 네트워크 딸꾹질만 2분 만에 회복된다.
- *
- * ★ 아래 두 값은 이제 «부를까 말까» 의 판정에 쓰지 않는다. 로그를 한 번만
- *   찍기 위한 표시이자 리포트용 기록이다 — "이번 실행에서 차단을 본 적이
- *   있는가" 는 콘솔 요약과 메일이 계속 알아야 한다.
- *
- * ★ 분당 호출 속도는 한 자리도 바뀌지 않는다. 늘어나는 것은 «차단이 풀린
- *   뒤에도 부르지 않고 놀던 시간» 뿐이고, 그 시간에도 간격(ADPICK_MIN_GAP_MS
- *   1.5초)·전역 분당 상한(20)·실행당 예산(ADPICK_RUN_BUDGET 400)이 그대로
- *   적용된다. 우회하는 경로를 새로 만들지 않았다.
- */
-let _adpickBlocked = false;   // 이번 실행에서 차단을 본 적이 있는가 (리포트 전용)
-let _adpickBlockMsg = '';
-let _adpickCalls = 0;
-let _adpickInFlight = 0;    // 실행 예산을 예약하고 아직 응답이 안 온 호출 수
-let _adpickSkipped = 0;
-let _adpickBudgetWarned = false;
-let _adpickDayUsed = 0;       // 오늘(KST) 이 수집기가 이미 쓴 ADPICK 외부 호출
-let _adpickDayWarned = false;
-let _adpickTransientBlocks = 0;
-
-/* coupangLaneStop 과 같은 계약. ADPICK 의 차단은 전부 시각 기반이라 래치가 없다. */
-function adpickLaneStop() {
-  if (!adpickHasKey()) return 'noKeys';
-  if (_runAborted) return 'lock_lost';
-  if (_adpickDayUsed + _adpickCalls >= ADPICK_DAY_BUDGET) return 'budget';
-  if (_adpickCalls >= ADPICK_RUN_BUDGET) return 'budget';
-  return '';
-}
-/** 두 제공자 모두 오늘 더 부를 수 없는가 (키가 없거나 하루 예산을 다 썼다). 순수 함수. */
+/** No more work can be requested from the active provider today. */
 function nothingLeftToCall(s) {
-  const coupangDone = !s.coupangKeys || s.coupangUsed >= s.coupangBudget;
-  const adpickDone = !s.adpickKey || s.adpickUsed >= s.adpickBudget;
-  return coupangDone && adpickDone;
-}
-function adpickBlockedUntilMs() {
-  const s = adpickLocalStats();
-  return s.blocked ? Date.now() + Math.max(1, Number(s.blockedForSec) || 0) * 1000 : 0;
+  return !s.coupangKeys || s.coupangUsed >= s.coupangBudget;
 }
 
 /*
@@ -1010,148 +859,6 @@ function adpickBlockedUntilMs() {
  */
 let _runAborted = false;
 
-/** ADPICK 일일 상한: 이전 사용량을 확인하지 못하면 안전하게 ADPICK 수집만 중단한다. */
-async function loadAdpickDayUsage(db = supabase) {
-  try {
-    const { count, error } = await db
-      .from('adpick_api_calls')
-      .select('id', { count: 'exact', head: true })
-      .eq('kst_date', TODAY).eq('source', 'collect').eq('external_call', true);
-    if (error) throw new Error(error.message);
-    const used = Number(count);
-    if (count == null || !Number.isSafeInteger(used) || used < 0) {
-      throw new Error('ADPICK 오늘 호출 수가 유효한 정수가 아닙니다');
-    }
-    _adpickDayUsed = used;
-  } catch (e) {
-    // 0으로 두면 새 V3 실행마다 예산을 다시 사용해 일일 상한을 넘을 수 있다.
-    // 이 실행에서는 하루 예산을 소진한 것으로 처리한다. 쿠팡 수집은 계속한다.
-    _adpickDayUsed = ADPICK_DAY_BUDGET;
-    console.warn(`[ADPICK] 오늘 호출량 확인 불가 — 안전을 위해 이 실행의 ADPICK 수집 중단: ${e.message}`);
-  }
-  return _adpickDayUsed;
-}
-
-function adpickDayBudgetExceeded() {
-  return _adpickDayUsed + _adpickCalls + _adpickInFlight >= ADPICK_DAY_BUDGET;
-}
-
-/**
- * ADPICK 검색. api/_adpick.js를 통해서만 나간다 — 캐시/분당 상한/서킷
- * 브레이커가 거기 있다. 쿠팡과 마찬가지로 retry로 감싸지 않는다.
- *
- * ADPICK 응답에는 productId 가 없다. commissionlink 를 해시한 값(api/_shop.js
- * adpickProductId, products.product_id 와 같은 규칙)으로 매칭한다.
- */
-async function fetchAdpickAll(keyword, limit = ADPICK_LIMIT) {
-  if (!adpickHasKey()) return { ok: false, items: [], reason: 'ADPICK 키 미설정' };
-  /*
-   * ★ 판정은 시각 기반 상태 하나로만 한다 (위 _adpickBlocked 주석 참고).
-   *   차단이 풀리면 같은 실행 안에서도 다시 부른다. _adpickBlocked 를 이
-   *   조건에서 빼는 것이 이 수정의 전부다 — 간격도, 분당 상한도, 실행당
-   *   예산도, 서킷 브레이커 자체도 한 줄 그대로다.
-   */
-  if (isAdpickBlockedGlobal()) return { ok: false, items: [], reason: 'ADPICK 차단 상태' };
-  if (_runAborted) return { ok: false, items: [], reason: '잠금 상실 — 이 실행은 더 부르지 않는다' };
-
-  if (adpickDayBudgetExceeded()) {
-    _adpickSkipped++;
-    if (!_adpickDayWarned) {
-      _adpickDayWarned = true;
-      console.warn(`⚠️  ADPICK 하루 호출 예산 ${ADPICK_DAY_BUDGET}회 소진`
-        + ` (오늘 앞선 실행 ${_adpickDayUsed}회 + 이번 실행 ${_adpickCalls}회) — 남은 검색어는 내일 이어갑니다.`);
-    }
-    return { ok: false, items: [], reason: `하루 호출 예산 ${ADPICK_DAY_BUDGET}회 소진` };
-  }
-
-  if (_adpickCalls + _adpickInFlight >= ADPICK_RUN_BUDGET) {
-    _adpickSkipped++;
-    if (!_adpickBudgetWarned) {
-      _adpickBudgetWarned = true;
-      console.warn(`\n⚠️  ADPICK 호출 예산 ${ADPICK_RUN_BUDGET}회 소진 — 남은 검색어는 건너뜁니다.\n`);
-    }
-    return { ok: false, items: [], reason: `실행당 호출 예산 ${ADPICK_RUN_BUDGET}회 소진` };
-  }
-
-  _adpickInFlight++;
-  let r;
-  try {
-    r = await searchAdpick(keyword, {
-      limit,
-      source: 'collect',
-      minGapMs: ADPICK_MIN_GAP_MS,
-      maxWaitMs: ADPICK_MAX_WAIT_MS,
-      cacheTtlMs: COLLECT_CACHE_TTL_MS
-    });
-
-    if (r.apiCalled === true || (r.apiCalled == null && r.from === 'api')) _adpickCalls++;
-    else if (r.from === 'none') _adpickSkipped++;
-  } finally {
-    _adpickInFlight = Math.max(0, _adpickInFlight - 1);
-  }
-
-  /*
-   * ★ 차단 기록을 stale-cache 판정 «앞» 으로 옮겼다 (2026-09-08 감사).
-   *
-   *   예전에는 stale-cache 가 먼저 return 해서, 차단 응답에 오래된 캐시가
-   *   딸려 오면 차단을 기록조차 하지 않았다. 실측(gh run 34156285636)에서
-   *   실제로 이 경로를 탔다 — 서킷이 열리던 순간의 응답이 전부 STALE-CACHE
-   *   였고, 리포트에는 아무 일도 없었던 것처럼 남았다. 지금은 사유가
-   *   무엇이든 «차단을 봤다» 는 사실이 먼저 기록된다.
-   */
-  /*
-   * _adpickBlocked 는 «공급자 거절» 만 적는다 (2026-09-29). V3 자동 비활성화와 실패 종료가
-   * 이 값을 읽는데, 15초 타임아웃 3연속(2분 쿨다운)까지 «차단» 으로 적으면 전송 장애
-   * 하나가 그날 남은 실행 전부를 레거시 직렬(ADPICK 실행당 8분)로 떨어뜨린다.
-   */
-  if (r.blocked) {
-    const why = String(r.error || '차단');
-    if (isTransientBlockReason(why)) {
-      _adpickTransientBlocks++;
-      if (_adpickTransientBlocks === 1 || _adpickTransientBlocks % 20 === 0) {
-        console.warn(`⚠️  ADPICK 일시 장애(${_adpickTransientBlocks}회째): ${why.slice(0, 120)}`
-          + ' — 쿨다운이 끝날 때까지만 쉽니다 (api/_adpick.js COOLDOWN_MIN).');
-      }
-    } else if (!_adpickBlocked) {
-      _adpickBlocked = true;
-      _adpickBlockMsg = why;
-      console.error(`\n⚠️  ADPICK API 차단/오류 감지: ${_adpickBlockMsg}`);
-      console.error('    → 차단이 풀릴 때까지만 멈춥니다 (사유별 시간은 api/_adpick.js COOLDOWN_MIN).'
-        + ' 쿠팡 수집은 영향받지 않습니다.\n');
-    }
-  }
-
-  // 쿠팡과 같은 이유 — 오래된 캐시를 "오늘 가격"으로 기록하지 않는다.
-  if (r.from === 'stale-cache') {
-    _adpickSkipped++;
-    return { ok: false, items: [], reason: '오래된 캐시 — 오늘 가격으로 쓸 수 없음' };
-  }
-  if (r.blocked) return { ok: false, items: [], reason: `ADPICK 차단: ${String(r.error || '').slice(0, 60)}` };
-
-  if (r.from === 'none') {
-    return { ok: false, items: [], reason: `호출 생략: ${String(r.error || '분당 상한/대기 초과').slice(0, 60)}` };
-  }
-
-  return {
-    ok: true,
-    reason: '',
-    items: r.items.map(it => ({
-      productId: adpickProductId(it.commissionlink),
-      title: it.title,
-      lprice: it.price,
-      // ADPICK 응답에는 정가/할인 정보가 없다 — 판매가와 같게 두어 근거 없는
-      // 할인율을 만들지 않는다 (api/_shop.js fetchAdpick 과 같은 판단).
-      oprice: it.price,
-      link: it.commissionlink,
-      image: it.photo,
-      mall: 'ADPICK',
-      // 판매처 표시 이름(cp_name 기반). 빠져 있던 동안 매 수집이 mall_label 을 '' 로 덮었다.
-      mallLabel: it.mallLabel || '',
-      itemId: '',
-      vendorItemId: '', // ADPICK에는 쿠팡 같은 옵션(vendorItemId) 개념이 없다
-    }))
-  };
-}
 
 // ─── DB 조회 ──────────────────────────────────────────────────
 /*
@@ -1264,9 +971,7 @@ async function countCatalog() {
       .select('*', { count: 'exact', head: true }));
     const coupang = await one(() => supabase.from('products')
       .select('*', { count: 'exact', head: true }).eq('mall', '쿠팡'));
-    const adpick = await one(() => supabase.from('products')
-      .select('*', { count: 'exact', head: true }).eq('mall', 'ADPICK'));
-    return { total, coupang, adpick, other: Math.max(0, total - coupang - adpick) };
+    return { total, coupang, other: Math.max(0, total - coupang) };
   } catch (e) {
     console.warn(`[카탈로그] 규모 조회 실패(로그 표시만 영향): ${e.message}`);
     return null;
@@ -1959,7 +1664,7 @@ function lockHeldReason(lock, nowMs) {
  *   읽기에 실패하면 null — 예전 전체 경로(재시도·오류 분류 포함)로 간다. 쓰기는 하나도 바뀌지 않는다.
  */
 const STATE_HEAD_COLS = 'job_date, status, last_run_at, lock:last_result->lock, '
-  + 'targetSignature:last_result->targetSignature, adpickStatus:last_result->malls->ADPICK->>status, '
+  + 'targetSignature:last_result->targetSignature, '
   + 'volatileSlots:last_result->volatileSlots';
 
 async function loadStateHead(opts) {
@@ -1985,9 +1690,8 @@ function idleRunReason(head, { today, nowMs, targetMeta, v3Planner = V3_PLANNER 
   const held = lockHeldReason(head.lock, nowMs);
   if (held) return { kind: 'locked', reason: held };
   if (today && targetMeta && head.job_date === today && head.status === 'completed'
-      && head.adpickStatus === 'completed'
       && resumeCompatible(head.targetSignature, targetMeta, v3Planner)) {
-    return { kind: 'done', reason: `${today} (KST) 작업은 두 몰 모두 이미 완료되었습니다` };
+    return { kind: 'done', reason: today + ' (KST) collection already completed' };
   }
   return null;
 }
@@ -2104,9 +1808,7 @@ async function releaseLock(token) {
  */
 function v3KillReason(s) {
   const r = [];
-  if (s.adpick429) r.push('ADPICK HTTP 429');
   if (s.coupangBlocked) r.push('쿠팡 차단');
-  if (s.adpickBlocked && !s.adpick429) r.push('ADPICK 차단');
   if (s.violations && s.violations.length) r.push(`리포트 불변조건 위반 ${s.violations.length}건`);
   if (s.lockLost) r.push('잠금 상실');
   if (s.collectedNothing) r.push('호출했는데 저장 0행');
@@ -2168,7 +1870,7 @@ function coverageOnlyResumeState(state, meta) {
       || state.last_result?.targetSignature !== `${meta.signature}:planner-v3`) return null;
   const previousMalls = (state.last_result && state.last_result.malls) || {};
   const malls = {};
-  for (const mallName of ['쿠팡', 'ADPICK']) {
+  for (const mallName of ['쿠팡']) {
     const previous = previousMalls[mallName];
     if (!previous) continue;
     const previousResult = previous.last_result || {};
@@ -2614,14 +2316,11 @@ async function collectedTodayKeys(mallName, collectible) {
  * 캐시의 오래된 가격은 반환하지 않고, 이후 검색은 기존 실시간 API 경로를 탄다.
  */
 function addCacheHints(out, rows, wantIds, mallName) {
-  const isAdpick = mallName === 'ADPICK';
   for (const row of rows || []) {
     const kw = String(row && row.keyword || '').trim();
     if (!kw) continue;
     for (const it of Array.isArray(row.items) ? row.items : []) {
-      const pid = isAdpick
-        ? (it && it.commissionlink ? adpickProductId(it.commissionlink) : '')
-        : String(it && it.productId || '');
+      const pid = String(it && it.productId || '');
       if (!pid || !wantIds.has(pid)) continue;
       if (!out.has(pid)) out.set(pid, []);
       const list = out.get(pid);
@@ -2809,12 +2508,11 @@ async function fillStoredImages(rows, loadFn = loadStoredImages) {
 async function cacheHintQueries(wantIds, mallName = '쿠팡', targetsById = null) {
   const out = new Map();
   if (!wantIds || wantIds.size === 0) return out;
-  if (mallName !== '쿠팡' && mallName !== 'ADPICK') return out;
+  if (mallName !== '쿠팡') return out;
   const fromDb = await cacheHintsFromDb(wantIds, mallName).catch(() => null);
   if (fromDb) return verifyHintOptions(fromDb, mallName, targetsById);
   const subId = mallName === '쿠팡' ? coupangChannelSubId('collect') : '';
-  const table = mallName === 'ADPICK' ? 'adpick_search_cache'
-    : (subId ? 'coupang_channel_search_cache' : 'coupang_search_cache');
+  const table = subId ? 'coupang_channel_search_cache' : 'coupang_search_cache';
   // 전체 스캔은 행을 이미 들고 있다 — 옵션 확인에 다시 읽지 않고 그 행을 넘긴다.
   const scanned = [];
   try {
@@ -2920,7 +2618,7 @@ function outcomeFromReason(reason) {
    *   «canceling statement due to statement timeout» 이 timeout 이 아니라
    *   db_error 로 들어간다 (그건 공급자가 느린 게 아니라 우리 DB 다).
    */
-  const fromProvider = /쿠팡|adpick|coupang/i.test(raw);
+  const fromProvider = /쿠팡|coupang/i.test(raw);
   if (!fromProvider) {
     const db = DbError.classifyDbError({ message: raw });
     if (db.kind !== DbError.KIND.UNKNOWN) return 'db_error';
@@ -3585,8 +3283,6 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
       vendorItemId: item.vendorItemId || '',
       // 비어 있으면 recordPrices 가 기존 mall_label 을 건드리지 않는다.
       mallLabel: item.mallLabel || '',
-      // 이번 응답의 사진 주소. ADPICK 임시 주소면 recordPrices 가 살아 있을 때 원본을 저장한다
-      // (api/_imagecache.js — 이미 받은 응답만 쓴다, 사진 때문에 API 를 더 부르지 않는다).
       freshImage: item.image || '',
       /*
        * ★ 저장 직전 방어막의 재료 (2026-09-03).
@@ -4907,7 +4603,6 @@ function cacheRetentionMs(envName) {
 async function pruneSearchCaches() {
   const specs = [
     ['coupang_search_cache', cacheRetentionMs('COUPANG_STALE_MAX_MS')],
-    ['adpick_search_cache', cacheRetentionMs('ADPICK_STALE_MAX_MS')]
   ];
   // The channel table may not exist before a separately approved migration.
   // Do not probe or mutate it on legacy deployments.
@@ -4951,13 +4646,10 @@ async function run() {
   }
   if (head && !SEED_ONLY) {
     await loadCoupangDayUsage();
-    await loadAdpickDayUsage();
     if (nothingLeftToCall({
       coupangUsed: _coupangDayUsed, coupangBudget: COUPANG_DAY_BUDGET, coupangKeys: !!(COUP_ACCESS && COUP_SECRET),
-      adpickUsed: _adpickDayUsed, adpickBudget: ADPICK_DAY_BUDGET, adpickKey: adpickHasKey()
     })) {
-      console.log(`\n[진행] 오늘(${TODAY}) 쿠팡 ${_coupangDayUsed}/${COUPANG_DAY_BUDGET} · ADPICK ${_adpickDayUsed}/${ADPICK_DAY_BUDGET}`
-        + ' — 두 제공자 모두 하루 호출 예산을 다 썼습니다. 상태·대상을 읽지 않고 끝냅니다 (외부 호출 0, 잠금 없음).');
+      console.log('[progress] Coupang', _coupangDayUsed, '/', COUPANG_DAY_BUDGET, '— no calls available today');
       return;
     }
   }
@@ -5058,34 +4750,13 @@ async function runLocked(state, lockToken) {
         } }
     : null;
 
-  const adpickSaved = savedMalls['ADPICK']
-    ? {
-        job_date: resumeState.job_date, ...savedMalls['ADPICK'],
-        last_result: {
-          failedKeywords: savedMalls['ADPICK'].failedKeywords || [],
-          collectorCovered: savedMalls['ADPICK'].collectorCovered || [],
-          collectorAttempted: savedMalls['ADPICK'].collectorAttempted || [],
-          collectorOptionMismatches: savedMalls['ADPICK'].collectorOptionMismatches || [],
-          coverageOnlyResume: !!coverageResumeState
-            || !!(savedMalls['ADPICK'].last_result && savedMalls['ADPICK'].last_result.coverageOnlyResume),
-          secondPassDone: (savedMalls['ADPICK'].last_result || {}).secondPassDone || [],
-          facetDryGroups: (savedMalls['ADPICK'].last_result || {}).facetDryGroups || [],
-          terminalOptionFailures: (savedMalls['ADPICK'].last_result || {}).terminalOptionFailures || [],
-          optionMissStreaks: (savedMalls['ADPICK'].last_result || {}).optionMissStreaks || {}
-        }
-      }
-    : null;
 
   const coupangDoneToday = resumeState && resumeState.job_date === TODAY
     && (coverageResumeState ? savedMalls['쿠팡'] && savedMalls['쿠팡'].status === 'completed'
       : resumeState.status === 'completed');
-  const adpickDoneToday  = resumeState && resumeState.job_date === TODAY
-    && savedMalls['ADPICK'] && savedMalls['ADPICK'].status === 'completed';
 
-  if (coupangDoneToday && adpickDoneToday) {
-    console.log(`\n[진행] ${TODAY} (KST) 작업은 두 몰 모두 이미 완료되었습니다`
-      + ` — 쿠팡 ${resumeState.processed}/${resumeState.total}, ADPICK ${savedMalls['ADPICK'].processed}/${savedMalls['ADPICK'].total}.`
-      + ` 이번 실행은 아무 상품도 처리하지 않습니다.`);
+  if (coupangDoneToday) {
+    console.log('[progress]', TODAY, 'Coupang already completed', resumeState.processed, '/', resumeState.total);
     console.log(`       대상 정책: ${targetMeta.signature}`);
     return;
   }
@@ -5106,13 +4777,10 @@ async function runLocked(state, lockToken) {
    *   egress)을 읽고 호출 0회로 끝나는 실행이 생긴다. 사용량은 count 두 번이면 안다.
    */
   await loadCoupangDayUsage();
-  await loadAdpickDayUsage();
   if (!SEED_ONLY && nothingLeftToCall({
     coupangUsed: _coupangDayUsed, coupangBudget: COUPANG_DAY_BUDGET, coupangKeys: !!(COUP_ACCESS && COUP_SECRET),
-    adpickUsed: _adpickDayUsed, adpickBudget: ADPICK_DAY_BUDGET, adpickKey: adpickHasKey()
   })) {
-    console.log(`\n[진행] 오늘(${TODAY}) 쿠팡 ${_coupangDayUsed}/${COUPANG_DAY_BUDGET} · ADPICK ${_adpickDayUsed}/${ADPICK_DAY_BUDGET}`
-      + ' — 두 제공자 모두 하루 호출 예산을 다 썼습니다. 대상을 읽지 않고 끝냅니다 (외부 호출 0).');
+    console.log('[progress] Coupang', _coupangDayUsed, '/', COUPANG_DAY_BUDGET, '— no calls available today');
     return;
   }
   // 같은 날 앞 실행이 남긴 대상 캐시가 있으면 DB 대상 조회를 건너뛴다 (loadTargetDayCache 주석).
@@ -5155,8 +4823,7 @@ async function runLocked(state, lockToken) {
   }
 
   let coupangRows = products.filter(isCoupangRow);
-  let adpickRows  = products.filter(isAdpickRow);
-  const otherRows   = products.filter(p => !isCoupangRow(p) && !isAdpickRow(p));
+  const otherRows = products.filter(p => !isCoupangRow(p));
 
   const otherByMall = new Map();
   otherRows.forEach(p => otherByMall.set(p.mall, (otherByMall.get(p.mall) || 0) + 1));
@@ -5168,12 +4835,10 @@ async function runLocked(state, lockToken) {
    */
   if (SEED_ONLY) {
     const everCollected = await fetchEverCollectedKeys();
-    const beforeC = coupangRows.length, beforeA = adpickRows.length;
+    const beforeC = coupangRows.length;
     coupangRows = coupangRows.filter(p => !everCollected.has(`${p.product_id}|${p.mall}`));
-    adpickRows  = adpickRows.filter(p => !everCollected.has(`${p.product_id}|${p.mall}`));
     console.log(`\n[시드 모드] PRICE_SEED_ONLY=1 — 전체 기간 이력이 0건인 상품만 대상으로 좁힙니다.`);
     console.log(`  쿠팡   ${beforeC}개 → ${coupangRows.length}개`);
-    console.log(`  ADPICK ${beforeA}개 → ${adpickRows.length}개`);
   }
 
   /*
@@ -5185,12 +4850,11 @@ async function runLocked(state, lockToken) {
    */
   console.log(`\n가격 수집 시작 (${TODAY}, ${kstNowStamp()})`);
   if (catalog) {
-    console.log(`  카탈로그 전체        ${catalog.total}개  (쿠팡 ${catalog.coupang} / ADPICK ${catalog.adpick}`
+    console.log(`  카탈로그 전체        ${catalog.total}개  (쿠팡 ${catalog.coupang}`
       + `${catalog.other ? ` / 기타 ${catalog.other}` : ''})  ← 수집률의 분모가 아니다`);
   }
   console.log(`  수집 대상            ${products.length}개${SEED_ONLY ? ' (시드 모드 — 실제 대상은 위 필터 참고)' : ''}`);
   console.log(`  ├ 쿠팡               ${coupangRows.length}개`);
-  console.log(`  ├ ADPICK             ${adpickRows.length}개`);
   console.log(`  └ 기타(연동 없음)     ${otherRows.length}개`
     + (otherByMall.size ? `  (${[...otherByMall.entries()].map(([m, n]) => `${m} ${n}`).join(', ')})` : ''));
 
@@ -5203,34 +4867,11 @@ async function runLocked(state, lockToken) {
 
   const started = Date.now();
 
-  /*
-   * ★ 쿠팡 1차가 오늘 이미 끝났는가 — 시간 배분의 유일한 판단 근거다
-   *   (adpickReserveMs 주석의 실측 참고). 저장된 진행 상태만 보고 정하므로
-   *   추가 조회도, API 호출도 없다.
-   *
-   *   커서가 계획 끝에 닿으면 processed 가 total 에 이른다. total 이 0 이면
-   *   («아직 아무것도 안 돌았다») 1차가 끝났다고 볼 수 없으므로 제외한다.
-   */
-  const coupangPass1Done = !!(coupangSaved && coupangSaved.job_date === TODAY
-    && Number(coupangSaved.total) > 0
-    && Number(coupangSaved.processed) >= Number(coupangSaved.total));
-  const adpickReserve = adpickReserveMs(coupangPass1Done);
-  const coupangShare = coupangBudgetMs(adpickReserve);
-  if (V3_PARALLEL) {
-    console.log(`시간 배분: [V3 병렬] 쿠팡·ADPICK 모두 ${Math.round(RUN_TIME_BUDGET_MS / 60000)}분`
-      + ` — 제공자별 분당 한도·간격은 그대로, 두 레인이 동시에 돈다.`);
-  } else {
-    console.log(`시간 배분: 쿠팡 ${Math.round(coupangShare / 60000)}분`
-      + ` / ADPICK ${Math.round(adpickReserve / 60000)}분`
-      + `  (쿠팡 1차 ${coupangPass1Done ? '완료 — ADPICK 에 더 준다' : '진행 중 — 쿠팡 몫을 지킨다'})`);
-  }
+  console.log('Coupang time budget:', Math.round(COUPANG_BUDGET_MS / 60000), 'min');
   if (runDeadline(started) < started + RUN_TIME_BUDGET_MS) {
     console.log(`  └ KST 자정 마감 — 이번 실행은 ${Math.max(0, Math.round((runDeadline(started) - started) / 60000))}분만 쓴다`
       + ' (남은 일은 상태에 저장되고 다음 날 새 대상으로 시작한다)');
   }
-  await loadAdpickDayUsage();
-  console.log(`ADPICK 오늘 호출량: ${_adpickDayUsed}회 / 하루 상한 ${ADPICK_DAY_BUDGET}회`
-    + ` (이번 실행 상한 ${ADPICK_RUN_BUDGET}회)`);
   if (V3) {
     console.log(`[V3] 계획기 ${V3_PLANNER ? 'ON' : 'OFF'} / 병렬 ${V3_PARALLEL ? 'ON' : 'OFF'}`
       + ` / 체크포인트 ${V3_CHECKPOINT ? 'ON' : 'OFF'}  (대상 서명 ${targetMeta.signature})`);
@@ -5252,8 +4893,7 @@ async function runLocked(state, lockToken) {
         // 순수 실행 예산 배분. 실제 속도·하루 총량·동시실행 잠금은 모두 기존 코드.
         dailyFirst: true,
         // 기본 0 = 상한 없음: P0(미시도) 그룹을 다 부른 뒤에 회수로 간다 (runMallCollection 1) 주석).
-        pass1GroupCap: Math.max(0, Number(process.env[mall === '쿠팡'
-          ? 'PRICE_COUPANG_PASS1_GROUP_CAP' : 'PRICE_ADPICK_PASS1_GROUP_CAP']) || 0)
+        pass1GroupCap: Math.max(0, Number(process.env.PRICE_COUPANG_PASS1_GROUP_CAP) || 0)
       }
     : null);
 
@@ -5269,7 +4909,7 @@ async function runLocked(state, lockToken) {
       prevLastResult: resumeState && resumeState.job_date === TODAY
         ? (() => { const { lock, malls, ...rest } = resumeState.last_result || {}; return rest; })()  // eslint-disable-line no-unused-vars
         : {},
-      malls: resumeState && resumeState.job_date === TODAY ? savedMalls : {},
+      malls: resumeState && resumeState.job_date === TODAY && savedMalls['쿠팡'] ? { '쿠팡': savedMalls['쿠팡'] } : {},
       plannerStarveCursor: priorStarve
     },
     onLost: () => { _runAborted = true; }
@@ -5289,51 +4929,14 @@ async function runLocked(state, lockToken) {
     onCheckpoint: writer ? snap => writer.note('쿠팡', snap) : null,
     abortSignal: writer ? writer.abortSignal : null
   };
-  const adpickArgs = {
-    mallName: 'ADPICK', rows: adpickRows, fetchAllFn: fetchAdpickAll,
-    savedState: adpickSaved,
-    /*
-     * ★ ADPICK 에만 넘긴다 (isBlockedFn 문서 참고). 흔한 차단이 15초 타임아웃
-     *   3연속으로 열리는 2분짜리라, 그것 하나로 8분 예산을 통째로 버리는 일이
-     *   매 실행 벌어지고 있었다. 쿠팡에는 넘기지 않는다.
-     */
-    isBlockedFn: isAdpickBlockedGlobal,
-    laneGate: { stopReason: adpickLaneStop, blockedUntilMs: adpickBlockedUntilMs },
-    planner: plannerFor(ADPICK_LIMIT, 'ADPICK'),
-    onCheckpoint: writer ? snap => writer.note('ADPICK', snap) : null,
-    abortSignal: writer ? writer.abortSignal : null
-  };
-
-  let coupangResult, adpickResult;
-  if (V3_PARALLEL) {
-    /*
-     * ★ 두 레인이 공유하는 것은 DB 쓰기(서로 다른 mall 행)와 콘솔뿐이다. 호출 예산·
-     *   간격·서킷은 몰마다 따로 있는 모듈 변수(_coupang* / _adpick*)와 모듈
-     *   (api/_coupang.js / api/_adpick.js)에 있다. 상태 저장은 두 레인이 끝난 뒤
-     *   한 번, 중간에는 기록기가 한 줄로 합쳐 쓴다 — 레인끼리 서로를 덮지 않는다.
-     *
-     * ★ allSettled — 한 레인의 예외가 다른 레인의 진행을 버리지 않게 한다.
-     *   예외가 났으면 남은 스냅숏을 저장한 뒤 그 예외를 그대로 올린다.
-     */
-    const deadlineTs = runDeadline(started);
-    const [c, a] = await Promise.allSettled([
-      runMallCollection({ ...coupangArgs, deadlineTs }),
-      runMallCollection({ ...adpickArgs, deadlineTs })
-    ]);
-    if (c.status === 'rejected' || a.status === 'rejected') {
-      if (writer) await writer.flush();
-      throw (c.status === 'rejected' ? c.reason : a.reason);
-    }
-    coupangResult = c.value;
-    adpickResult = a.value;
-  } else {
-    // ── 쿠팡 먼저 — 자기 몫이 다 되면 남은 시간을 ADPICK 에게 넘긴다.
-    coupangResult = await runMallCollection({ ...coupangArgs, deadlineTs: Math.min(started + coupangShare, runDeadline(started)) });
-    // ── ADPICK — 쿠팡이 일찍 끝났으면 남은 시간을 전부 받는다(최소 절반 보장).
-    adpickResult = await runMallCollection({ ...adpickArgs, deadlineTs: runDeadline(started) });
+  let coupangResult;
+  try {
+    coupangResult = await runMallCollection({ ...coupangArgs, deadlineTs: runDeadline(started, TODAY, COUPANG_BUDGET_MS) });
+  } catch (e) {
+    if (writer) await writer.flush();
+    throw e;
   }
   coupangResult.apiCalls = _coupangCalls;
-  adpickResult.apiCalls = _adpickCalls;
 
   // ── 콘솔 리포트 (몰별 트리) ──────────────────────────────
   console.log(`\n${'═'.repeat(60)}`);
@@ -5343,7 +4946,7 @@ async function runLocked(state, lockToken) {
    * ★ 콘솔도 메일과 똑같이 단위를 나눠 찍는다. 한 줄에 상품 단위와 attempt
    *   단위를 섞으면 로그만 보고도 같은 모순을 다시 만들게 된다.
    */
-  [coupangResult, adpickResult].forEach(r => {
+  [coupangResult].forEach(r => {
     const cats = Object.entries(r.failureCategories || {}).filter(([, v]) => v > 0)
       .map(([k, v]) => `${k} ${v}`).join(' / ') || '없음';
     console.log(`${r.mallName}  [${r.status}]`);
@@ -5388,19 +4991,16 @@ async function runLocked(state, lockToken) {
   console.log('═'.repeat(60) + '\n');
 
   const cs = coupangLocalStats();
-  const as = adpickLocalStats();
   console.log(`쿠팡 API 호출: ${cs.calls}회 (실행 예산 ${COUPANG_RUN_BUDGET}회) / 캐시 ${cs.cacheHits} / 생략 ${cs.denied + _coupangSkipped}`);
   console.log(`  └ 오늘 누적: ${_coupangDayUsed + _coupangCalls}회 / 하루 상한 ${COUPANG_DAY_BUDGET}회`);
-  console.log(`ADPICK API 호출: ${as.calls}회 (예산 ${ADPICK_RUN_BUDGET}회) / 캐시 ${as.cacheHits} / 생략 ${as.denied + _adpickSkipped}`);
-  console.log(`  └ 오늘 누적: ${_adpickDayUsed + _adpickCalls}회 / 하루 상한 ${ADPICK_DAY_BUDGET}회`);
-  if (_coupangTransientBlocks || _adpickTransientBlocks) {
-    console.log(`일시 장애(래치 안 함, 쿨다운만 대기): 쿠팡 ${_coupangTransientBlocks}회 / ADPICK ${_adpickTransientBlocks}회`);
+  if (_coupangTransientBlocks) {
+    console.log('Coupang transient blocks:', _coupangTransientBlocks);
   }
   /*
    * 운영 검증용 한 줄 요약 (2026-09-29) — 제공자마다 같은 칸을 같은 순서로 찍는다.
    * 캐시 적중 = 같은 날 이미 받은 응답을 다시 쓴 호출(중복 호출 회피) 수다.
    */
-  [[coupangResult, cs, _coupangTransientBlocks, _coupangBlocked], [adpickResult, as, _adpickTransientBlocks, _adpickBlocked]]
+  [[coupangResult, cs, _coupangTransientBlocks, _coupangBlocked]]
     .forEach(([r, st, transient, refused]) => {
       const q = r.priorityAtStart || {};
       const fc = r.failureCategories || {};
@@ -5415,14 +5015,11 @@ async function runLocked(state, lockToken) {
   if (_coupangBlocked || cs.blocked) {
     console.log(`⚠️  쿠팡 API: 차단 상태 — ${String(_coupangBlockMsg || cs.blockReason).replace(/<[^>]*>/g, '').slice(0, 150)}`);
   }
-  if (_adpickBlocked || as.blocked) {
-    console.log(`⚠️  ADPICK API: 차단/오류 상태 — ${String(_adpickBlockMsg || as.blockReason).replace(/<[^>]*>/g, '').slice(0, 150)}`);
-  }
 
   // ── 상태 저장 ────────────────────────────────────────────
   const mergedFailureCategories = failureCategoriesTemplate();
   Object.keys(mergedFailureCategories).forEach(k => {
-    mergedFailureCategories[k] = (coupangResult.failureCategories[k] || 0) + (adpickResult.failureCategories[k] || 0);
+    mergedFailureCategories[k] = coupangResult.failureCategories[k] || 0;
   });
 
   const finalState = {
@@ -5449,10 +5046,10 @@ async function runLocked(state, lockToken) {
        */
       lock: { runId: lockToken, at: new Date().toISOString(),
               until: new Date(Date.now() + LOCK_TTL_MS).toISOString() },
-      recorded: coupangResult.recorded + adpickResult.recorded,
-      saved: coupangResult.saved + adpickResult.saved,
-      rejected: coupangResult.rejected + adpickResult.rejected,
-      suspect: coupangResult.suspect + adpickResult.suspect,
+      recorded: coupangResult.recorded,
+      saved: coupangResult.saved,
+      rejected: coupangResult.rejected,
+      suspect: coupangResult.suspect,
       failedKeywords: coupangResult.failedKeywords, // 쿠팡 몫(하위호환)
       secondPassDone: coupangResult.secondPassDone || [],   // 쿠팡 2차 진행(하위호환 경로)
       failureCategories: mergedFailureCategories,
@@ -5465,7 +5062,7 @@ async function runLocked(state, lockToken) {
       targetSignature: targetMeta.signature,
       /* V3 기아 레인 커서 — 레거시 실행은 이 값을 모르므로 계획기를 쓸 때만 적는다. */
       ...(V3_PLANNER ? { plannerStarveCursor: mergeStarveCursor(priorStarve,
-        { '쿠팡': coupangResult.starveCursor, 'ADPICK': adpickResult.starveCursor }) } : {}),
+        { '쿠팡': coupangResult.starveCursor }) } : {}),
       targetMode: targetMeta.mode,
       rotationDays: targetMeta.rotationDays,
       rotationBucket: targetMeta.rotationBucket,
@@ -5474,7 +5071,6 @@ async function runLocked(state, lockToken) {
       productsTotal: catalog ? catalog.total : products.length,
       targetLoadedProducts: products.length,
       coupangTotal: coupangRows.length,
-      adpickTotal: adpickRows.length,
       otherTotal: otherRows.length,
       otherByMall: Object.fromEntries(otherByMall),
       malls: {
@@ -5513,38 +5109,6 @@ async function runLocked(state, lockToken) {
           recorded: coupangResult.recorded, saved: coupangResult.saved,
           stopCause: coupangResult.stopCause || '', blockWaitMs: coupangResult.blockWaitMs || 0,
           priorityAtStart: coupangResult.priorityAtStart || null, outcomes: coupangResult.outcomes || null
-        },
-        'ADPICK': {
-          cursor_key: adpickResult.cursorKey, processed: adpickResult.processed, total: adpickResult.total,
-          status: adpickResult.status, failedKeywords: adpickResult.failedKeywords,
-          last_result: {
-            secondPassDone: adpickResult.secondPassDone || [],
-            facetDryGroups: adpickResult.facetDryGroups || [],
-            // 오늘 확정된 옵션 실패 (P1) — 같은 날 후속 실행이 이어받는다.
-            terminalOptionFailures: adpickResult.terminalOptionFailures || [],
-            optionMissStreaks: adpickResult.optionMissStreaks || {},
-            collectorOptionMismatches: adpickResult.collectorOptionMismatches || []
-          },
-          secondPassRecovered: adpickResult.secondPassRecovered,
-          secondPassRemaining: adpickResult.secondPassRemaining,
-          collectorCovered: adpickResult.collectorCovered || [],
-          collectorAttempted: adpickResult.collectorAttempted || [],
-          collectorOptionMismatches: adpickResult.collectorOptionMismatches || [],
-          attemptedProducts: adpickResult.attemptedProducts,
-          skippedProducts: adpickResult.skippedProducts,
-          noMatchProducts: adpickResult.noMatchProducts,
-          optionMismatchProducts: adpickResult.optionMismatchProducts,
-          passStats: adpickResult.passStats || [],
-          targetProducts: adpickResult.targetProducts,
-          collectorSuccessProducts: adpickResult.collectorSuccessProducts,
-          todayPriceProducts: adpickResult.todayPriceProducts,
-          uncoveredProducts: adpickResult.uncoveredProducts,
-          attemptCalls: adpickResult.attemptCalls, attemptSuccess: adpickResult.attemptSuccess,
-          attemptFailed: adpickResult.attemptFailed, failureCategories: adpickResult.failureCategories,
-          processedProducts: adpickResult.processedProducts, processedProductsCovered: adpickResult.processedProductsCovered,
-          recorded: adpickResult.recorded, saved: adpickResult.saved,
-          stopCause: adpickResult.stopCause || '', blockWaitMs: adpickResult.blockWaitMs || 0,
-          priorityAtStart: adpickResult.priorityAtStart || null, outcomes: adpickResult.outcomes || null
         }
       }
     }
@@ -5559,7 +5123,7 @@ async function runLocked(state, lockToken) {
   }
 
   // ── 수집 결과 이메일 발송 (실패해도 수집 결과에 영향 없음, 여기서 절대 throw 하지 않는다) ──
-  const sum = (f) => (Number(coupangResult[f]) || 0) + (Number(adpickResult[f]) || 0);
+  const sum = (f) => Number(coupangResult[f]) || 0;
   const report = {
     execAt: kstNowStamp(),
     date: TODAY,
@@ -5572,7 +5136,7 @@ async function runLocked(state, lockToken) {
     targetMode: targetMeta.mode,
     otherTotal: otherRows.length,
     otherByMall: Object.fromEntries(otherByMall),
-    malls: [coupangResult, adpickResult],
+    malls: [coupangResult],
 
     /*
      * ── 상품 단위 최종 상태 (OUTCOME_KEYS 주석 참고) ──
@@ -5582,7 +5146,7 @@ async function runLocked(state, lockToken) {
      *   따로 보낸다.
      */
     outcomes: OUTCOME_KEYS.reduce((o, k) => {
-      o[k] = ((coupangResult.outcomes || {})[k] || 0) + ((adpickResult.outcomes || {})[k] || 0);
+      o[k] = (coupangResult.outcomes || {})[k] || 0;
       return o;
     }, {}),
 
@@ -5631,11 +5195,10 @@ async function runLocked(state, lockToken) {
      */
     recoveryQueueRemaining: sum('secondPassRemaining'),
     // 1차 자체가 예산·차단 등으로 응답을 못 받아 다음 실행에서 다시 불러야 하는 검색어.
-    retryQueueRemaining: (coupangResult.failedKeywords || []).length
-      + (adpickResult.failedKeywords || []).length,
+    retryQueueRemaining: (coupangResult.failedKeywords || []).length,
 
     /* ── 패스별 성적 (전략 비교의 근거) ── */
-    passStats: mergePassStats([coupangResult, adpickResult])
+    passStats: mergePassStats([coupangResult])
   };
 
   /*
@@ -5685,8 +5248,6 @@ async function runLocked(state, lockToken) {
    * 통째로 껐다(09-28 20:33Z, 8초 타임아웃 1건). 거절은 fetch 가 래치로 적어 둔다.
    */
   const coupangBlocked = _coupangBlocked;
-  const adpickBlocked = _adpickBlocked && adpickRows.length > 0;
-  const bothBlocked = coupangBlocked && (adpickBlocked || adpickRows.length === 0);
   /*
    * ★ 판정 기준은 attempt 단위다 — 호출이 실제로 나갔는데 한 행도 못 남겼다면 실패다.
    *   (상품 수로 판정하면 "호출은 0회인데 상품은 많다" 같은 경로에서 오판한다)
@@ -5699,17 +5260,15 @@ async function runLocked(state, lockToken) {
    */
   if (V3) {
     const killReason = v3KillReason({
-      adpick429: /\b429\b/.test(`${_adpickBlockMsg} ${as.blockReason || ''}`),
-      coupangBlocked, adpickBlocked, violations,
+      coupangBlocked, violations,
       lockLost: !!(writer && writer.stats.lost), collectedNothing
     });
     if (killReason) await markV3Kill(lockToken, killReason);
   }
 
-  if (bothBlocked || collectedNothing) {
+  if (coupangBlocked || collectedNothing) {
     console.error('\n수집 실패로 처리합니다 (exit 1)');
     if (coupangBlocked) console.error('  - 쿠팡 API 차단 상태');
-    if (adpickBlocked) console.error('  - ADPICK API 차단 상태');
     if (collectedNothing) console.error(`  - 이번 실행 수집 attempt ${report.attemptCalls}회 중 저장 0행`);
     console.error('  → 원인 확인:  node scripts/coupang-probe.js');
     process.exitCode = 1;
@@ -5725,8 +5284,7 @@ async function runLocked(state, lockToken) {
     console.warn(`경고: 상품 기준 수집 성공률 ${rate.toFixed(1)}% < 80%`
       + ` (${report.collectorSuccessProducts}/${report.targetProducts})`);
   }
-  if (coupangBlocked) console.warn('경고: 쿠팡 API 차단 상태 (ADPICK 은 영향받지 않음)');
-  if (adpickBlocked) console.warn('경고: ADPICK API 차단 상태 (쿠팡은 영향받지 않음)');
+  if (coupangBlocked) console.warn('Coupang API blocked');
 
   // 이어 붙이기 표식 (continuationDecision 주석 참고). 실패·차단·잠금 상실 경로는 위에서 이미 return 했다.
   if (!SEED_ONLY) {
@@ -5737,10 +5295,7 @@ async function runLocked(state, lockToken) {
       lanes: [
         { mall: '쿠팡', stopCause: coupangResult.stopCause || '', apiCalls: coupangResult.apiCalls || 0,
           dayUsedAfter: _coupangDayUsed + _coupangCalls, dayBudget: COUPANG_DAY_BUDGET,
-          hasKey: !!(COUP_ACCESS && COUP_SECRET), refused: !!_coupangBlocked },
-        { mall: 'ADPICK', stopCause: adpickResult.stopCause || '', apiCalls: adpickResult.apiCalls || 0,
-          dayUsedAfter: _adpickDayUsed + _adpickCalls, dayBudget: ADPICK_DAY_BUDGET,
-          hasKey: adpickHasKey(), refused: !!_adpickBlocked }
+          hasKey: !!(COUP_ACCESS && COUP_SECRET), refused: !!_coupangBlocked  }
       ]
     });
     console.log(`[이어 붙이기] ${decision.continue ? 'YES' : 'no'} — ${decision.reason}`
@@ -6060,7 +5615,7 @@ function buildReportHtml(report) {
   <tr><td style="padding:20px 32px 0">
     <div style="font-size:12px;font-weight:700;color:#888;letter-spacing:.06em;margin-bottom:4px">상품 현황 <span style="color:#bbb;font-weight:400">(단위: 상품)</span></div>
     <table width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee">
-      ${row('쿠팡·ADPICK 수집 대상', num(targetProducts), { bold: true })}
+      ${row('쿠팡 수집 대상', num(targetProducts), { bold: true })}
       ${num(rotationDays) > 0 ? row('└ 상시 추적 <span style="color:#bbb">(매일)</span>', num(dailyTargetProducts)) : ''}
       ${num(rotationDays) > 0 ? row(`└ 회전 수집 <span style="color:#bbb">(버킷 ${num(rotationBucket) + 1}/${num(rotationDays)})</span>`, num(rotationTargetProducts)) : ''}
       ${row('수집 성공 상품 <span style="color:#bbb">(collector)</span>', num(collectorSuccessProducts), { bold: true, color: '#0b7a4b' })}
@@ -6288,7 +5843,7 @@ async function sendFailureNotice(err) {
  * ------------------------------------------------------------------ */
 module.exports = {
   kstToday, buildPlan, splitBatches, resumeFrom, BATCH_PRODUCTS, buildReportHtml,
-  runMallCollection, categorizeFailure, isCoupangRow, isAdpickRow,
+  runMallCollection, categorizeFailure, isCoupangRow,
   // 판매 단위(옵션) 게이트 — test-option-identity 가 이 계약을 고정한다.
   pickOption,
   /*
@@ -6298,7 +5853,7 @@ module.exports = {
    * 검증용으로 비슷한 경로를 새로 만들면 정작 운영에서 도는 코드를
    * 검증하지 못한다. 노출만 하고 동작은 손대지 않는다.
    */
-  fetchCoupangAll, fetchAdpickAll,
+  fetchCoupangAll,
   // 전체 카탈로그 회전 수집 — 순수 함수는 test-price-batch 가 고정한다.
   rotationBucketForDate, collectorTargetMeta, BULK_ROTATION_DAYS,
   // 리포트 집계의 계약 — 테스트가 이 둘로 불변조건을 고정한다.
@@ -6327,8 +5882,8 @@ module.exports = {
   // V3 — test-collector-v3 가 체크포인트 모양·잠금 조건·플래그 기본값을 고정한다.
   createCheckpointWriter, checkpointPayload, mallStateFromSnapshot, targetSignatureFor, resumeCompatible,
   sameTargetSet, coverageOnlyResumeState,
-  v3KillReason, markV3Kill, loadAdpickDayUsage, adpickDayBudgetExceeded,
-  V3, V3_PLANNER, V3_PARALLEL, V3_CHECKPOINT, ADPICK_DAY_BUDGET,
+  v3KillReason, markV3Kill,
+  V3, V3_PLANNER, V3_PARALLEL, V3_CHECKPOINT,
   // 2026-09-29 — 우선순위·쿨다운 대기·당일 캐시·레거시 체크포인트 (test-collector-coverage 가 고정한다)
   STATE_CHECKPOINT, PASS_BLOCK_MAX_WAIT_MS, COLLECT_CACHE_TTL_MS, COUPANG_DAY_BUDGET, COUPANG_RUN_BUDGET,
   nothingLeftToCall,

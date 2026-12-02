@@ -22,14 +22,11 @@
 require('./_env');
 const supabase = require('../api/_supabase');
 const { kstDayStartUtc, vendorIdOf } = require('../api/_price');
-const { adpickProductId } = require('../api/_shop');
-const { rollingStats } = require('../api/_adpicklimit');
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const DATE = arg('--date');
 if (!DATE) { console.error('사용법: node scripts/v3-canary-report.js --date YYYY-MM-DD [--baseline a,b,c]'); process.exit(2); }
 const BASE = String(arg('--baseline', '2026-09-16,2026-09-17,2026-09-21')).split(',').map(s => s.trim()).filter(Boolean);
-const COLLECT_CAP = 5, OFFICIAL = 10;
 const bucketOf = d => { const n = Math.floor(Date.parse(`${d}T00:00:00Z`) / 86400000); return ((n % 7) + 7) % 7; };
 
 async function keyset(table, cols, filter, cursor = 'id') {
@@ -60,16 +57,14 @@ async function targets(bucket) {
 
 async function day(d) {
   const ds = kstDayStartUtc(d), de = new Date(Date.parse(ds) + 86400000).toISOString();
-  const ad = await keyset('adpick_api_calls', 'id, called_at, source, operation, http_status, external_call',
-    q => q.gte('called_at', ds).lt('called_at', de).eq('external_call', true));
   const cp = await keyset('coupang_api_calls', 'id, called_at, source, http_status', q => q.gte('called_at', ds).lt('called_at', de));
   const ph = await keyset('price_history', 'id, product_id, mall, vendor_item_id, link, recorded_at, source',
-    q => q.gte('recorded_at', ds).lt('recorded_at', de));
+    q => q.eq('mall', '쿠팡').gte('recorded_at', ds).lt('recorded_at', de));
   const col = ph.filter(r => r.source === 'collect');
   const tg = await targets(bucketOf(d));
-  const tgKeys = { '쿠팡': new Set(), 'ADPICK': new Set() };
+  const tgKeys = { '쿠팡': new Set() };
   tg.forEach(t => tgKeys[t.mall] && tgKeys[t.mall].add(`${t.product_id}|${t.mall}`));
-  const got = { '쿠팡': new Set(), 'ADPICK': new Set() };
+  const got = { '쿠팡': new Set() };
   col.forEach(r => got[r.mall] && got[r.mall].add(`${r.product_id}|${r.mall}`));
 
   // 옵션 오류 — 기록된 판매 단위가 상품이 추적하는 판매 단위와 같은가
@@ -94,27 +89,22 @@ async function day(d) {
     if (r.mall === '쿠팡') {
       const own = vendorIdOf({ vendor_item_id: '', link: r.link });
       if (own && String(r.vendor_item_id || '') !== own) selfBad++;
-    } else if (r.mall === 'ADPICK' && adpickProductId(r.link) !== r.product_id) selfBad++;
+    }
     const p = prods.get(`${r.product_id}|${r.mall}`); if (!p) return;
     optChecked++;
     if (r.mall === '쿠팡') { const want = vendorIdOf(p); if (!want || String(r.vendor_item_id || '') !== want) optBad++; }
-    else if (r.mall === 'ADPICK' && adpickProductId(r.link) !== r.product_id) optBad++;
   });
   const seen = new Map();
   ph.forEach(r => { const k = `${r.product_id}|${r.mall}|${r.vendor_item_id || ''}`; seen.set(k, (seen.get(k) || 0) + 1); });
 
-  const adCollect = ad.filter(r => r.source === 'collect' && (r.operation || 'search') === 'search');
-  const adSearchAll = ad.filter(r => (r.operation || 'search') === 'search');
   const cpCollect = cp.filter(r => r.source === 'collect');
   const cov = m => { let n = 0; got[m].forEach(k => { if (tgKeys[m].has(k)) n++; }); return { n, of: tgKeys[m].size }; };
   return {
     d,
-    adCalls: adCollect.length, cpCalls: cpCollect.length,
-    adGot: got.ADPICK.size, cpGot: got['쿠팡'].size,
-    adCov: cov('ADPICK'), cpCov: cov('쿠팡'),
-    ad429: ad.filter(r => r.http_status === 429).length, ad403: ad.filter(r => r.http_status === 403).length,
+     cpCalls: cpCollect.length,
+     cpGot: got['쿠팡'].size,
+     cpCov: cov('쿠팡'),
     cp429: cp.filter(r => r.http_status === 429).length,
-    roll: rollingStats(adCollect.map(r => Date.parse(r.called_at))), rollAll: rollingStats(adSearchAll.map(r => Date.parse(r.called_at))),
     optBad, selfBad, optChecked, dup: [...seen.values()].filter(n => n > 1).length
   };
 }
@@ -145,11 +135,11 @@ function runLogs(d) {
   for (const d of [...BASE, DATE]) rows.push(await day(d));
   const pc = (a, b) => (b ? `${(100 * a / b).toFixed(1)}%` : '-');
   console.log(`V3 카나리 리포트 — 카나리 ${DATE} vs 레거시 ${BASE.join(', ')} (전부 운영 실측)\n`);
-  console.log('날짜        | ADPICK 호출 확보 호출당  커버리지 | 쿠팡 호출 확보 호출당 커버리지 | 429(A/C) 403 | 60초최대 수집/전체 | 옵션: 자기모순 / 추적옵션불일치 / 검사 | 중복');
+  console.log('Date | Coupang calls collected per-call coverage | 429 | option self / target / checked | duplicates');
   rows.forEach(r => console.log(
-    `${r.d}${r.d === DATE ? '*' : ' '} | ${String(r.adCalls).padStart(6)} ${String(r.adGot).padStart(5)} ${(r.adGot / (r.adCalls || 1)).toFixed(2).padStart(5)} ${pc(r.adCov.n, r.adCov.of).padStart(8)} |`
+    `${r.d}${r.d === DATE ? '*' : ' '} |`
     + ` ${String(r.cpCalls).padStart(5)} ${String(r.cpGot).padStart(5)} ${(r.cpGot / (r.cpCalls || 1)).toFixed(2).padStart(5)} ${pc(r.cpCov.n, r.cpCov.of).padStart(7)} |`
-    + ` ${r.ad429}/${r.cp429} ${String(r.ad403).padStart(3)} | ${r.roll.maxIn60s}/${r.rollAll.maxIn60s} | ${r.selfBad} / ${r.optBad} / ${r.optChecked} | ${r.dup}`));
+    + ` ${r.cp429} | ${r.selfBad} / ${r.optBad} / ${r.optChecked} | ${r.dup}`));
 
   const c = rows[rows.length - 1];
   const st = await supabase.from('price_job_state')
@@ -164,9 +154,7 @@ function runLogs(d) {
   if (c.selfBad) fails.push(`옵션 자기모순 ${c.selfBad}`);
   if (c.optBad) fails.push(`추적 옵션 불일치 ${c.optBad} (카나리 당일 기준)`);
   if (c.dup) fails.push(`중복 ${c.dup}`);
-  if (c.roll.maxIn60s > COLLECT_CAP) fails.push(`수집기 60초 ${c.roll.maxIn60s} > ${COLLECT_CAP}`);
-  if (c.rollAll.maxIn60s > OFFICIAL) fails.push(`검색 전체 60초 ${c.rollAll.maxIn60s} > 공식 ${OFFICIAL}`);
-  if (c.ad429 || c.cp429) fails.push(`429 ${c.ad429 + c.cp429}`);
+  if (c.cp429) fails.push(`429 ${c.cp429}`);
   if (L.ckptFail || L.finalFail || L.lockLost) fails.push('잠금·체크포인트 이상');
   console.log(`\n필수 조건: ${fails.length ? '미충족 — ' + fails.join(' · ') : '전부 충족'}`);
   process.exit(fails.length ? 1 : 0);

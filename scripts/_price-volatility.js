@@ -227,7 +227,7 @@ function pickSearchGroups(candidates, maxQueries) {
 function volatilityRanking(rows, minChanges = 1) {
   const groups = new Map();
   for (const r of rows || []) {
-    if (!r.product_id || !['쿠팡', 'ADPICK'].includes(r.mall)) continue;
+    if (!r.product_id || !['쿠팡'].includes(r.mall)) continue;
     const price = Number(r.price);
     const at = Date.parse(r.recorded_at);
     if (!Number.isSafeInteger(price) || price <= 0 || !Number.isFinite(at)) continue;

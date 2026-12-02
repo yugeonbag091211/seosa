@@ -70,7 +70,6 @@ const PROTECTED_TABLES = [
 /** 지워도 되는 테이블 — 일회성/파생 데이터. */
 const EPHEMERAL_TABLES = [
   'auth_codes', 'coupang_api_calls', 'coupang_search_cache',
-  'adpick_api_calls', 'adpick_search_cache',
   /*
    * 2026-09-22: collector_eligible_products() 의 결과를 하루 한 번 굳혀 둔
    * 캐시. 원본은 price_history/products 이고 언제든 다시 만들 수 있다
@@ -372,7 +371,7 @@ async function checkLive() {
     return !error;
   };
 
-  const applied = { payment: true, view: true, analytics: true, adpick: true, circuit: true, coupang: true, identityPromotion: true, identityReview: true, identityTransition: true };
+  const applied = { payment: true, view: true, analytics: true, circuit: true, coupang: true, identityPromotion: true, identityReview: true, identityTransition: true };
 
   /* Phase 3 canonical tables are additive and server-only. Probe existence only. */
   for (const table of ['canonical_product_groups', 'canonical_product_members', 'canonical_product_promotions']) {
@@ -491,21 +490,6 @@ async function checkLive() {
     else ok('bump_metric() RPC');
   }
 
-  /* ── ADPICK 호출 계측 (2026-09-05-adpick-api-calls.sql) ────────── */
-  {
-    /*
-     * head:true 를 쓰지 않는 이유는 바로 위 visitors 검사 주석과 같다.
-     * 이 테이블이 없어도 서비스와 수집은 그대로 돈다 — api/_adpick.js 가
-     * 계측만 조용히 끈다. 그래서 실패가 아니라 경고로 보고한다.
-     */
-    const { error } = await supabase.from('adpick_api_calls').select('*').limit(1);
-    if (error) {
-      wrn('adpick_api_calls 테이블 없음',
-        'ADPICK 외부 호출이 기록되지 않는다 (수집·서비스 동작에는 영향 없음)');
-      applied.adpick = false;
-    } else ok('adpick_api_calls 테이블');
-  }
-
   /* ── AI 공유 회로 (2026-09-20-ai-global-circuit.sql) ──────────── */
   {
     /*
@@ -574,14 +558,13 @@ async function checkLive() {
   console.log(`        price_history ${ph}행 / price_drop_top ${pdt}행`);
   console.log('        ※ 뷰를 적용해도 price_history 행 수는 변하지 않아야 한다.');
 
-  if (!applied.payment || !applied.view || !applied.analytics || !applied.adpick
+  if (!applied.payment || !applied.view || !applied.analytics
       || !applied.circuit || !applied.coupang || !applied.identityPromotion || !applied.identityReview || !applied.identityTransition) {
     console.log('\n  적용하려면 Supabase 대시보드 > SQL Editor 에서 아래를 순서대로 실행하세요:');
     let n = 0;
     if (!applied.payment)   console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[0]}`);
     if (!applied.view)      console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[1]}`);
     if (!applied.analytics) console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[2]}`);
-    if (!applied.adpick)    console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[3]}`);
     if (!applied.circuit)   console.log(`    ${++n}) supabase/${AI_CIRCUIT_MIGRATION}`);
     if (!applied.coupang)   console.log(`    ${++n}) supabase/${COUPANG_QUOTA_MIGRATION}`);
     if (!applied.identityPromotion) console.log(`    ${++n}) supabase/${IDENTITY_PROMOTION_MIGRATION}`);

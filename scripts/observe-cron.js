@@ -40,8 +40,8 @@ const PAGE = 1000;
  * 기준선 — KST 2026-09-08 실측 (수정 배포 «전»). 개선을 이 값과 비교한다.
  * 합격선 — 배포 전 미리 정한 값. 근거는 커밋 787baaf 메시지 참고.
  */
-const BASELINE = { eligible: 2473, collected: 1917, coupang: 1304, adpick: 613, coupangCalls: 1865, adpickCalls: 47 };
-const TARGET = { adpickCalls: 100, adpickRate: 0.90, totalRate: 0.855, coupangDayBudget: 2800 };
+const BASELINE = { coupang: 1304, coupangCalls: 1865 };
+const TARGET = { coupangDayBudget: 2800 };
 
 const pct = (n, d) => (d > 0 ? (n / d * 100).toFixed(1) + '%' : '-');
 const p = (v, n) => String(v).padStart(n);
@@ -104,7 +104,7 @@ function circuitInference(v) {
   const cats = v.failureCategories || {};
   const opens = Number(cats.blocked || 0);
   const attempts = Number(v.attemptCalls || 0);
-  return { opens, attempts, resumedLikely: opens > 0 && attempts >= TARGET.adpickCalls };
+  return { opens, attempts };
 }
 
 /** --logs 일 때만. gh CLI 로 최근 실행 로그에서 서킷 열림/복구 문구를 센다. */
@@ -146,36 +146,22 @@ function circuitFromLogs() {
   const ph = await all('price_history', 'product_id, mall',
     q => q.gte('recorded_at', s).lt('recorded_at', e));
 
-  let nC = 0, nA = 0, gotC = 0, gotA = 0, adpRows = 0;
+  let nC = 0, gotC = 0;
   if (products && ph) {
     const key = new Set(ph.map(r => `${r.product_id}|${r.mall}`));
     nC = products.filter(x => x.mall === '쿠팡').length;
-    nA = products.filter(x => x.mall === 'ADPICK').length;
     gotC = products.filter(x => x.mall === '쿠팡' && key.has(`${x.product_id}|${x.mall}`)).length;
-    gotA = products.filter(x => x.mall === 'ADPICK' && key.has(`${x.product_id}|${x.mall}`)).length;
-    adpRows = ph.filter(r => r.mall === 'ADPICK').length;
   }
-  const nT = nC + nA, gotT = gotC + gotA;
 
   console.log('\n[수집률]                        실제      기준선(09-08)');
-  console.log(`  전체 eligible            ${p(nT, 9)}      ${p(BASELINE.eligible, 6)}`);
-  console.log(`  전체 collected           ${p(gotT, 9)}      ${p(BASELINE.collected, 6)}`);
   console.log(`  Coupang collected        ${p(gotC, 9)}      ${p(BASELINE.coupang, 6)}`);
   console.log(`  Coupang 수집률           ${p(pct(gotC, nC), 9)}      ${p(pct(BASELINE.coupang, 1648), 6)}`);
-  console.log(`  ADPICK collected         ${p(gotA, 9)}      ${p(BASELINE.adpick, 6)}   ← 핵심`);
-  console.log(`  ADPICK 수집률            ${p(pct(gotA, nA), 9)}      ${p(pct(BASELINE.adpick, 825), 6)}`);
-  console.log(`  ADPICK price_history 행  ${p(adpRows, 9)}      ${p(BASELINE.adpick, 6)}`);
-  console.log(`  전체 수집률              ${p(pct(gotT, nT), 9)}      ${p(pct(BASELINE.collected, BASELINE.eligible), 6)}`);
 
   const coupCalls = await countRows('coupang_api_calls',
     q => q.gte('called_at', s).lt('called_at', e).eq('source', 'collect'));
-  const adpCalls = await countRows('adpick_api_calls',
-    q => q.gte('called_at', s).lt('called_at', e));
   console.log('\n[호출]');
   console.log(`  Coupang collect 호출     ${p(coupCalls.err ? '-' : coupCalls, 9)}      ${p(BASELINE.coupangCalls, 6)}`
     + `   (하루 상한 ${TARGET.coupangDayBudget})`);
-  console.log(`  ADPICK 호출(계측 테이블) ${p(adpCalls.err ? '미적용' : adpCalls, 9)}`
-    + (adpCalls.err ? '      supabase/2026-09-05-adpick-api-calls.sql 미적용 — job_state 로 대신 센다' : ''));
 
   /* ── job_state: 몰별 패스 성적 + 서킷 흔적 ─────────────────────── */
   let st = null;
@@ -185,12 +171,11 @@ function circuitFromLogs() {
   } catch (e) { console.warn(`  ! price_job_state 조회 실패: ${e.message}`); }
 
   const malls = (st && (st.last_result || {}).malls) || {};
-  let adpAttempts = 0, adpInf = { opens: 0, attempts: 0, resumedLikely: false };
   if (st) {
     console.log(`\n[job_state] job_date ${st.job_date} / status ${st.status} / last_run ${st.last_run_at}`);
     for (const [m, v] of Object.entries(malls)) {
+      if (m !== '쿠팡') continue;
       const inf = circuitInference(v);
-      if (m === 'ADPICK') { adpAttempts = inf.attempts; adpInf = inf; }
       console.log(`  ${m}  status=${v.status}  대상 ${v.targetProducts}`
         + ` / 수집성공 ${v.collectorSuccessProducts}`
         + ` / 시도 ${v.attemptedProducts == null ? '-' : v.attemptedProducts}`);
@@ -205,14 +190,6 @@ function circuitFromLogs() {
     }
   }
 
-  /* ── 서킷 복구 판정 ────────────────────────────────────────────── */
-  console.log('\n[ADPICK 서킷]');
-  console.log(`  차단 사유 attempt(=circuit open 흔적)  ${adpInf.opens}`);
-  console.log(`  차단 이후 재개 (추론)                  `
-    + (adpInf.opens === 0 ? '해당 없음 — 이번 작업일에 차단이 없었다'
-      : adpInf.resumedLikely
-        ? `그렇다 — 차단을 보고도 attempt ${adpInf.attempts}회 (옛 동작이면 여기서 멈춘다)`
-        : `아니다 — 차단 후 attempt ${adpInf.attempts}회에 그쳤다`));
   if (WITH_LOGS) {
     const lg = circuitFromLogs();
     if (lg.err) console.log(`  로그 확증: 실패 (${lg.err})`);
@@ -226,15 +203,6 @@ function circuitFromLogs() {
   console.log('\n' + '='.repeat(72));
   console.log('[1차 합격 기준 — 배포 전에 미리 정한 값]');
   const v = (c, label) => console.log(`  ${c ? 'PASS' : 'FAIL'}  ${label}`);
-  const adpCallsEff = adpCalls.err ? adpAttempts : adpCalls;
-  v(adpCallsEff >= TARGET.adpickCalls,
-    `ADPICK calls ≥ ${TARGET.adpickCalls}      실제 ${adpCallsEff}${adpCalls.err ? ' (job_state attempt 기준)' : ''}`);
-  v(nA > 0 && gotA / nA >= TARGET.adpickRate,
-    `ADPICK 수집률 ≥ ${(TARGET.adpickRate * 100).toFixed(0)}%      실제 ${pct(gotA, nA)}`);
-  v(nT > 0 && gotT / nT >= TARGET.totalRate,
-    `전체 수집률 ≥ ${(TARGET.totalRate * 100).toFixed(1)}%     실제 ${pct(gotT, nT)}`);
-  v(adpInf.opens === 0 || adpInf.resumedLikely,
-    `서킷이 열렸다면 재개 흔적이 있다      open ${adpInf.opens} / attempt ${adpInf.attempts}`);
   v(!coupCalls.err && coupCalls <= TARGET.coupangDayBudget,
     `Coupang 호출 ≤ 하루 상한 ${TARGET.coupangDayBudget}    실제 ${coupCalls.err ? '-' : coupCalls}`);
 
