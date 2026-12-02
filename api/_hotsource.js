@@ -155,7 +155,8 @@ const COUPANG_GOLDBOX = {
   note: 'NOT VERIFIED — 공식 엔드포인트 문서 미확인'
 };
 
-const SOURCES = [INTERNAL_HISTORY, ADPICK_HOTDEAL, COUPANG_GOLDBOX];
+// 2026-12-02: ADPICK 핫딜 공급원 중단 (api/_shop.js ADPICK_RETIRED 참고).
+const SOURCES = [INTERNAL_HISTORY, COUPANG_GOLDBOX];
 
 /** 지금 켜져 있는 source 만. */
 function activeSources() {

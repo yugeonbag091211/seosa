@@ -234,7 +234,9 @@ async function radarHandler(req, res) {
       };
     });
 
-    return res.json({ items: out, summary: R.summarize(out), today, truncated });
+    // 2026-12-02: ADPICK 상품은 내보내지 않는다.
+    const shown = require('./_shop').withoutRetiredMalls(out);
+    return res.json({ items: shown, summary: R.summarize(shown), today, truncated });
   } catch (e) {
     return fail(res, e, { where: 'radar', route: '/api/radar', message: '저장한 상품을 불러오지 못했어요' });
   }
@@ -289,7 +291,8 @@ async function alternativesHandler(req, res) {
 
     const items = R.alternativesFor(
       { productId: b.product_id, title: b.title, price: int(b.lprice) },
-      (pool || []).map(p => ({
+      // 2026-12-02: ADPICK 상품은 대안 후보에서 뺀다(표시 이름이 붙기 전 raw mall 로 거른다).
+      require('./_shop').withoutRetiredMalls(pool || []).map(p => ({
         productId: p.product_id, title: p.title, price: int(p.lprice),
         mall: p.mall_label || p.mall, image: p.image, url: safeBuyLink(p.link, p)
       })),

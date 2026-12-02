@@ -1317,6 +1317,8 @@ module.exports = async function handler(req, res) {
 
     // 목록은 자주 바뀌지 않는다 — 수집기가 도는 주기가 시간 단위다.
     if (canonicalReadEnabled) noStore(res); else cachePublic(res, 120);
+    // 2026-12-02: ADPICK 상품은 내보내지 않는다(_shop.withoutRetiredMalls).
+    items = require('./_shop').withoutRetiredMalls(items);
     return res.json({
       items,
       nextCursor,
