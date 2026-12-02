@@ -98,6 +98,55 @@ function isWhitelistError(status, body) {
  *
  * @returns {Promise<{ok:boolean, rows:Array, reason:string, status:number, whitelist:boolean}>}
  */
+// Conversion metering remains best-effort until the historical table is dropped.
+/** 테이블이 없으면(마이그레이션 미적용) 계측만 끄고 수집은 그대로 간다. */
+let recorderOn = true;
+let recorderWarned = false;
+
+/** api/_price.kstToday 와 같은 기준 — KST 로 자른 날짜. */
+function kstDateString(ms) {
+  return new Date(ms + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * 외부 호출 1건을 기록한다. 실패해도 절대 throw 하지 않는다 —
+ * 계측이 수집을 멈추는 것은 계측이 없는 것보다 나쁘다.
+ */
+async function recordExternalCall(row) {
+  if (!recorderOn) return;
+  try {
+    const { error } = await require('./_supabase').from('adpick_api_calls').insert({
+      called_at: new Date(row.at).toISOString(),
+      kst_date: kstDateString(row.at),
+      operation: 'conversion',
+      source: String(row.source || '').slice(0, 40),
+      // 검색어는 비밀값이 아니다. URL 은 통째로 저장하지 않는다 —
+      // ADPICK 은 API 키가 경로에 들어가기 때문이다 (redact 주석 참고).
+      query: String(row.query || '').slice(0, 120),
+      req_limit: row.reqLimit || 0,
+      http_status: row.httpStatus || 0,
+      outcome: row.outcome,
+      items: row.items || 0,
+      latency_ms: row.latencyMs || 0,
+      external_call: true,
+      detail: redact(String(row.detail || '')).slice(0, 300)
+    });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    // 표가 «없을» 때만 계측을 끈다. DB 일시 장애로 끄면 그 실행의 나머지 호출이 기록되지 않는다.
+    const permanent = require('./_dberror').isMissingObject(e.message || '');
+    if (permanent) {
+      recorderOn = false;
+      if (!recorderWarned) {
+        recorderWarned = true;
+        console.warn('[adpick] historical call metering table unavailable; settlement continues.');
+      }
+    } else {
+      console.warn(`[adpick] 호출 계측 기록 실패(수집은 계속): ${e.message}`);
+    }
+  }
+}
+
 async function fetchPage(from, to, page) {
   if (!hasKey()) return { ok: false, rows: [], reason: 'no-credential', status: 0, whitelist: false };
 
@@ -116,7 +165,7 @@ async function fetchPage(from, to, page) {
   const startedAt = Date.now();
   const note = (httpStatus, outcome, items, detail) => {
     try {
-      return require('./_adpick').recordExternalCall({
+      return recordExternalCall({
         at: startedAt, source: 'import-conversions', query: '', operation: 'conversion',
         reqLimit: MAX_ROWS_PER_PAGE, httpStatus, outcome, items,
         latencyMs: Date.now() - startedAt, detail: redact(detail || '')
