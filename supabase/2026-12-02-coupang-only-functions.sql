@@ -8,6 +8,11 @@
 --   · seo_sitemap_products    (원본 2026-10-02-seo-sitemap.sql)
 --
 -- 실행: 운영자가 SQL Editor 에서 한 번. 다시 실행해도 안전하다(create or replace).
+--
+-- 권한(grant/revoke) 줄은 일부러 없다. create or replace 는 기존 함수의 권한을
+-- 그대로 둔다. 원본 마이그레이션의 권한 줄은 Supabase 역할(anon·authenticated)을
+-- 가리키는데 운영 DB(Neon)에는 그 역할이 없어서, 2026-12-03 첫 실행이
+-- «role "anon" does not exist» 로 실패(트랜잭션 전체 롤백)했다.
 
 begin;
 
@@ -58,10 +63,6 @@ as $$
    limit (select lim from b)
 $$;
 
-revoke execute on function public.collector_target_page(integer, integer, text, text, integer, boolean)
-  from public, anon, authenticated;
-grant execute on function public.collector_target_page(integer, integer, text, text, integer, boolean)
-  to service_role;
 
 create or replace function public.seo_sitemap_products(
   p_id_from       bigint,
@@ -130,9 +131,5 @@ as $$
           end) >= greatest(coalesce(p_min_days, 5), 1)
 $$;
 
-revoke execute on function public.seo_sitemap_products(bigint, bigint, integer, numeric)
-  from public, anon, authenticated;
-grant execute on function public.seo_sitemap_products(bigint, bigint, integer, numeric)
-  to service_role;
 
 commit;
