@@ -307,7 +307,7 @@ export function createApi(options: { baseUrl: string; fetchImpl?: typeof fetch }
     /**
      * POST /api/account/delete (api/_account.js). The server takes the account from the token
      * alone; the body carries only the explicit confirmation, never an e-mail.
-     *   401 → token missing/expired · 409 → PRO auto-renewal still on · 5xx → nothing to assume
+     *   401 → token missing/expired · 5xx → nothing to assume
      */
     async deleteAccount(token: string): Promise<{ retained: string[] }> {
       if (!token) throw new ApiError('unauthorized', '');

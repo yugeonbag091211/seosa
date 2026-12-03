@@ -6,7 +6,7 @@
  *
  * The product row and observations below were read from the migration-test
  * Neon branch in a SET TRANSACTION READ ONLY transaction on 2026-10-23.
- * Search, trust, persistence, auth, plan and rate-limit boundaries are mocked;
+ * Search, trust, persistence, auth and rate-limit boundaries are mocked;
  * only api.openai.com/v1/responses is allowed through the fetch firewall.
  * This checks GPT + real persisted facts through api/ai.js, not a live vendor
  * search or a Production endpoint.
@@ -96,11 +96,6 @@ http.applyCors = () => true;
 http.noStore = () => {};
 const rateLimit = require('../api/_ratelimit');
 rateLimit.guard = () => true;
-const plan = require('../api/_plan');
-plan.resolvePlan = async () => ({ plan: 'pro', limit: 100000 });
-plan.reserve = async () => ({ allowed: true, used: 1, degraded: false });
-plan.release = async () => {};
-plan.usagePayload = (p, used, limit) => ({ plan: p, used, limit, remaining: limit - used });
 const shop = require('../api/_shop');
 const trust = require('../api/_trust');
 const priceStats = require('../api/_pricestat');

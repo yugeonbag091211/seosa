@@ -807,7 +807,7 @@ var Auth = {
    * 이 목록이 없으면 authEmail 이 빈 문자열이라 Authorization 헤더가 아예
    * 붙지 않아서, 로그인한 사용자도 매번 401 을 받는다.
    */
-  TOKEN_FNS: { askAI: 1, payPrepare: 1, payConfirm: 1, payCancel: 1, payStatus: 1 },
+  TOKEN_FNS: { askAI: 1 },
 
   saved: function() { return Store.get(CONST.LS.TOKEN, null); },
 
@@ -939,9 +939,7 @@ var Api = {
       'saveUserProfile':'/api/sync','loadUserProfile':'/api/sync',
       'getPopularKeywords':'/api/init','getProfileRecommendations':'/api/rec',
       'getMonthlyRecommendations':'/api/init',
-      'getPriceDropTop':'/api/init','getHotdeals':'/api/hotdeals','recordSearchStat_':'/api/stats',
-      // (Vercel Hobby 함수 12개 상한 — api/payment.js 주석 참고).
-      'payCancel':'/api/payment','payStatus':'/api/payment'
+      'getPriceDropTop':'/api/init','getHotdeals':'/api/hotdeals','recordSearchStat_':'/api/stats'
     };
     var url = urlMap[fnName];
     if (!url) { if (onErr) onErr(new Error('unknown fn: ' + fnName)); return; }
@@ -1001,20 +999,6 @@ var Api = {
        * 한 번 받아 두고 클라이언트에서 10개씩 펼친다.
        */
       queryUrl = url + '?view=today-drop&limit=60';
-    } else if (fnName === 'payPrepare' || fnName === 'payConfirm'
-               || fnName === 'payCancel' || fnName === 'payStatus') {
-      /*
-       * 결제 요청에는 금액·plan·email 을 싣지 않는다.
-       * 서버가 토큰에서 신원을, 상수에서 금액을 정한다. 여기서 보낸 값이
-       * 권한 판단에 쓰이면 그게 곧 취약점이다.
-       */
-      method = 'POST';
-      var payAct = { payPrepare: 'prepare', payConfirm: 'confirm',
-                     payCancel: 'cancel', payStatus: 'status' }[fnName];
-      queryUrl = url + '?action=' + payAct;
-      fetchOpts.body = JSON.stringify(fnName === 'payConfirm'
-        ? { authKey: (args[0] || {}).authKey, orderId: (args[0] || {}).orderId }
-        : {});
     } else if (fnName === 'askAI') {
       method = 'POST';
       // view: 지금 사용자가 보고 있는 화면(검색어·정렬·필터). 없으면 서버가 알아서 넘긴다.

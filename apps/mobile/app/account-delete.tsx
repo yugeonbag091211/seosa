@@ -47,7 +47,7 @@ export default function AccountDelete() {
       <View style={[styles.done, { backgroundColor: theme.bg }]}>
         <AppText style={t.title}>계정을 삭제했어요</AppText>
         <AppText tone="soft" style={[t.callout, styles.center]}>
-          이 기기의 로그인 정보, 저장 목록, 최근 검색도 지웠어요.{'\n'}결제 기록은 법에 따라 5년간 보관돼요.
+          이 기기의 로그인 정보, 저장 목록, 최근 검색도 지웠어요.
         </AppText>
         {!result.tokenRemoved ? (
           <AppText style={[t.footnote, styles.center, { color: theme.up }]}>기기 보안 저장소에서 로그인 정보를 지우지 못했어요. 앱을 삭제하면 함께 지워져요.</AppText>
@@ -84,7 +84,6 @@ export default function AccountDelete() {
 
       <AppText style={[t.footnote, styles.label]} tone="faint">남는 것</AppText>
       <AppText style={t.body}>•  {RETAINED_ON_SERVER}</AppText>
-      <AppText tone="soft" style={[t.footnote, { marginTop: space.sm }]}>PRO 자동결제를 쓰고 있다면 먼저 해지해야 삭제할 수 있어요.</AppText>
 
       <Pressable
         onPress={() => setAcknowledged(v => !v)}

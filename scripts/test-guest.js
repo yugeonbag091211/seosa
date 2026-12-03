@@ -70,11 +70,7 @@ http.applyCors = () => true;
 http.noStore = () => {};
 const rl = require('../api/_ratelimit');
 rl.guard = () => true;
-const plan = require('../api/_plan');
-let reserveCalls = 0;
-plan.resolvePlan = async () => { throw new Error('게스트는 요금제를 조회하지 않아야 한다'); };
-plan.reserve = async () => { reserveCalls++; return { allowed: true, used: 1 }; };
-plan.release = async () => {};
+let reserveCalls = 0;   // 요금제·쿼터는 2026-12-03 결제와 함께 삭제됐다 — 늘 0 이어야 한다.
 
 const shop = require('../api/_shop');
 const trust = require('../api/_trust');

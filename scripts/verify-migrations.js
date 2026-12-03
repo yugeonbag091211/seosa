@@ -64,7 +64,7 @@ const DESTRUCTIVE = [
  */
 const PROTECTED_TABLES = [
   'products', 'price_history', 'search_stats', 'monthly_curation',
-  'payments', 'subscriptions', 'profiles', 'user_data', 'alerts',
+  'profiles', 'user_data', 'alerts',
   'hotdeals'
 ];
 /** 지워도 되는 테이블 — 일회성/파생 데이터. */
@@ -432,12 +432,6 @@ async function checkLive() {
       bad('coupang_acquire_v2() invalid-source guard missing', 'quota reservation 여부를 안전하게 판정할 수 없음');
       applied.coupang = false;
     }
-  }
-
-  for (const [t, c] of [['subscriptions', 'last_renew_at'], ['subscriptions', 'renew_failures']]) {
-    const has = await hasColumn(t, c);
-    if (has) ok(`${t}.${c}`);
-    else { bad(`${t}.${c} 없음`, '자동결제 갱신이 매일 실패한다'); applied.payment = false; }
   }
 
   // 존재하지 않는 이메일로 부른다 — 어떤 행도 만들지 않는다.

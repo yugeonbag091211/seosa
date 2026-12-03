@@ -10,8 +10,8 @@ const { requireAuth } = require('./_auth');
  *   ?resource=sync 또는 없음 → user_data 테이블 (위시·조회기록·검색기록)
  *
  * ── 왜 파일 하나로 합쳤나 ────────────────────────────────────────────
- * Vercel Hobby 는 서버리스 함수 12개가 상한이고, AI 유료화로 /api/payment
- * 를 추가하면서 13개가 됐다. 두 라우트가 사실상 같은 preamble(CORS/rate
+ * Vercel Hobby 는 서버리스 함수 12개가 상한이다(당시 /api/payment 추가로 13개가 됐었다 —
+ * 결제는 2026-12-03 삭제). 두 라우트가 사실상 같은 preamble(CORS/rate
  * limit/이메일 확인/토큰 검증) 을 쓰기 때문에 함수 하나에 넣는 게 자연스럽다.
  *
  * ── 기존 /api/profile URL 은 어떻게 되나 ────────────────────────────

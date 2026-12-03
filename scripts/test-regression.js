@@ -914,7 +914,7 @@ async function runY2() {
  *  R2 — 쿠팡 호출에 타임아웃이 없다
  *
  *  api/_coupang.js:508  fetch(HOST + SEARCH_PATH, { headers })   <- signal 없음
- *  api/_toss.js 와 api/ai.js 에는 AbortController 가 있는데 여기만 없다.
+ *  api/ai.js 에는 AbortController 가 있는데 여기만 없다.
  *
  *  쿠팡이 연결을 열어 둔 채 응답하지 않으면 /api/search /api/ai /api/cron 과
  *  GitHub Actions 수집기가 함수 최대 실행시간까지 그 자리에 매달린다.
@@ -1021,7 +1021,7 @@ async function runR2() {
     const src = fs.readFileSync(path.join(ROOT, 'api/_coupang.js'), 'utf8');
     const hasAbort = /AbortController/.test(src);
     check(hasAbort, '_coupang.js 가 AbortController 로 요청을 끊는다',
-      hasAbort ? '' : 'signal 없이 fetch 한다 (api/_toss.js / api/ai.js 와 불일치)');
+      hasAbort ? '' : 'signal 없이 fetch 한다 (api/ai.js 와 불일치)');
     const hasRetryLoop = /\bfor\s*\([^)]*(?:retry|attempt)|\bwhile\s*\([^)]*(?:retry|attempt)|(?:retry|attempt)\s*<\s*\d|retryCount/i.test(src);
     check(!hasRetryLoop,
       '타임아웃 대응으로 재시도 루프를 넣지 않는다 (쿠팡 경고 누적 방지)');

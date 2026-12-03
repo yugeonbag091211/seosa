@@ -22,12 +22,10 @@
  *     profiles       닉네임·관심 카테고리·예산·성별 (data jsonb)
  *     user_data      찜·최근 본 상품·검색 기록 동기화본
  *     ai_usage       이메일별 일일 AI 사용 횟수 (지금은 새로 쌓이지 않는 옛 기록)
- *     subscriptions  PRO 구독 상태 (자동결제 billing_key 포함)
+ *     subscriptions  옛 PRO 구독 상태 (결제는 2026-12-03 삭제 — 표가 남아 있으면 지운다)
  *     auth_codes     로그인 인증 코드 해시 (이메일은 소문자로 저장된다)
  *
  *   지우지 않는 것:
- *     payments       결제 기록. 전자상거래법 시행령 제6조 — 대금결제·재화 공급
- *                    기록 5년 보관 의무. 법이 정한 기간 뒤에 따로 파기한다.
  *     funnel_events · visitors · daily_metrics · search_stats · conversions
  *                    이메일과 연결되지 않는 익명 집계(브라우저 난수 id 또는 합계).
  *
@@ -45,11 +43,6 @@
  *   삭제 뒤 그 토큰으로 다시 저장하면 새 빈 계정이 생길 뿐 지운 데이터는 돌아오지
  *   않는다. 앱은 성공 즉시 기기에서 토큰을 지운다.
  *
- * ── 진행 중인 자동결제 ─────────────────────────────────────────────
- *
- *   PRO 자동결제(billing_key)가 살아 있는 상태에서 지우면 결제 주체는 사라지고
- *   청구 경로의 흔적만 남는다. 그 경우만 409 로 멈추고 해지를 먼저 안내한다.
- *   해지(billing_key 제거)된 구독은 남은 기간과 함께 지운다.
  */
 const { readBody, noStore, fail } = require('./_http');
 const { guard } = require('./_ratelimit');
@@ -60,7 +53,8 @@ const { profileUserId } = require('./_ai-v3-user-id');
 const CONFIRM = 'delete-account';
 
 const USER_TABLES = ['alerts', 'profiles', 'user_data', 'ai_usage', 'subscriptions', 'auth_codes'];
-const RETAINED_TABLES = ['payments'];
+// 결제(Toss)는 2026-12-03 삭제했고 실거래 기록이 없다 — 보관할 표가 없다.
+const RETAINED_TABLES = [];
 
 /** LIKE 패턴의 와일드카드(% _)와 이스케이프 문자를 글자 그대로 만든다. */
 function escapeLike(s) {
@@ -87,20 +81,11 @@ async function variantsIn(db, table, email) {
   return out;
 }
 
-/** 자동결제가 걸린 PRO 구독이 아직 살아 있는가 (_plan.resolvePlanFromRow 와 같은 활성 판정 + billing_key). */
-function renewingPro(row, now) {
-  if (!row || row.plan !== 'pro' || row.status !== 'active' || !row.billing_key) return false;
-  if (!row.expires_at) return true;
-  const exp = Date.parse(row.expires_at);
-  return Number.isFinite(exp) && exp > now;
-}
-
 /**
- * @returns {Promise<{ok:true, deleted:Object<string,number>, retained:string[]} | {ok:false, code:string}>}
+ * @returns {Promise<{ok:true, deleted:Object<string,number>, retained:string[]}>}
  */
 async function deleteAccount(email, deps = {}) {
   const db = deps.db || require('./_supabase');
-  const now = Number.isFinite(deps.now) ? deps.now : Date.now();
   const base = String(email || '').trim();
   if (!base) throw new Error('삭제할 계정이 없습니다');
 
@@ -115,14 +100,7 @@ async function deleteAccount(email, deps = {}) {
   }
   const list = [...variants];
 
-  // 2) 자동결제가 살아 있으면 멈춘다.
-  if (present.includes('subscriptions')) {
-    const { data, error } = await db.from('subscriptions').select('*').in('email', list);
-    if (error) throw new Error(`subscriptions 조회 실패: ${dbMessage(error)}`);
-    if ((data || []).some(r => renewingPro(r, now))) return { ok: false, code: 'ACTIVE_SUBSCRIPTION' };
-  }
-
-  // 3) 지운다. 외래키가 없어 순서는 결과에 영향이 없다. 실패하면 멈추고 알린다 —
+  // 2) 지운다. 외래키가 없어 순서는 결과에 영향이 없다. 실패하면 멈추고 알린다 —
   //    같은 요청을 다시 보내면 남은 표부터 다시 지워진다(멱등).
   const deleted = {};
   for (const table of present) {
@@ -161,12 +139,6 @@ async function deleteAccountHandler(req, res, deps = {}) {
 
   try {
     const r = await deleteAccount(who.email, deps);
-    if (!r.ok) {
-      return res.status(409).json({
-        error: 'PRO 자동결제가 켜져 있어요. 구독 해지 후 다시 시도해 주세요.',
-        code: r.code
-      });
-    }
     // 이메일은 로그에 남기지 않는다. 표별 삭제 행 수만 남긴다.
     console.log(`[account] 계정 삭제 완료 ${JSON.stringify(r.deleted)}`);
     return res.json({ deleted: true, tables: Object.keys(r.deleted), retained: r.retained });
@@ -178,4 +150,4 @@ async function deleteAccountHandler(req, res, deps = {}) {
   }
 }
 
-module.exports = { deleteAccount, deleteAccountHandler, CONFIRM, USER_TABLES, RETAINED_TABLES, _internal: { escapeLike, renewingPro } };
+module.exports = { deleteAccount, deleteAccountHandler, CONFIRM, USER_TABLES, RETAINED_TABLES, _internal: { escapeLike } };

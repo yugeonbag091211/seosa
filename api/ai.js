@@ -21,7 +21,7 @@ const {
   parseConstraints, mergeConstraints, hasConstraints, constraintLine, rankItems, budgetFilter
 } = require('./_shopintent');
 /*
- * OpenRouter 호출은 전부 여기를 지난다 (api/_llm.js).
+ * LLM(OpenAI) 호출은 전부 여기를 지난다 (api/_llm.js).
  *
  * 예전에는 이 파일이 세 자리에서 직접 fetch 했고 모델이 하나뿐이었다.
  * 그래서 그 하나가 402(크레딧 부족)를 내면 AI 기능 전체가 죽었다 —
@@ -7235,9 +7235,7 @@ module.exports = async function handler(req, res) {
      * `연결 오류: <error>` 로 말풍선을 그린다. 그래서 여기서 e.message 를
      * 그대로 넘기면 사용자가 채팅창에서 이런 것을 읽게 된다.
      *
-     *   연결 오류: OpenRouter 402: {"error":{"message":"Insufficient credits.
-     *   This account never purchased credits. ... purchase more at
-     *   https://openrouter.ai/settings/credits
+     *   연결 오류: <공급자> 402: {"error":{"message":"Insufficient credits. ..."}}
      *
      * 2026-08-12 운영에서 실제로 이 문구가 그대로 노출되고 있었다. 내부 사정
      * (어떤 공급자를 쓰는지·결제 상태)이 그대로 새고, 사용자는 무슨 말인지
@@ -7254,7 +7252,7 @@ module.exports = async function handler(req, res) {
       });
     }
     /*
-     * 여기 오는 것은 업스트림 실패(OpenRouter 5xx/402, 네트워크 오류 등)다.
+     * 여기 오는 것은 업스트림 실패(LLM 5xx/402, 네트워크 오류 등)다.
      * 사용자는 답을 받지 못했으므로 예약했던 1회를 돌려준다. 장애가 날수록
      * 사용자가 손해를 보는 구조를 만들지 않는다.
      */
