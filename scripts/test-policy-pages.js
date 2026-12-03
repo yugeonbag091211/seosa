@@ -116,7 +116,7 @@ if (read('api/_channel/email.js').includes('api.resend.com')) check(/Resend/.tes
 if (/googletagmanager\.com\/gtag/.test(read('public/index.html'))) check(/Google Analytics/.test(privacy) && /쿠키/.test(privacy), '웹의 Google Analytics(쿠키) 기재');
 if (fs.existsSync(path.join(ROOT, 'api/_toss.js'))) check(/토스페이먼츠/.test(privacy), '결제대행 토스페이먼츠 기재');
 check(/Supabase/.test(privacy) && /Vercel/.test(privacy), '호스팅 Vercel · DB Supabase 기재');
-check(/GDELT/.test(privacy) && /쿠팡 파트너스/.test(privacy), '개인정보 없이 부르는 외부 연동(쿠팡·GDELT) 기재');
+check(/쿠팡 파트너스/.test(privacy) && !/GDELT/.test(privacy), '개인정보 없이 부르는 외부 연동(쿠팡) 기재, 뉴스 서비스 문구 없음');
 
 // ── 4. 보관 기간 = 코드의 상수 ───────────────────────────────────────
 const { TOKEN_TTL_MS, CODE_TTL_MS } = require('../api/_auth');

@@ -4956,66 +4956,25 @@ module.exports = async function handler(req, res) {
     }
 
     /*
-     * 뉴스/SEOSA 분석은 여기서 즉시 별도 파이프라인으로 보낸다.
+     * 뉴스/SEOSA 분석 질문 (2026-12-03 뉴스 소스 제거).
      *
-     * 이 return 아래에만 상품 조건 파싱·_shop.searchAll·가격 이력·Deal Engine이
-     * 존재한다. 따라서 N/S 요청은 상품 API에 도달할 수 없다. 뉴스 조회나 LLM
-     * 생성이 실패해도 _news-research의 결정론 요약/실패 문구로 끝나며, catch의
-     * 상품 카드 fallback으로 내려가지 않는다.
+     * 뉴스 검색(GDELT·공식 뉴스룸)은 운영자 결정으로 뺐다. 이 질문들은 상품 검색으로
+     * 흘려보내지 않고(엉뚱한 상품 카드 방지) 여기서 정해진 안내로 끝낸다.
      */
     if (intent === 'N' || intent === 'S') {
-      let newsResult = { ok: false, articles: [], reason: 'news-search-failed' };
-      /*
-       * 초기값 reason 은 «호출까지 못 가고 예외가 났다» 를 뜻한다. try 진입 뒤
-       * 정상 answer 가 세팅되면 아래에서 덮어씌워지고, 예외로 여기 남으면 사용자
-       * 응답의 degradedReason 도 NEWS_EXCEPTION 이 된다.
-       */
-      let newsAnswer = { text: '현재 최신 뉴스 검색에 실패했습니다.', generated: false, degraded: true, reason: 'NEWS_EXCEPTION' };
-      try {
-        const NR = require('./_news-research');
-        newsResult = await NR.research(q);
-        newsAnswer = await NR.answer(q, resolvedCanonicalIntent, newsResult, {
-          llm,
-          budgetMs: Math.max(llm.MIN_ATTEMPT_MS, budget.remaining())
-        });
-      } catch (e) {
-        console.warn(`[ai] 뉴스 조사 실패(상품 fallback 금지): ${e.message}`);
-      }
-
-      const newsSources = (newsResult.articles || []).map(a => ({
-        title: a.title,
-        date: a.publishedAt.slice(0, 10),
-        source: a.source,
-        sourceIdentifier: a.sourceIdentifier,
-        url: a.url
-      }));
       console.log('[ai:obs] ' + JSON.stringify({
-        v: PROMPT_VERSION,
-        intent: resolvedCanonicalIntent,
-        search: 'news',
-        newsSources: newsSources.length,
-        productSearchCalls: 0,
-        generated: !!newsAnswer.generated,
-        degraded: !!newsAnswer.degraded,
-        degradedReason: newsAnswer.reason || '',
-        partialSources: !!(newsResult && newsResult.partialSources),
-        gdeltCooldown: !!(newsResult && newsResult.gdeltCooldown),
+        v: PROMPT_VERSION, intent: resolvedCanonicalIntent, search: 'none', newsSources: 0,
+        productSearchCalls: 0, generated: false, degraded: true, degradedReason: 'NEWS_UNSUPPORTED',
         ms: Date.now() - startedAt
       }));
-
       const payload = {
-        text: newsAnswer.text,
+        text: '뉴스·소식 검색은 지원하지 않아요. 찾는 상품이나 비교하고 싶은 제품을 알려주시면 가격과 함께 골라 드릴게요.',
         intent: resolvedCanonicalIntent,
-        newsSources
+        newsSources: [],
+        degraded: true,
+        degradedReason: 'NEWS_UNSUPPORTED'
       };
       if (guest) payload.guest = true;
-      if (newsAnswer.degraded) {
-        payload.degraded = true;
-        if (newsAnswer.reason) payload.degradedReason = newsAnswer.reason;
-      } else if (newsAnswer.partial && newsAnswer.reason) {
-        // 답변은 정상, 하지만 소스 하나가 죽었다 — 관측용으로만 남긴다.
-        payload.degradedReason = newsAnswer.reason;
-      }
       return res.json(withTurnSig(payload));
     }
 
