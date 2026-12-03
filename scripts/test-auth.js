@@ -7,8 +7,6 @@
 'use strict';
 
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-only-secret';
-process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'http://localhost';
-process.env.SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || 'test';
 
 const { issueToken, verifyToken, authorize } = require('../api/_auth');
 
@@ -29,7 +27,9 @@ check(verifyToken(token).email === EMAIL, '토큰에서 이메일 복원', verif
 
 // 위조 — 서명 부분 변경
 const parts = token.split('.');
-const forgedSig = [parts[0], parts[1], parts[2].slice(0, -2) + 'AA'].join('.');
+// 끝 두 글자가 원래 'AA' 면 위조가 원본과 같아진다(드물게 깨지던 테스트) — 늘 다른 값으로 바꾼다.
+const tail = parts[2].slice(-2) === 'AA' ? 'BB' : 'AA';
+const forgedSig = [parts[0], parts[1], parts[2].slice(0, -2) + tail].join('.');
 check(verifyToken(forgedSig) === null, '서명 위조 거부');
 
 // 위조 — payload 의 이메일만 바꿔치기 (서명은 그대로)
