@@ -263,234 +263,6 @@ function toListItem(r) {
   };
 }
 
-const EXTERNAL_VISIBLE = ['STRONG_DEAL', 'GOOD_DEAL', 'INTEREST'];
-const EXTERNAL_COLS = 'id, source, source_post_id, source_url, title, price, original_price, mall,'
-  + ' product_url, image_url, posted_at, matched_product_id, match_confidence, deal_score,'
-  + ' verification_status, price_vs_30d_avg, price_vs_90d_low, average_30d, low_90d,'
-  + ' previous_price, history_observation_count, history_last_observed_at, source_count, sources,'
-  + ' metadata, verification_reasons, last_verified_at, is_exposed, is_primary';
-/** 검증된 외부 딜은 최대 72시간, 커뮤니티 발견 피드는 기본 24시간만 노출한다. */
-const EXTERNAL_MAX_AGE_HOURS = 72;
-const EXTERNAL_COMMUNITY_MAX_AGE_HOURS = 24;
-
-/*
- * 외부 커뮤니티 피드는 사용자가 다시 켜기로 확정했다 (2026-09-20).
- * 명시적으로 0을 넣으면 즉시 끌 수 있게 kill switch는 남긴다.
- */
-function externalPublicEnabled() { return process.env.EXTERNAL_HOTDEAL_PUBLIC !== '0'; }
-
-function externalStatus(status) {
-  return status === 'STRONG_DEAL' ? 'VERIFIED_HOT'
-    : status === 'GOOD_DEAL' ? 'GOOD_DEAL' : 'POTENTIAL_DEAL';
-}
-
-function externalReason(row) {
-  const pct = Number(row.price_vs_30d_avg);
-  if (Number.isFinite(pct) && pct > 0) return `최근 30일 평균보다 ${pct}% 저렴`;
-  const delta = Number(row.price_vs_90d_low);
-  if (Number.isFinite(delta) && delta <= 2) return '최근 90일 최저가에 가까운 가격';
-  return 'SEOSA 가격 이력으로 검증한 외부 핫딜';
-}
-
-function toExternalListItem(r) {
-  const meta = obj(r.metadata);
-  // 제휴 링크도 공통 관문을 지난다. 막히면 «원문 보기» 만 남는다(monetized=false).
-  const affiliateUrl = safeBuyLink(meta.affiliateUrl);
-  return {
-    verified: true,
-    communityOnly: false,
-    monetized: !!affiliateUrl,
-    affiliateUrl,
-    affiliateMall: String(meta.affiliateMall || ''),
-    affiliatePrice: meta.affiliatePrice == null ? null : Number(meta.affiliatePrice),
-    id: `external:${r.id}`,
-    status: externalStatus(r.verification_status),
-    score: Number(r.deal_score),
-    title: r.title,
-    image: r.image_url || '',
-    imageReference: meta.imageReference === true,
-    mall: r.mall || '',
-    price: Number(r.price) || 0,
-    listPrice: Number(r.original_price) || 0,
-    reason: externalReason(r),
-    productId: r.matched_product_id || '',
-    url: affiliateUrl || r.source_url || '',
-    checkedAt: r.last_verified_at,
-    source: r.source,
-    sourceUrl: r.source_url || '',
-    productUrl: affiliateUrl,
-    dealScore: Number(r.deal_score),
-    matchConfidence: Number(r.match_confidence),
-    verificationStatus: r.verification_status,
-    // Internal verdict codes for API/debug consumers. The home card does not render them.
-    verificationReasons: arr(r.verification_reasons),
-    postedAt: r.posted_at,
-    priceVs30dAvg: r.price_vs_30d_avg == null ? null : Number(r.price_vs_30d_avg),
-    priceVs90dLow: r.price_vs_90d_low == null ? null : Number(r.price_vs_90d_low),
-    sourceCount: Math.max(1, Number(r.source_count) || 1),
-    sources: arr(r.sources),
-    badges: ['커뮤니티 발견', 'SEOSA 검증'],
-    signals: {
-      priceDropPercent: r.price_vs_30d_avg == null ? null : Number(r.price_vs_30d_avg),
-      priceDropAmount: r.average_30d ? Math.max(0, Number(r.average_30d) - Number(r.price)) : null,
-      referencePrice: r.average_30d == null ? null : Number(r.average_30d),
-      referenceKind: r.average_30d == null ? null : 'average30',
-      previousPrice: r.previous_price == null ? null : Number(r.previous_price),
-      nearHistoricalLow: r.price_vs_90d_low != null && Number(r.price_vs_90d_low) <= 2,
-      observedLow: r.low_90d == null ? null : Number(r.low_90d),
-      historyCount: Number(r.history_observation_count) || 0,
-      historyDays: 0,
-      freshness: null,
-      staleDays: 0,
-      currentObserved: false
-    },
-    offerCount: Math.max(1, Number(r.source_count) || 1),
-    otherOfferCount: Math.max(0, (Number(r.source_count) || 1) - 1),
-    lowestPrice: Number(r.price) || 0,
-    lowestMall: r.mall || '',
-    isLowest: true,
-    matchReason: meta.matchReason || ''
-  };
-}
-
-/**
- * SEOSA 가격 이력과 매칭되지 않은 커뮤니티 글.
- *
- * 이 항목은 «핫딜 검증 완료»라고 부르지 않는다. 원문 제목·가격·출처만 보여주고
- * 명시적으로 verificationStatus=UNMATCHED / communityOnly=true 를 내려 프론트가
- * «커뮤니티 발견 · 가격 검증 전»이라고 표시하게 한다.
- */
-function toCommunityListItem(r) {
-  const meta = obj(r.metadata);
-  // 제휴 링크도 공통 관문을 지난다. 막히면 «원문 보기» 만 남는다(monetized=false).
-  const affiliateUrl = safeBuyLink(meta.affiliateUrl);
-  return {
-    id: `community:${r.id}`,
-    monetized: !!affiliateUrl,
-    affiliateUrl,
-    affiliateMall: String(meta.affiliateMall || ''),
-    affiliatePrice: meta.affiliatePrice == null ? null : Number(meta.affiliatePrice),
-    status: 'COMMUNITY',
-    score: null,
-    title: r.title,
-    image: r.image_url || '',
-    imageReference: meta.imageReference === true,
-    mall: r.mall || '',
-    price: Number(r.price) || 0,
-    listPrice: Number(r.original_price) || 0,
-    reason: '커뮤니티에서 발견한 핫딜 · SEOSA 가격 검증 전',
-    productId: '',
-    vendorItemId: '',
-    url: affiliateUrl || r.source_url || '',
-    checkedAt: r.last_verified_at || r.posted_at,
-    source: r.source,
-    sourceUrl: r.source_url || '',
-    productUrl: affiliateUrl,
-    dealScore: null,
-    matchConfidence: Number(r.match_confidence) || 0,
-    verificationStatus: r.verification_status || 'UNMATCHED',
-    verified: false,
-    communityOnly: true,
-    verificationReasons: arr(r.verification_reasons),
-    postedAt: r.posted_at,
-    priceVs30dAvg: null,
-    priceVs90dLow: null,
-    sourceCount: Math.max(1, Number(r.source_count) || 1),
-    sources: arr(r.sources),
-    badges: ['커뮤니티 발견', '가격 검증 전'],
-    signals: {
-      priceDropPercent: null,
-      priceDropAmount: null,
-      referencePrice: null,
-      referenceKind: null,
-      previousPrice: null,
-      nearHistoricalLow: false,
-      observedLow: null,
-      historyCount: 0,
-      historyDays: 0,
-      freshness: null,
-      staleDays: 0,
-      currentObserved: false
-    },
-    offerCount: Math.max(1, Number(r.source_count) || 1),
-    otherOfferCount: 0,
-    lowestPrice: Number(r.price) || 0,
-    lowestMall: r.mall || '',
-    isLowest: true,
-    matchReason: meta.matchReason || '',
-    affiliateMatchReason: String(meta.affiliateMatchReason || ''),
-    affiliateConfidence: Number(meta.affiliateConfidence) || 0
-  };
-}
-
-/*
- * ★ 표가 «없을» 때만 참이다 — 전수 감사(PR #32)와 같은 규칙 (api/_dberror.js).
- *   "schema cache" 낱말만 보면 DB 일시 장애(PGRST002)도 마이그레이션 전으로 읽혀
- *   외부 view 가 장애를 200 pending 으로 숨긴다.
- */
-function isMissingExternalTable(message) {
-  return DbError.isMissingTable(String(message || ''));
-}
-
-async function loadExternal(queryParams, minScore, limit) {
-  if (!externalPublicEnabled()) return { items: [], pending: false, enabled: false };
-
-  /*
-   * 두 층을 한 응답에 담는다.
-   *   1) is_exposed + 검증 상태 통과 → 기존 «SEOSA 검증» 카드
-   *   2) 아직 매칭되지 않은 최신 커뮤니티 글 → «가격 검증 전» 카드
-   *
-   * 2번을 1번처럼 보이게 하지 않는 것이 핵심이다. SUSPICIOUS_PRICE 는 원문 가격
-   * 파싱/옵션 문제 가능성이 있으므로 커뮤니티 피드에서도 제외한다.
-   */
-  const maxAgeHours = Math.max(1, Math.min(168,
-    Number(process.env.EXTERNAL_HOTDEAL_MAX_AGE_HOURS) || EXTERNAL_MAX_AGE_HOURS));
-  const communityAgeHours = Math.max(1, Math.min(72,
-    Number(process.env.EXTERNAL_HOTDEAL_COMMUNITY_MAX_AGE_HOURS) || EXTERNAL_COMMUNITY_MAX_AGE_HOURS));
-  const sinceHours = Math.max(maxAgeHours, communityAgeHours);
-
-  let query = supabase.from('external_hotdeals')
-    .select(EXTERNAL_COLS)
-    .eq('is_primary', true)
-    .gte('posted_at', new Date(Date.now() - sinceHours * 3600000).toISOString())
-    .order('posted_at', { ascending: false })
-    .limit(Math.min(MAX_LIMIT * 4, Math.max(limit * 4, limit)));
-  if (queryParams.source) query = query.eq('source', String(queryParams.source).slice(0, 60));
-  if (queryParams.mall) query = query.eq('mall', String(queryParams.mall).slice(0, 40));
-
-  const { data, error } = await query;
-  if (error && (isMissingExternalTable(error.message) || isMissingColumn(error.message))) {
-    return { items: [], pending: true, enabled: true };
-  }
-  if (error) throw new Error(error.message);
-
-  const now = Date.now();
-  const verifiedSince = now - maxAgeHours * 3600000;
-  const communitySince = now - communityAgeHours * 3600000;
-  const items = [];
-
-  for (const row of data || []) {
-    const posted = Date.parse(row.posted_at || '');
-    if (!Number.isFinite(posted) || Number(row.price) <= 0 || !row.source_url) continue;
-
-    const verificationEligible = row.is_exposed === true
-      && EXTERNAL_VISIBLE.indexOf(row.verification_status) > -1
-      && posted >= verifiedSince;
-    const verified = verificationEligible
-      && Number(row.deal_score) >= Math.max(60, minScore);
-
-    if (verified) items.push(toExternalListItem(row));
-    else if (!verificationEligible && posted >= communitySince
-      && row.verification_status !== 'SUSPICIOUS_PRICE') {
-      items.push(toCommunityListItem(row));
-    }
-
-    if (items.length >= limit) break;
-  }
-
-  return { items, pending: false, enabled: true };
-}
-
 /**
  * 목록 한 페이지 안에서 «같은 계열» 이 연달아 붙지 않게 자리를 바꾼다.
  *
@@ -1220,17 +992,13 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    /*
+     * 커뮤니티(외부) 핫딜은 2026-12-03 에 뺐다. 이미 설치된 구버전 모바일 앱이
+     * view=external 을 부르므로 주소는 남기고 빈 목록을 돌려준다.
+     */
     if (String(q.view || '') === 'external') {
-      const external = await loadExternal(q, minScore, limit);
-      cachePublic(res, 120);
-      return res.json({
-        items: external.items,
-        nextCursor: null,
-        counts: external.items.reduce((acc, it) => { acc[it.status] = (acc[it.status] || 0) + 1; return acc; }, {}),
-        external: true,
-        externalEnabled: external.enabled,
-        externalPending: external.pending
-      });
+      cachePublic(res, 3600);
+      return res.json({ items: [], nextCursor: null, counts: {}, external: true, externalEnabled: false, externalPending: false });
     }
 
     let statuses = VISIBLE;
@@ -1344,7 +1112,6 @@ module.exports = async function handler(req, res) {
 module.exports._internal = {
   VISIBLE, VISIBLE_LIFECYCLE, SORTS, DEFAULT_SORT, MAX_FAMILY_RUN,
   toListItem, otherOffers, spread, dropDuplicateGroups, isMissingColumn, dealId,
-  toExternalListItem, toCommunityListItem, externalStatus, loadExternal, isMissingExternalTable,
   byDailyDrop, dropAmountOf,
   loadTodayDrops, toTodayDropItem, linkFor, imageFor, fetchTodayRows, fetchPriorRows,
   fetchVerifiedDeals, fetchProducts, pickPriorRows, LEDGER_COLS, TODAY_MAX_PAGES, PRIOR_LOOKBACK_DAYS,

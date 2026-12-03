@@ -374,7 +374,7 @@ var AppState = {
   profile:  normalizeProfile(Store.get(CONST.LS.PROFILE, null)),
 
   // 섹션 준비 여부 (홈 복귀 시 다시 보여줄지 판단)
-  ready: { monthly: false, recent: false, drop: false, externalHot: false, forYou: false, histRec: false },
+  ready: { monthly: false, recent: false, drop: false, forYou: false, histRec: false },
 
   // 추천
   recKey: '',
@@ -939,7 +939,7 @@ var Api = {
       'saveUserProfile':'/api/sync','loadUserProfile':'/api/sync',
       'getPopularKeywords':'/api/init','getProfileRecommendations':'/api/rec',
       'getMonthlyRecommendations':'/api/init',
-      'getPriceDropTop':'/api/init','getHotdeals':'/api/hotdeals','getExternalHotdeals':'/api/hotdeals','recordSearchStat_':'/api/stats',
+      'getPriceDropTop':'/api/init','getHotdeals':'/api/hotdeals','recordSearchStat_':'/api/stats',
       // (Vercel Hobby 함수 12개 상한 — api/payment.js 주석 참고).
       'payCancel':'/api/payment','payStatus':'/api/payment'
     };
@@ -1001,8 +1001,6 @@ var Api = {
        * 한 번 받아 두고 클라이언트에서 10개씩 펼친다.
        */
       queryUrl = url + '?view=today-drop&limit=60';
-    } else if (fnName === 'getExternalHotdeals') {
-      queryUrl = url + '?view=external&limit=60&minScore=60';
     } else if (fnName === 'payPrepare' || fnName === 'payConfirm'
                || fnName === 'payCancel' || fnName === 'payStatus') {
       /*
@@ -1128,7 +1126,6 @@ var Api = {
         else if (fnName === 'getMonthlyRecommendations') { if (onOk) onOk(data.monthly || data); }
         else if (fnName === 'getPriceDropTop') { if (onOk) onOk(data.priceDrop || data || []); }
         else if (fnName === 'getHotdeals') { if (onOk) onOk(data.items || []); }
-        else if (fnName === 'getExternalHotdeals') { if (onOk) onOk(data.items || []); }
         else if (fnName === 'getDailyRecommendations' || fnName === 'getMoreOfKeyword') { if (onOk) onOk(data); }
         else if (fnName === 'loadUserData') { if (onOk) onOk({ success: data.success, data: JSON.stringify(data.data || {}) }); }
         else { if (onOk) onOk(data, meta); }
@@ -2319,7 +2316,7 @@ var Share = {
 /* ============================================================
  *  [11] Search — 검색
  * ========================================================== */
-var HOME_SECTIONS = ['today', 'monthly', 'recent', 'priceDrop', 'externalHot', 'forYou', 'histRec'];
+var HOME_SECTIONS = ['today', 'monthly', 'recent', 'priceDrop', 'forYou', 'histRec'];
 
 
 /* ============================================================
@@ -3405,124 +3402,12 @@ var Search = {
     show('monthly',   AppState.ready.monthly);
     show('recent',    AppState.ready.recent);
     show('priceDrop', AppState.ready.drop);
-    show('externalHot', AppState.ready.externalHot);
     show('forYou',    AppState.ready.forYou);
     show('histRec',   AppState.ready.histRec);
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 };
-
-/* ============================================================
- *  ExternalHot — community discovery verified by SEOSA history
- * ========================================================== */
-var ExternalHot = {
-  INITIAL: 5,
-  STEP: 10,
-  items: [],
-  visible: 5,
-
-  sourceLabel: function(source) {
-    var labels = { 'fmkorea':'FM코리아', 'ppomppu':'뽐뿌', 'quasarzone':'퀘이사존',
-      'arca-live':'아카라이브', 'mock-hotdeal':'테스트 피드' };
-    return labels[source] || source || '외부 피드';
-  },
-
-  grade: function(score) {
-    score = Number(score) || 0;
-    if (score >= 90) return '매우 강한 핫딜';
-    if (score >= 75) return '좋은 핫딜';
-    return '관심 가격';
-  },
-
-  cardHTML: function(it) {
-    if (!it || !it.title || !it.sourceUrl) return '';
-    var image = Fmt.safeUrl(it.image);
-    // 상품 구매 버튼은 «제휴 링크»일 때만 외부로 바로 보낸다.
-    // 원문 URL을 상품 URL처럼 fallback하면 클릭은 나가지만 SEOSA 수익은 잡히지 않는다.
-    var affiliateUrl = Fmt.buyUrl(it.affiliateUrl || (it.monetized ? it.productUrl : ''));
-    var sourceUrl = Fmt.safeUrl(it.sourceUrl);
-    var searchUrl = '/?q=' + encodeURIComponent(it.title || '');
-    var communityOnly = it.communityOnly === true || it.verified === false;
-    var pct = Number(it.priceVs30dAvg);
-    var proof = communityOnly
-      ? '<strong>커뮤니티에서 발견</strong>'
-      : (Number.isFinite(pct) && pct > 0
-          ? '최근 30일 평균 대비 <strong>↓ ' + Fmt.esc(String(pct)) + '%</strong>'
-          : '<strong>' + Fmt.esc(it.reason || '가격 이력으로 검증') + '</strong>');
-    var verdict = communityOnly
-      ? 'SEOSA 가격 검증 전'
-      : 'SEOSA 판단 · ' + ExternalHot.grade(it.dealScore);
-    var sourceText = it.sourceCount > 1
-      ? '출처 ' + Fmt.int(it.sourceCount) + '곳에서 발견'
-      : '커뮤니티 발견 · ' + ExternalHot.sourceLabel(it.source);
-    var history = !communityOnly && it.productId
-      ? '<a href="/?p=' + encodeURIComponent(it.productId) + '">가격 이력 보기</a>' : '';
-    return '<article class="radar-deal">'
-      + '<div class="radar-deal-top"><div class="radar-deal-thumb">'
-      + (image ? '<img src="' + Fmt.esc(image) + '" loading="lazy" referrerpolicy="no-referrer" alt="">'
-        + (it.imageReference ? '<span class="radar-img-note">참고 이미지</span>' : '') : '⌁')
-      + '</div><div class="radar-deal-copy"><div class="radar-deal-name">' + Fmt.esc(it.title) + '</div>'
-      + '<div class="radar-deal-price">' + Fmt.won(it.price) + '원</div></div></div>'
-      + '<div class="radar-deal-proof">' + proof + '<span>' + Fmt.esc(verdict) + '</span></div>'
-      + '<div class="radar-deal-badges"><span class="radar-badge">커뮤니티 발견</span>'
-      + '<span class="radar-badge">' + (communityOnly ? '가격 검증 전' : 'SEOSA 검증') + '</span></div>'
-      + '<div class="radar-deal-source">' + Fmt.esc(sourceText) + '</div>'
-      + '<div class="radar-deal-actions">' + history
-      + (sourceUrl ? '<a href="' + Fmt.esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">원문 보기</a>' : '')
-      + (affiliateUrl
-          ? '<a href="' + Fmt.esc(affiliateUrl) + '" target="_blank" rel="noopener noreferrer" data-aff-track="hotdeal"'
-              + ' data-pid="' + Fmt.esc(it.productId || '') + '" data-mall="' + Fmt.esc(it.affiliateMall || it.mall || '') + '"'
-              + ' data-price="' + Fmt.int(it.affiliatePrice || it.price) + '">제휴 상품 보기</a>'
-          : '<a href="' + Fmt.esc(searchUrl) + '">SEOSA에서 상품 찾기</a>')
-      + '</div></article>';
-  },
-
-  load: function() {
-    ExternalHot.items = [];
-    ExternalHot.visible = ExternalHot.INITIAL;
-    Api.call('getExternalHotdeals', [], ExternalHot.show, function() {
-      show('externalHotLoading', false);
-      show('externalHot', false);
-      AppState.ready.externalHot = false;
-    });
-  },
-
-  show: function(items) {
-    var external = (items || []).filter(function(it) {
-      return it && it.source && it.source !== 'internal-history' && it.sourceUrl
-        && (it.communityOnly === true || it.verified === true || Number(it.dealScore) >= 60);
-    });
-    show('externalHotLoading', false);
-    if (!external.length) {
-      ExternalHot.items = [];
-      ExternalHot.visible = ExternalHot.INITIAL;
-      AppState.ready.externalHot = false;
-      show('externalHotMore', false);
-      show('externalHot', false);
-      return;
-    }
-    ExternalHot.items = external;
-    ExternalHot.visible = ExternalHot.INITIAL;
-    ExternalHot.render();
-    AppState.ready.externalHot = true;
-    show('externalHot', !isSearching());
-  },
-
-  render: function() {
-    var total = ExternalHot.items.length;
-    var take = Math.min(total, ExternalHot.visible);
-    setText('externalHotCount', total + '개');
-    setHTML('externalHotRows', ExternalHot.items.slice(0, take).map(ExternalHot.cardHTML).join(''));
-    show('externalHotMore', take < total);
-  },
-
-  more: function() {
-    ExternalHot.visible += ExternalHot.STEP;
-    ExternalHot.render();
-  }
-};
-
 
 /* ============================================================
  *  [12] Lazy — 검색 결과 지연 렌더
@@ -7145,7 +7030,6 @@ var Actions = {
     }
   },
   'drop-more': function() { Drop.more(); },
-  'external-hot-more': function() { ExternalHot.more(); },
 
   // ── 추천 섹션 ──
   'rec-chip':        function(el) { Rec.loadKeyword(el.dataset.kw); },
@@ -7861,7 +7745,6 @@ var Init = {
 
     ForYou.load();
     HistRec.load();    // ★ 최근 검색 기반 추천
-    ExternalHot.load();
 
     Init.bindHistory();
     Init.openDeepLink();

@@ -90,7 +90,7 @@ assert(td.includes("BADGE_VERIFIED = 'SEOSA 검증'")&&td.includes("BADGE_TODAY 
 assert(td.includes('return pct >= p || amount >= a'),'노출 관문은 5% «또는» 1,000원 (AND 가 아니다)');
 const hdApi=read('api/hotdeals.js');
 assert(hdApi.includes("String(q.view || '') === 'today-drop'"),'today-drop 은 기존 목록과 분리된 분기다');
-assert(hdApi.includes("String(q.view || '') === 'external'"),'외부 레이더 view 는 그대로 남아 있다');
+assert(hdApi.includes("String(q.view || '') === 'external'"),'구버전 앱 호환: view=external 은 빈 목록으로 남아 있다');
 assert(live.includes('data-act="ledger-open"')&&live.includes('data-act="ledger-buy"')&&live.includes('data-act="ledger-alert"'),'카드 → 가격 추이 · 구매 · 알림 그대로');
 const init=read('api/init.js');
 assert(init.includes(".from('price_drop_top')")&&init.includes('.filter(plausibleDrop)')&&init.includes('todayDropConfirmed')&&init.includes('priceDrop: dropRows'),'서버의 오늘 하락 판정 경로는 그대로 (다른 화면이 쓴다)');
@@ -150,26 +150,9 @@ assert(!!require('../api/_hotdeal.js').evaluate,'Hot Deal 엔진');
 assert(!!require('../api/_hotgroup.js').groupOffers,'핫딜 군집');
 assert(read('api/_radarapi.js').includes(".from('hotdeals')"),'레이더 HOT_DEAL 은 hotdeals 표를 직접 읽는다');
 
-/* ── 4) 새 External Hotdeal Radar는 기존 핫딜을 복제하지 않는다 ─── */
-assert(/<section id="externalHot"[^>]*aria-label="실시간 핫딜"/.test(live),'외부 검증 섹션');
-assert(live.includes("'getExternalHotdeals':'/api/hotdeals'"),'기존 읽기 API를 재사용');
-assert(live.includes('커뮤니티 발견')&&live.includes('SEOSA 검증')&&live.includes('가격 검증 전'),'검증/미검증 상태를 명확히 구분한다');
-assert(live.includes('가격 이력 보기')&&live.includes('원문 보기'),'가격 이력/원문 행동');
-assert(live.includes('제휴 상품 보기')&&live.includes('SEOSA에서 상품 찾기'),'외부 딜 구매 경로는 제휴 링크 또는 SEOSA 검색으로 간다');
-assert(live.includes('radar-img-note')&&live.includes('참고 이미지'),'정확 매칭 전 사진은 참고 이미지로 표시한다');
-assert(live.includes("it.affiliateUrl || (it.monetized ? it.productUrl : '')"),'일반 원문 URL을 제휴 상품 링크처럼 쓰지 않는다');
-assert(!live.includes('var productUrl = Fmt.safeUrl(it.productUrl || it.url);'),'원문 fallback 상품 버튼 회귀 금지');
-assert(live.includes('it.communityOnly === true'),'매칭 전 커뮤니티 항목도 별도 상태로 렌더한다');
-assert(live.includes("it.source !== 'internal-history'"),'내부 price-drop과 중복 렌더하지 않는다');
-assert(hd.includes('toCommunityListItem')&&hd.includes("row.verification_status !== 'SUSPICIOUS_PRICE'"),
-  '커뮤니티 항목은 검증 완료로 위장하지 않고 의심 가격은 제외한다');
-assert(hd.includes("process.env.EXTERNAL_HOTDEAL_PUBLIC !== '0'"),'외부 피드는 기본 ON, 명시적 0 kill switch 유지');
+/* ── 4) 커뮤니티(외부) 핫딜은 2026-12-03 에 뺐다 ─── */
+assert(!/<section id="externalHot"/.test(live),'외부 핫딜 섹션 없음');
+assert(!live.includes('ExternalHot'),'외부 핫딜 코드 없음');
 assert(live.includes('@media(max-width:560px){.radar-deals{grid-template-columns:1fr}'),'모바일 1열');
 
-assert(live.includes("'?view=external&limit=60&minScore=60'"),'외부 카드는 전용 view 로 최대 60개를 미리 읽는다(내부 목록과 섞지 않는다)');
-assert(live.includes('id="externalHotMore"')&&live.includes('data-act="external-hot-more"'),'외부 핫딜 더보기 버튼');
-assert(live.includes("'external-hot-more': function() { ExternalHot.more(); }"),'외부 핫딜 더보기 액션');
-assert(live.includes("ExternalHot.items.slice(0, take)"),'외부 핫딜도 기본 5개에서 10개씩 펼친다');
-assert.equal((live.match(/ExternalHot.load()/g)||[]).length,1,'ExternalHot.load 는 한 번만 호출된다(init 폴백에서 중복 호출 금지)');
-
-console.log('PASS hotdeal UI: legacy page removed, internal/external hotdeal progressive reveal 5 + 10, mobile/actions/badges');
+console.log('PASS hotdeal UI: legacy page removed, internal hotdeal progressive reveal 5 + 10, mobile/actions/badges');

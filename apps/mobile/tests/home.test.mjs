@@ -367,14 +367,13 @@ test('monthly cards open the product screen with the option key (same path as li
   assert.match(src('components/Thumb.tsx'), /onError=\{\(\) => setFailed\(true\)\}/, 'missing or broken image falls back to the local thumb');
 });
 
-test('home order follows the web: search → hero → quick keywords → community → drops → selection → monthly → disclosure', () => {
+test('home order follows the web: search → hero → quick keywords → drops → selection → monthly → disclosure', () => {
   const home = src('app/(tabs)/index.tsx');
   const at = re => { const m = re.exec(home); assert.ok(m, String(re)); return m.index; };
   const order = [
     at(/accessibilityRole="search"/),
     at(/<HeroCarousel stamp=\{stamp\} \/>/),
     at(/QUICK_SEARCHES\.map/),
-    at(/title=\{\`실시간 핫딜/),
     at(/title="오늘 가격 하락"/),
     at(/title="오늘의 셀렉션"/),
     at(/<MonthlyPicks/),

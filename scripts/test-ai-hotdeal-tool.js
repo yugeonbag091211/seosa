@@ -138,9 +138,9 @@ function deal(o) {
   {
     externalFeed = [
       deal({ title: '외부 검증 SSD 1TB', price: 64000, productId: 'external-verified',
-        source: 'ppomppu', status: 'VERIFIED_HOT', verificationStatus: 'STRONG_DEAL' }),
+        source: 'community', status: 'VERIFIED_HOT', verificationStatus: 'STRONG_DEAL' }),
       deal({ title: '[제보] 외부 커뮤니티 특가', price: 32000, productId: '',
-        source: 'ppomppu', status: 'COMMUNITY', verificationStatus: 'UNMATCHED', communityOnly: true,
+        source: 'community', status: 'COMMUNITY', verificationStatus: 'UNMATCHED', communityOnly: true,
         checkedAt: hoursAgo(2) })
     ];
     feed = [

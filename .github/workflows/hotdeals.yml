@@ -98,59 +98,6 @@ jobs:
           path: .day-cache/hotdeal-history.json.gz
           key: hotdeal-history-v1-${{ steps.kst.outputs.date }}
 
-      # External adapters only use verified official APIs/RSS/feeds.
-      # Defaults: every live source OFF, shadow ON. Turn on with repository variables:
-      #   EXTERNAL_HOTDEAL_PPOMPPU_ENABLED=1        뽐뿌 RSS (one GET per run)
-      #   EXTERNAL_HOTDEAL_SHADOW=0 + EXTERNAL_HOTDEAL_PUBLIC_SOURCES=ppomppu   save as exposure candidates
-      # A failure here must not fail the internal hot-deal job above.
-      - name: Collect external verified hot deals
-        continue-on-error: true
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          # Neon 전환 스위치 — 저장소 Variables 가 비어 있으면 지금처럼 Supabase (docs/migration/neon-cutover-env.md)
-          SEOSA_DB_BACKEND: ${{ vars.SEOSA_DB_BACKEND }}
-          SEOSA_NEON_EXPERIMENTAL: ${{ vars.SEOSA_NEON_EXPERIMENTAL }}
-          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-          # 외부 커뮤니티 글을 SEOSA 제휴 상품으로 안전하게 재탐색할 때만 쓴다.
-          # 기존 _coupang/제거된 제휴 모듈 리미터·캐시를 그대로 거치며 secret 값은 로그에 쓰지 않는다.
-          COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
-          COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
-          EXTERNAL_HOTDEAL_PPOMPPU_ENABLED: ${{ vars.EXTERNAL_HOTDEAL_PPOMPPU_ENABLED }}
-          EXTERNAL_HOTDEAL_SHADOW: ${{ vars.EXTERNAL_HOTDEAL_SHADOW }}
-          EXTERNAL_HOTDEAL_PUBLIC_SOURCES: ${{ vars.EXTERNAL_HOTDEAL_PUBLIC_SOURCES }}
-          EXTERNAL_HOTDEAL_AFFILIATE_LOOKUPS: ${{ vars.EXTERNAL_HOTDEAL_AFFILIATE_LOOKUPS }}
-          EXTERNAL_HOTDEAL_AFFILIATE_SEARCHES: ${{ vars.EXTERNAL_HOTDEAL_AFFILIATE_SEARCHES }}
-        run: |
-          node scripts/collect-external-hotdeals.js \
-            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }} \
-            2>&1 | tee /tmp/external-hotdeals.log
-          exit ${PIPESTATUS[0]}
-
-      # Fill existing photo-less community cards as a small, separate bounded pass.
-      # Uses the normal shared provider limiters; a failure cannot hide internal HOT.
-      # Cards whose stored photo no longer loads (제휴몰 search_img.php 404) are re-searched too.
-      # 12 cards × (쿠팡 ≤3 + 제휴몰 1). 제휴몰 stays at this process's default 3/min, 10 s gap,
-      # so with the price collector's 5/min the key never exceeds 8/min (official 10/min).
-      #
-      # ★ One backslash. In a `run: |` block `\\` is a literal backslash for bash: the
-      #   command ended there, dry_run=true still wrote, and `--dry-run` ran as its own command.
-      - name: Backfill existing community photos
-        continue-on-error: true
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          # Neon 전환 스위치 — 저장소 Variables 가 비어 있으면 지금처럼 Supabase (docs/migration/neon-cutover-env.md)
-          SEOSA_DB_BACKEND: ${{ vars.SEOSA_DB_BACKEND }}
-          SEOSA_NEON_EXPERIMENTAL: ${{ vars.SEOSA_NEON_EXPERIMENTAL }}
-          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-          COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
-          COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
-          EXTERNAL_IMAGE_BACKFILL_ROWS: '12'
-        run: |
-          node scripts/backfill-external-hotdeal-images.js \
-            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
-
       - name: Summary
         if: always()
         run: |
@@ -159,11 +106,3 @@ jobs:
           grep -E '"msg":"(grouped|evaluated|expired_ended|upserted|dry_run_no_write|failed)"' /tmp/hotdeals.log \
             | tail -8 >> $GITHUB_STEP_SUMMARY || echo '{"msg":"no log"}' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          if [ -f /tmp/external-hotdeals.log ]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "### External affiliate matching" >> $GITHUB_STEP_SUMMARY
-            echo '```text' >> $GITHUB_STEP_SUMMARY
-            grep -E '^(Source:|Mode:|Affiliate:)' /tmp/external-hotdeals.log \
-              | tail -6 >> $GITHUB_STEP_SUMMARY || echo "no external summary" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          fi

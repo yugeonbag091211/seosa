@@ -65,7 +65,7 @@ const DESTRUCTIVE = [
 const PROTECTED_TABLES = [
   'products', 'price_history', 'search_stats', 'monthly_curation',
   'payments', 'subscriptions', 'profiles', 'user_data', 'alerts',
-  'hotdeals', 'external_hotdeals'
+  'hotdeals'
 ];
 /** 지워도 되는 테이블 — 일회성/파생 데이터. */
 const EPHEMERAL_TABLES = [

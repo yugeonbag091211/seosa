@@ -129,15 +129,6 @@ const B = { title: '미스터빈 크라프트 드립백 봉투', lprice: 42000, 
   ok(t.opened.length === 1 && t.opened[0] === A.link && q.get('src') === 'ai' && q.get('pid') === A.productId && q.get('price') === '2500',
     '★ AI 카드 구매: 이동 1회 · src=ai · pid · price', { opened: t.opened, pings: affPings(t) });
 }
-{
-  const t = fresh();
-  const card = t.app.ExternalHot.cardHTML({ title: '외부 핫딜', sourceUrl: 'https://community.example/p/1', affiliateUrl: A.link, monetized: true, price: 2500, productId: A.productId, affiliateMall: '쿠팡', verified: true });
-  const m = card.match(/<a href="([^"]+)"[^>]*data-aff-track="hotdeal"[^>]*>제휴 상품 보기<\/a>/);
-  ok(!!m, '외부 핫딜 «제휴 상품 보기» 앵커가 계측 표시를 단다', card.slice(0, 200));
-  const a = elFromHtml(m ? m[0] : '<a>');
-  t.click(a);
-  ok(affPings(t).length === 1 && qs(affPings(t)[0]).get('src') === 'hotdeal', '★ 외부 핫딜 앵커: affiliate_click 1회 (이동은 앵커가 한다)', affPings(t));
-}
 
 /* ══════════════════════════════════════════════════════════════════ */
 section('3) 옵션 A/B 공유 캐시 — 가격·옵션·링크가 한 옵션 (Codex 재현)');
@@ -206,11 +197,10 @@ for (const [name, url, allow] of FORMS) {
     const raw = new FakeEl('div'); raw.setAttribute('data-act', 'mini-go'); raw.setAttribute('data-link', url); raw.setAttribute('data-vid', it.vendorItemId); t.click(raw);
     results.ai = { nav: t.opened.length > 0 && t.opened.every(u => u === url), count: t.opened.length };
   }
-  // 찜 · 비교 · 외부 핫딜 앵커 — href 를 그리는가
+  // 찜 · 비교 앵커 — href 를 그리는가
   {
     const t = fresh();
     results.wish = { shown: new RegExp('href="' + url.replace(/[.?*+^$()[\]{}|\\]/g, '\\$&').replace(/&/g, '&amp;')).test(t.app.Wish.itemHTML(it, 0)) };
-    results.external = { shown: /제휴 상품 보기/.test(t.app.ExternalHot.cardHTML({ title: 'x', sourceUrl: 'https://community.example/1', affiliateUrl: url, monetized: true, price: 1 })) };
     results.compareGate = { shown: !!t.app.Fmt.buyUrl(url, it) };
   }
   const want = allow;

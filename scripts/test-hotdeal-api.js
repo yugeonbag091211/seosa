@@ -438,107 +438,16 @@ function reset(rows, external) { db.hotdeals = rows || []; db.external_hotdeals 
     eq(r.status, 405, 'GET 이외는 405');
   }
 
-  section('14) External Radar — 별도 view · 공개 스위치 · shadow 행 차단 · 내부 목록 불변');
-  const externalRow = over => Object.assign({
-    id: 81, source: 'fmkorea', source_post_id: 'post-81', source_url: 'https://community.example/81',
-    title: '외부 검증 상품', price: 29900, original_price: 39900, mall: '쿠팡',
-    product_url: 'https://shop.example/81', image_url: 'https://img.example/81.jpg',
-    posted_at: iso(1), matched_product_id: 'p81', match_confidence: 0.97, deal_score: 91,
-    verification_status: 'STRONG_DEAL', price_vs_30d_avg: 23, price_vs_90d_low: -2,
-    average_30d: 38800, low_90d: 30500, previous_price: 39000,
-    history_observation_count: 18, history_last_observed_at: '2026-09-12', source_count: 2,
-    sources: ['fmkorea', 'ppomppu'], metadata: {
-      matchReason: '모델번호 일치',
-      affiliateUrl: 'https://link.coupang.com/a/external81',
-      affiliateMall: '쿠팡',
-      affiliatePrice: 29900,
-      affiliateConfidence: 0.97,
-      affiliateMatchReason: '브랜드 + 모델번호 일치',
-      imageReference: false
-    },
-    verification_reasons: ['HIGH_MATCH_CONFIDENCE', 'BELOW_30D_AVG'],
-    last_verified_at: iso(0), is_primary: true, is_exposed: true
-  }, over || {});
-  const savedPublic = process.env.EXTERNAL_HOTDEAL_PUBLIC;
-  delete process.env.EXTERNAL_HOTDEAL_PUBLIC;
-  reset([deal({ source: 'internal-history', hot_score: 95 })], [externalRow()]);
+  section('14) 커뮤니티(외부) 핫딜 제거 — 구버전 앱용 view=external 은 빈 목록');
+  reset([deal({ source: 'internal-history', hot_score: 95 })]);
   {
-    const on = await call({ view: 'external' });
-    eq(on.body.items.length, 1, '외부 피드는 기본 ON');
-    eq(on.body.externalEnabled, true, 'externalEnabled=true');
-  }
-  process.env.EXTERNAL_HOTDEAL_PUBLIC = '0';
-  {
-    const off = await call({ view: 'external' });
-    eq(off.body.items.length, 0, '명시적 kill switch=0 이면 외부 카드 0');
-    eq(off.body.externalEnabled, false, 'kill switch에서 externalEnabled=false');
-  }
-  process.env.EXTERNAL_HOTDEAL_PUBLIC = '1';
-  {
+    const r = await call({ view: 'external' });
+    eq(r.status, 200, 'view=external 은 200');
+    eq(r.body.items.length, 0, '항목은 비어 있다');
+    eq(r.body.externalEnabled, false, 'externalEnabled=false');
     const base = await call({});
-    ok(base.body.items.every(it => it.source === 'internal-history'), '기본 목록에는 외부 카드를 섞지 않는다');
-    eq(base.body.externalPending, undefined, '기본 목록 응답 모양은 main 과 같다');
+    eq(base.body.items.length, 1, '내부 목록은 그대로');
   }
-  {
-    const r = await call({ view: 'external', source: 'fmkorea', minScore: '90' });
-    eq(r.body.items.length, 1, '외부 source + minScore 필터');
-    const it = r.body.items[0];
-    eq(it.source, 'fmkorea', 'source');
-    eq(it.sourceUrl, 'https://community.example/81', '원문 URL');
-    eq(it.productUrl, 'https://link.coupang.com/a/external81', '상품 URL은 검증된 제휴 링크만 노출');
-    eq(it.affiliateUrl, 'https://link.coupang.com/a/external81', 'affiliateUrl');
-    eq(it.monetized, true, '제휴 경로가 있으면 monetized=true');
-    eq(it.dealScore, 91, 'deal score');
-    eq(it.matchConfidence, 0.97, 'match confidence');
-    eq(it.priceVs30dAvg, 23, '30일 평균 대비');
-    eq(it.priceVs90dLow, -2, '90일 최저가 비교');
-    eq(it.productId, 'p81', 'SEOSA matched product id');
-    eq(it.sourceCount, 2, '중복 source 수');
-    eq(it.verified, true, '검증 통과 카드는 verified=true');
-    eq(it.communityOnly, false, '검증 통과 카드는 communityOnly=false');
-    eq(it.imageReference, false, '정확 매칭 이미지는 참고 이미지가 아니다');
-    ok(it.verificationReasons.indexOf('BELOW_30D_AVG') > -1, 'verification reasons 는 API 에 남는다');
-    eq((await call({ view: 'external', source: 'fmkorea', minScore: '99' })).body.items.length, 0, 'minScore 미달 검증 카드는 커뮤니티 카드로 강등하지 않는다');
-  }
-  {
-    reset([], [externalRow({ id: 82, source_post_id: 'post-82', is_exposed: false, verification_status: 'UNMATCHED',
-        deal_score: 0, matched_product_id: null, match_confidence: 0.12, image_url: 'https://img.example/ref82.jpg',
-        metadata: { matchReason: '후보 없음', imageReference: true } }),
-      externalRow({ id: 83, source_post_id: 'post-83', posted_at: iso(100), is_exposed: false,
-        verification_status: 'UNMATCHED', deal_score: 0, matched_product_id: null, match_confidence: 0.1,
-        metadata: { matchReason: '후보 없음' } })]);
-    const community = await call({ view: 'external' });
-    eq(community.body.items.length, 1, '최근 shadow/unmatched 글은 커뮤니티 카드로 노출하고 오래된 글은 제외');
-    eq(community.body.items[0].communityOnly, true, '커뮤니티 카드는 communityOnly=true');
-    eq(community.body.items[0].verified, false, '커뮤니티 카드는 verified=false');
-    eq(community.body.items[0].dealScore, null, '검증 전 카드에 점수를 만들지 않는다');
-    eq(community.body.items[0].productId, '', '검증 전 카드에 SEOSA 상품 id를 만들지 않는다');
-    eq(community.body.items[0].productUrl, '', '제휴 매칭이 없으면 일반 상품 URL을 구매 링크로 노출하지 않는다');
-    eq(community.body.items[0].monetized, false, '제휴 매칭이 없으면 monetized=false');
-    eq(community.body.items[0].image, 'https://img.example/ref82.jpg', '커뮤니티 카드에 참고 상품 사진 노출');
-    eq(community.body.items[0].imageReference, true, '참고 이미지 상태를 API가 보존');
-  }
-  {
-    // 회귀: 예전 병합은 limit 로 잘라 내부 항목을 커서 밖으로 흘렸다.
-    reset([1, 2, 3, 4, 5].map(n => deal({ hot_score: 80 + n, title: `내부 상품 ${n}`, group_key: `g${n}` })), [externalRow()]);
-    const page = await call({ limit: '5' });
-    eq(page.body.items.length, 5, '내부 5건이 외부 카드에 밀려 잘리지 않는다');
-    eq(page.body.nextCursor, 5, '커서는 DB 에서 읽은 행 수 그대로');
-  }
-  {
-    // 전수 감사(PR #32) 규칙: DB 일시 장애는 «마이그레이션 전» 이 아니다.
-    reset([], [externalRow()]);
-    tableErrors.external_hotdeals = { code: 'PGRST002', message: 'Could not query the database for the schema cache. Retrying.' };
-    const down = await call({ view: 'external' });
-    eq(down.status, 500, '외부 view: DB 일시 장애는 5xx — 200 pending 으로 숨기지 않는다');
-    tableErrors.external_hotdeals = { code: 'PGRST205', message: "Could not find the table 'public.external_hotdeals' in the schema cache" };
-    const missing = await call({ view: 'external' });
-    eq(missing.status, 200, '외부 view: 표가 정말 없으면 200');
-    eq(missing.body.externalPending, true, '외부 view: 표 없음은 externalPending=true');
-    tableErrors = {};
-  }
-  if (savedPublic === undefined) delete process.env.EXTERNAL_HOTDEAL_PUBLIC;
-  else process.env.EXTERNAL_HOTDEAL_PUBLIC = savedPublic;
 
   /* ───────────────────────────────────────────────────────────────
    * 2026-09-20 감사 — 만료된 딜은 목록에 오르지 않는다.
