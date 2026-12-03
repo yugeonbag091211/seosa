@@ -23,7 +23,7 @@ const ROOT = path.resolve(__dirname, '..');
 process.env.AUTH_SECRET = 'test-secret-release';
 process.env.TOSS_SECRET_KEY = 'test_sk_FAKE_FOR_TESTS_ONLY';
 process.env.TOSS_CLIENT_KEY = 'test_ck_FAKE_FOR_TESTS_ONLY';
-process.env.OPENROUTER_API_KEY = 'test-openrouter-key';
+require('./_openai-stub').install();
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SECRET_KEY;
 

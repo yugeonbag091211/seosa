@@ -1,126 +1,93 @@
 #!/usr/bin/env node
 'use strict';
 // All provider responses are simulated. No external API calls.
+// 2026-12-03: LLM 은 OpenAI 하나 — 예비 모델 없이 실패는 실패로 끝나야 한다.
 const assert = require('node:assert/strict');
+process.env.OPENAI_API_KEY = 'sk-test-redteam';
+process.env.OPENAI_MODEL = 'gpt-6-luna';
+delete process.env.OPENAI_FAILURE_COOLDOWN_MS;
+process.env.AI_CACHE_TTL_MS = '300000';
 const llm = require('../api/_llm');
 const rate = require('../api/_ratelimit');
 const oldFetch = global.fetch;
 const oldWarn = console.warn;
 console.warn = () => {};
-process.env.GEMINI_API_KEY = 'test-gemini';
-process.env.GROQ_API_KEY = 'test-groq';
-process.env.OPENROUTER_API_KEY = 'test-openrouter';
-process.env.OPENROUTER_MODELS = 'test/one:free,test/two:free';
-process.env.AI_CACHE_TTL_MS = '300000';
 let passes = 0;
 const calls = [];
-const modes = { gemini: 'ok', groq: 'ok', openrouter: 'ok' };
+let mode = 'ok';
 let active = 0, peak = 0;
-function provider(url) {
-  if (url.includes('generativelanguage')) return 'gemini';
-  if (url.includes('groq.com')) return 'groq';
-  if (url.includes('openrouter.ai')) return 'openrouter';
-  throw new Error(`unexpected fetch: ${url}`);
-}
-function response(p, mode) {
-  const status = typeof mode === 'number' ? mode : mode && mode.status;
-  if (status) return { ok: false, status, headers: { get: () => mode.retryAfter || '' },
-    text: async () => '{"error":"offline"}' };
-  if (mode === 'malformed') return { ok: true, status: 200, json: async () => { throw Error('bad json'); } };
-  if (mode === 'body-hang') return { ok: true, status: 200, json: () => new Promise(() => {}) };
-  const body = mode === 'empty' || mode === 'error-shaped' ? {} : p === 'gemini'
-    ? { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'ok' }] } }] }
-    : { choices: [{ finish_reason: 'stop', message: { content: 'ok' } }] };
+function response(m) {
+  const status = typeof m === 'number' ? m : m && m.status;
+  if (status) return { ok: false, status, headers: { get: () => m.retryAfter || '' },
+    text: async () => '{"error":"offline"}', json: async () => ({ error: 'offline' }) };
+  if (m === 'malformed') return { ok: true, status: 200, json: async () => { throw Error('bad json'); } };
+  if (m === 'body-hang') return { ok: true, status: 200, json: () => new Promise(() => {}) };
+  const body = m === 'empty' || m === 'error-shaped' ? {}
+    : { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] };
   return { ok: true, status: 200, json: async () => body };
 }
 global.fetch = async (url, options) => {
-  const p = provider(String(url));
+  if (String(url) !== 'https://api.openai.com/v1/responses') throw new Error(`unexpected fetch: ${url}`);
   const body = JSON.parse(options.body);
-  calls.push({ provider: p, model: body.model || p });
+  calls.push({ provider: 'openai', model: body.model });
   active++; peak = Math.max(active, peak);
   try {
-    const mode = modes[p];
     if (mode === 'network' || mode === 'reset') throw Error(mode);
     if (mode === 'fetch-hang') return await new Promise(() => {});
     if (mode === 'slow') await new Promise(resolve => setTimeout(resolve, 25));
-    return response(p, mode);
+    return response(mode);
   } finally { active--; }
 };
 const ask = (id = 'same', extra = {}) => llm.chat({ role: 'answer',
   messages: [{ role: 'user', content: id }], maxTokens: 50, temperature: 0,
   perCallMs: 1000, budgetMs: 5000, ...extra });
-function reset(g = 'ok', q = 'ok', o = 'ok') {
-  llm._internal._reset(); calls.length = 0; active = 0; peak = 0;
-  modes.gemini = g; modes.groq = q; modes.openrouter = o;
+function reset(m = 'ok') {
+  llm._internal._reset(); calls.length = 0; active = 0; peak = 0; mode = m;
 }
 function check(label, condition) {
   assert.ok(condition, label); passes++;
   console.log(`PASS ${label}`);
 }
 async function run() {
-  for (const p of ['gemini', 'groq', 'openrouter']) {
-    for (const mode of ['ok', 'empty', 'malformed', 'error-shaped', 400, 401, 402, 403,
-      404, 408, 429, 500, 502, 503, 504, 'network', 'reset']) {
-      reset(p === 'gemini' ? mode : 429, p === 'groq' ? mode : 429,
-        p === 'openrouter' ? mode : 429);
-      const r = await ask(`${p}-${mode}`);
-      check(`${p} ${mode} terminates`, typeof r.ok === 'boolean' && calls.length <= 4);
-    }
+  for (const m of ['ok', 'empty', 'malformed', 'error-shaped', 400, 401, 402, 403,
+    404, 408, 429, 500, 502, 503, 504, 'network', 'reset']) {
+    reset(m);
+    const r = await ask(`openai-${m}`);
+    check(`openai ${m} terminates`, typeof r.ok === 'boolean' && calls.length === 1
+      && (m === 'ok' ? r.ok : !r.ok && r.text === ''));
+    check(`openai ${m}: no other provider`, calls.every(c => c.provider === 'openai'));
   }
-  for (const [g, q, o, want] of [
-    [429, 'ok', 'ok', 'groq'], [500, 429, 'ok', 'openrouter'],
-    [402, 402, 'ok', 'openrouter'], [401, 401, 401, 'none'],
-    [402, 402, 402, 'none'], [429, 429, 429, 'none'],
-    [500, 500, 500, 'none']]) {
-    reset(g, q, o);
-    const r = await ask(`combo-${g}-${q}-${o}`);
-    check(`combo ${g}/${q}/${o}`, want === 'none' ? !r.ok : r.provider === want);
-    check('no repeat model within request', new Set(calls.map(c => `${c.provider}:${c.model}`)).size === calls.length);
-  }
-  reset(429, 'ok', 'ok');
-  await ask('cool-a'); calls.length = 0;
-  await ask('cool-b');
-  check('Gemini 429 cooldown persists', !calls.some(c => c.provider === 'gemini'));
-  reset(401, 'ok', 'ok');
-  await ask('auth-a'); calls.length = 0;
-  await ask('auth-b');
-  check('provider auth cooldown persists', !calls.some(c => c.provider === 'gemini'));
-  reset(404, 404, 404);
-  await ask('dead-a'); calls.length = 0;
-  await ask('dead-b');
-  check('all 404 models skipped on next request', calls.length === 0);
-  for (const raw of ['1', '10', '60', '600', '3600', '999999999', '-1', 'NaN', 'invalid date']) {
-    reset(429, 429, { status: 429, retryAfter: raw });
-    await ask(`retry-${raw}`);
-    const until = Math.max(...llm._internal.state.providerDead.values());
-    check(`Retry-After ${raw} bounded`, until - Date.now() <= 30 * 60 * 1000);
+  for (const [m, label] of [[429, 'quota'], [401, 'auth'], [500, 'server']]) {
+    reset(m);
+    await ask(`cool-${m}-a`); calls.length = 0;
+    const r = await ask(`cool-${m}-b`);
+    check(`${label} cooldown persists`, calls.length === 0 && !r.ok && r.reason === 'cooldown');
   }
   for (const n of [10, 50, 100, 200]) {
-    reset('slow', 'ok', 'ok');
+    reset('slow');
     const result = await Promise.all(Array.from({ length: n }, () => ask(`identical-${n}`)));
     check(`identical ${n}: one upstream`, calls.length === 1 && result.every(r => r.ok));
     console.log(`METRIC identical_${n}_calls=${calls.length}`);
   }
-  reset('slow', 'slow', 'slow');
+  reset('slow');
   await Promise.all(Array.from({ length: 100 }, (_, i) => ask(`unique-${i}`)));
-  check('100 unique: provider/model cap', llm.stats().providerInflight === 0 && calls.length <= 8);
+  check('100 unique: inflight cap', peak <= 2 && llm.stats().openAI.inflight === 0 && calls.length <= 100);
   console.log(`METRIC unique_100_calls=${calls.length} peak=${peak}`);
-  reset(429, 429, 429);
+  reset(429);
   const storm = await Promise.all(Array.from({ length: 100 }, (_, i) => ask(`storm-${i}`)));
-  check('100-user 429 storm terminates', storm.every(r => !r.ok) && calls.length <= 8);
+  check('100-user 429 storm terminates', storm.every(r => !r.ok) && calls.length <= 2);
   console.log(`METRIC all_429_calls=${calls.length}`);
   calls.length = 0;
   await ask('after-storm');
   check('429 cooldown prevents next wave', calls.length === 0);
-  reset('body-hang', 'ok', 'ok');
+  reset('body-hang');
   const started = Date.now();
   const timed = await ask('body-hang', { budgetMs: 5000 });
-  check('body hang times out and falls back', timed.ok && timed.provider === 'groq' && Date.now() - started < 2500);
-  check('body hang releases provider slot', llm.stats().providerInflight === 0);
-  reset('fetch-hang', 'fetch-hang', 'fetch-hang');
+  check('body hang times out without fallback', !timed.ok && timed.reason === 'timeout' && Date.now() - started < 2500);
+  check('body hang releases slot', llm.stats().openAI.inflight === 0);
+  reset('fetch-hang');
   const allTimed = await ask('all-timeout', { budgetMs: 9000 });
-  check('all-provider timeout terminates', !allTimed.ok && llm.stats().providerInflight === 0
-    && calls.some(c => c.provider === 'openrouter'));
+  check('fetch hang terminates', !allTimed.ok && llm.stats().openAI.inflight === 0 && calls.length === 1);
   for (let i = 0; i < 10000; i++) {
     rate.check({ headers: { 'x-forwarded-for': `198.51.100.${i}` } },
       { name: 'redteam-memory', limit: 30, windowMs: 60000 });

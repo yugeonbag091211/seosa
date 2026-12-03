@@ -5,9 +5,7 @@
 const assert = require('assert');
 const Module = require('module');
 
-process.env.OPENROUTER_API_KEY = 'offline-routing-test';
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
+require('./_openai-stub').install();
 
 const http = require('../api/_http');
 http.applyCors = () => true;

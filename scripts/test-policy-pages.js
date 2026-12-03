@@ -7,7 +7,7 @@
  * 정책 문서는 코드가 바뀌면 조용히 거짓이 된다. 그래서 문구 하나하나가 아니라
  * «코드에 있는 사실이 문서에 빠지지 않았는가 / 문서가 코드에 없는 것을 약속하지
  * 않았는가» 를 코드에서 직접 읽어 대조한다.
- *   · AI 모델 제공사 (api/ 전체에서 찾은 호스트 — _llm.js · _llm-free.js · _openai-provider.js 로
+ *   · AI 모델 제공사 (api/ 전체에서 찾은 호스트 — _llm.js · _openai-provider.js 로
  *     나뉘어도 빠지지 않게) · 메일 발송 (api/_channel/email.js)
  *   · Google Analytics (index.html 의 gtag) · 결제 (api/_toss.js)
  *   · 계정 삭제 대상 표 (api/_account.js USER_TABLES) 와 보관 표(payments)
@@ -88,7 +88,7 @@ const igHandles = [privacyHtml, termsHtml, supportHtml].map(h => (h.match(/insta
 check(igHandles.every(h => h === 'seosashop'), '정책·고객지원 문서의 Instagram 이 공식 계정(@seosashop)으로 같다', igHandles.join(' / '));
 
 // ── 3. 코드에 있는 처리 → 문서에 있다 ─────────────────────────────────
-// AI 호출은 여러 파일로 나뉘어 있다(main: _llm.js 라우터 + _llm-free.js + _openai-provider.js).
+// AI 호출은 여러 파일로 나뉘어 있다(main: _llm.js + _openai-provider.js).
 // 한 파일만 읽으면 호스트가 옮겨간 순간 검사가 조용히 건너뛰어진다 — api/ 전체에서 찾는다.
 function apiSources(dir = path.join(ROOT, 'api'), out = []) {
   for (const name of fs.readdirSync(dir)) {

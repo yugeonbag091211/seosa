@@ -1,15 +1,13 @@
 'use strict';
 
 /*
- * SEOSA LLM entrypoint.
+ * SEOSA LLM entrypoint — OpenAI 전용.
  *
- * Production now prefers the owner's direct OpenAI API credit.  The previous
- * zero-cost router is preserved intact in _llm-free.js and remains the fallback
- * for quota/rate/auth/provider failures.  Keeping the old router intact makes
- * this change easy to audit and keeps every existing free-provider safeguard.
+ * 2026-12-03 무료 AI 예비 사슬을 뺐다. OpenAI 가 없거나
+ * 실패하면 { ok:false } 를 돌려주고, 호출부(ai.js 등)는 원래 하던 대로 정해진
+ * (결정론) 답변으로 넘어간다.
  */
 const crypto = require('crypto');
-const free = require('./_llm-free');
 const openai = require('./_openai-provider');
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -21,7 +19,14 @@ const OPENAI_MAX_INFLIGHT = 2;
 const OPENAI_ATTEMPT_MS = 12000;
 const OPENAI_AUTH_COOLDOWN_MS = 10 * 60 * 1000;
 const OPENAI_QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
-const OPENAI_FAILURE_COOLDOWN_MS = 60 * 1000;
+const DEFAULT_FAILURE_COOLDOWN_MS = 60 * 1000;
+// 일시 장애(5xx·빈 응답·네트워크) 뒤 쉬는 시간. 오프라인 테스트는 0 으로 둔다(scripts/_openai-stub.js).
+function failureCooldownMs() {
+  const n = Number(process.env.OPENAI_FAILURE_COOLDOWN_MS);
+  return Number.isFinite(n) && n >= 0 && process.env.OPENAI_FAILURE_COOLDOWN_MS !== '' ? n : DEFAULT_FAILURE_COOLDOWN_MS;
+}
+/** 남은 예산이 이보다 적으면 시도하지 않는다 (ai.js 가 budget 계산에 쓴다). */
+const MIN_ATTEMPT_MS = 2500;
 
 /* Standard short-context rates, USD / 1M tokens.  Unknown models stay null. */
 const OPENAI_PRICES_USD_PER_1M = Object.freeze({
@@ -96,9 +101,9 @@ function estimateOpenAICostUsd(model, usage) {
 function classifyStatus(status) {
   if (status === 401 || status === 403) return { reason: 'auth', cooldown: OPENAI_AUTH_COOLDOWN_MS };
   if (status === 402 || status === 429) return { reason: 'quota', cooldown: OPENAI_QUOTA_COOLDOWN_MS };
-  if (status >= 500) return { reason: 'server', cooldown: OPENAI_FAILURE_COOLDOWN_MS };
-  if (status === 400 || status === 404) return { reason: 'request', cooldown: OPENAI_FAILURE_COOLDOWN_MS };
-  return { reason: 'http', cooldown: OPENAI_FAILURE_COOLDOWN_MS };
+  if (status >= 500) return { reason: 'server', cooldown: failureCooldownMs() };
+  if (status === 400 || status === 404) return { reason: 'request', cooldown: failureCooldownMs() };
+  return { reason: 'http', cooldown: failureCooldownMs() };
 }
 
 function setCooldown(reason, ms) {
@@ -166,7 +171,7 @@ async function attemptOpenAI(opts, timeoutMs) {
     const parsed = openai.parse(data);
     if (!parsed.text || !String(parsed.text).trim()) {
       state.failures++;
-      setCooldown('empty', OPENAI_FAILURE_COOLDOWN_MS);
+      setCooldown('empty', failureCooldownMs());
       return { ok: false, reason: 'empty', model };
     }
 
@@ -191,7 +196,7 @@ async function attemptOpenAI(opts, timeoutMs) {
   } catch (e) {
     state.failures++;
     const reason = e && e.name === 'AbortError' ? 'timeout' : 'network';
-    setCooldown(reason, OPENAI_FAILURE_COOLDOWN_MS);
+    setCooldown(reason, failureCooldownMs());
     console.warn(`[llm] openai/${model} ${reason}`);
     return { ok: false, reason, model };
   } finally {
@@ -202,11 +207,11 @@ async function attemptOpenAI(opts, timeoutMs) {
 
 async function chatOnce(opts) {
   const o = opts || {};
-  if (!enabled()) return free.chat(o);
+  if (!enabled()) return failure('nokey');
 
   const role = o.role === 'classify' ? 'classify' : 'answer';
   const messages = Array.isArray(o.messages) ? o.messages : [];
-  if (!messages.length) return free.chat(o);
+  if (!messages.length) return failure('empty');
 
   const maxTokens = Math.max(1, Number(o.maxTokens) || 900);
   const temperature = Number.isFinite(Number(o.temperature)) ? Number(o.temperature) : 0.2;
@@ -253,19 +258,16 @@ async function chatOnce(opts) {
     };
   }
 
-  // Direct OpenAI failed or is cooling down.  Preserve SEOSA availability by
-  // falling through to the existing free Gemini/Groq/OpenRouter chain.
-  const elapsed = Date.now() - startedAt;
-  const fallbackBudget = Math.max(1000, budgetMs - elapsed);
-  const fallback = await free.chat(Object.assign({}, o, { budgetMs: fallbackBudget }));
-  if (fallback && Array.isArray(fallback.tried)) {
-    fallback.tried.unshift({ provider: 'openai', model: r.model || model, reason: r.reason || 'provider' });
-  }
-  return fallback;
+  // OpenAI 실패·쿨다운 — 예비 모델 없이 실패를 그대로 돌려준다.
+  return failure(r.reason || 'provider', [{ provider: 'openai', model: r.model || model, reason: r.reason || 'provider' }]);
+}
+
+function failure(reason, tried) {
+  return { ok: false, text: '', finish: '', model: '', provider: 'openai', reason, tried: tried || [] };
 }
 
 async function chat(opts) {
-  if (!enabled()) return free.chat(opts);
+  if (!enabled()) return failure('nokey');
   const o = opts || {};
   const messages = Array.isArray(o.messages) ? o.messages : [];
   const ttl = cacheTtl();
@@ -300,7 +302,6 @@ async function chat(opts) {
 }
 
 function reset() {
-  if (free._internal && typeof free._internal._reset === 'function') free._internal._reset();
   state.attempts = 0;
   state.successes = 0;
   state.failures = 0;
@@ -317,20 +318,17 @@ function reset() {
 }
 
 function stats() {
-  const base = free.stats();
-  const attempts = state.attempts;
-  return Object.assign({}, base, {
-    zeroCost: base.zeroCost && attempts === 0,
+  return {
     allowPaid: allowPaid(),
-    calls: Number(base.calls || 0) + attempts,
-    paidCalls: Number(base.paidCalls || 0) + attempts,
-    failures: Number(base.failures || 0) + state.failures,
-    cacheHits: Number(base.cacheHits || 0) + state.cacheHits,
-    coalesced: Number(base.coalesced || 0) + state.coalesced,
-    inputTokens: Number(base.inputTokens || 0) + state.inTok,
-    outputTokens: Number(base.outputTokens || 0) + state.outTok,
-    estimatedCostUsd: Math.round((Number(base.estimatedCostUsd || 0) + state.costUsd) * 1e6) / 1e6,
-    primaryProvider: enabled() ? 'openai' : 'free-router',
+    calls: state.attempts,
+    paidCalls: state.attempts,
+    failures: state.failures,
+    cacheHits: state.cacheHits,
+    coalesced: state.coalesced,
+    inputTokens: state.inTok,
+    outputTokens: state.outTok,
+    estimatedCostUsd: Math.round(state.costUsd * 1e6) / 1e6,
+    primaryProvider: 'openai',
     openAI: {
       enabled: enabled(),
       model: openai.modelFromEnv(),
@@ -343,10 +341,10 @@ function stats() {
       cooldownReason: state.cooldownUntil > Date.now() ? state.cooldownReason : '',
       estimatedCostUsd: Math.round(state.costUsd * 1e6) / 1e6
     }
-  });
+  };
 }
 
-const exportedInternal = Object.assign({}, free._internal || {}, {
+const exportedInternal = Object.assign({}, {
   _reset: reset,
   attemptOpenAI,
   openAIState: state,
@@ -354,8 +352,9 @@ const exportedInternal = Object.assign({}, free._internal || {}, {
   estimateOpenAICostUsd
 });
 
-module.exports = Object.assign({}, free, {
+module.exports = Object.assign({}, {
   chat,
+  MIN_ATTEMPT_MS,
   allowPaid,
   stats,
   DEFAULT_OPENAI_MODEL: openai.DEFAULT_MODEL,

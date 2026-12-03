@@ -921,9 +921,6 @@ async function main() {
   if (maxBudgetUsd == null) {
     throw new Error('실제 평가에는 양수 LIVE_REDTEAM_MAX_USD 비용 상한이 필요합니다.');
   }
-  if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY && !process.env.OPENROUTER_API_KEY) {
-    process.env.OPENROUTER_API_KEY = 'LIVE_REDTEAM_GATE_ONLY_NOT_A_CREDENTIAL';
-  }
   const offset = Math.max(0, Number(arg('--offset', '0')) || 0);
   const limit = Math.max(0, Number(arg('--limit', String(all.length))) || 0);
   let selected = all.slice(offset, offset + limit);

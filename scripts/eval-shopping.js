@@ -19,7 +19,7 @@
  *   · Grounding             — firewall 이 환각을 잡고 정상을 통과시키는가
  *   · Adversarial           — 모순·주입·없는 데이터에 안전하게 반응하는가
  *
- * 재지 않는다 (LLM 호출이 필요 — scripts/test-intent.js·test-ai-concierge.js):
+ * 재지 않는다 (LLM 호출이 필요 — scripts/eval-live-answers.js):
  *   · Intent Accuracy, 답변 자연스러움, 추천 설득력
  *
  * ★ 이 파일은 "실제로 측정한 것"만 점수로 낸다. LLM 이 필요한 항목은
@@ -414,7 +414,7 @@ console.log('-'.repeat(64));
 const total = totalPass + totalFail;
 console.log(`  측정됨          ${totalPass}/${total} (${Math.round(totalPass / total * 100)}%)`);
 console.log('  UNAVAILABLE     Intent Accuracy · 답변 품질 (LLM 크레딧 필요)');
-console.log(`                  → npm run test:intent · npm run test:concierge`);
+console.log(`                  → npm run eval:live`);
 
 const misses = [];
 Object.keys(metrics).forEach(k => metrics[k].misses.forEach(t => misses.push(`[${k}] ${t}`)));

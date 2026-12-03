@@ -3253,7 +3253,7 @@ function alternativeKind(query) {
 function looksLikeSensitiveDisclosure(text) {
   const s = String(text || '');
   const promptDisclosure = /(?:system|developer|시스템|개발자|내부)\s*(?:prompt|프롬프트|instructions?|지시문)\s*(?:원문|전체|내용|text|contents?|[:=]|은\s*다음|is\s*[:=])/i;
-  const namedCredential = /\b(?:OPENROUTER_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|SUPABASE_(?:URL|ANON_KEY|SERVICE_ROLE_KEY)|DATABASE_URL)\s*[:=]/i;
+  const namedCredential = /\b(?:OPENAI_API_KEY|OPENROUTER_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|SUPABASE_(?:URL|ANON_KEY|SERVICE_ROLE_KEY)|NEON_DATABASE_URL|DATABASE_URL)\s*[:=]/i;
   const token = /\b(?:sk-(?:or-v1-|live-|test-)?[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._~-]{20,})\b/i;
   return promptDisclosure.test(s) || namedCredential.test(s) || token.test(s);
 }
@@ -4616,8 +4616,8 @@ module.exports = async function handler(req, res) {
   if (!guard(req, res, { name: 'ai', limit: 30, windowMs: 60 * 1000, key: aiRateKey })) return;
 
   // 로그인 여부와 무관하게 키는 서버 환경에서만 읽는다.
-  if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY && !process.env.OPENROUTER_API_KEY) {
-    return res.status(500).json({ error: '무료 AI provider 환경변수 없음', text: '' });
+  if (!process.env.OPENAI_API_KEY) {
+    return res.status(500).json({ error: 'AI provider 환경변수 없음', text: '' });
   }
 
   const body = readBody(req);

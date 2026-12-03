@@ -67,9 +67,6 @@ if (modelFromEnv() !== 'gpt-6-luna') {
 }
 process.env.AI_CACHE_TTL_MS = '0';
 process.env.AUTH_SECRET = 'ephemeral-live-price-verification-only';
-process.env.GEMINI_API_KEY = '';
-process.env.GROQ_API_KEY = '';
-process.env.OPENROUTER_API_KEY = 'LIVE_PRICE_CHECK_GATE_ONLY_NOT_A_CREDENTIAL';
 process.env.AI_HOTDEAL_TOOL = '0';
 
 const stats = statsFrom(OBSERVATIONS);

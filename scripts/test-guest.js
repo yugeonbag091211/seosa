@@ -21,11 +21,10 @@ const fs = require('fs');
 const Module = require('module');
 
 process.env.AUTH_SECRET = 'test-secret-guest';
-// 무료 fallback 게스트 경로를 격리한다. 유료 primary는 test-openai-primary가 검증한다.
-delete process.env.OPENAI_API_KEY;
-process.env.OPENROUTER_API_KEY = 'test-openrouter-secret-never-expose';
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
+// LLM 은 OpenAI 하나(2026-12-03). 가짜 fetch(chat/completions 모양)에 OpenAI 호출을 잇는다.
+process.env.OPENAI_API_KEY = 'sk-test-openai-secret-never-expose';
+process.env.OPENAI_MODEL = 'gpt-6-luna';
+require('./_openai-stub').install();
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SECRET_KEY;
 
@@ -214,15 +213,15 @@ function fixtureStats() {
   /* ══════════════════════════════════════════════════════════
      ② 게스트 핸들러
      ══════════════════════════════════════════════════════════ */
-  section('4. 게스트 — 토큰 없음 → 무료 LLM + 카드');
+  section('4. 게스트 — 토큰 없음 → LLM + 카드');
   {
     stub.searchItems = fixtureItems(); stub.searchMode = 'ok'; stub.stats = fixtureStats(); stub.searchCalls = 0; fetchCalls = 0; reserveCalls = 0;
     const r = await call({ question: '5만원 이하 통화 되는 무선 이어폰 추천해줘', contextProducts: [], chatHistory: [], view: { source: 'none' } });
     ok(r.status === 200, '200', String(r.status));
     ok(r.body.guest === true, 'guest:true');
     ok(!r.body.needsAuthForFull, '로그인을 강제하지 않는다');
-    ok(fetchCalls > 0, '★ 게스트도 OpenRouter 무료 LLM 호출', String(fetchCalls));
-    ok(calledModels.every(m => /:free$/.test(String(m))), '★ 게스트 요청은 :free 모델만 호출', calledModels.join(','));
+    ok(fetchCalls > 0, '★ 게스트도 LLM 호출', String(fetchCalls));
+    ok(calledModels.every(m => String(m) === 'gpt-6-luna'), '★ 게스트 요청은 설정된 OpenAI 모델만 호출', calledModels.join(','));
     ok(reserveCalls === 0, '★ 쿼터 예약 0회', String(reserveCalls));
     ok(stub.searchCalls === 1, '검색은 1회 돈다', String(stub.searchCalls));
     // 2026-10-22 레드팀 BUG-01: 예산(5만원 이하)을 넘는 289,000원 상품은 카드로 나가지 않는다 — 예산 안 2장.
@@ -306,21 +305,21 @@ function fixtureStats() {
     stub.catalog = [];
   }
 
-  section('7-1. 무료 모델 전체 실패 → 게스트 deterministic fallback');
+  section('7-1. LLM 실패 → 게스트 deterministic fallback');
   {
     failModels = true; calledModels.length = 0;
     stub.searchItems = fixtureItems(); stub.searchMode = 'ok'; stub.stats = fixtureStats();
     const r = await call({ question: '5만원 이하 무선 이어폰 추천해줘', contextProducts: [], chatHistory: [] });
     failModels = false;
     ok(r.status === 200 && r.body.guest === true && r.body.degraded === true, '게스트 fallback 정상 응답');
-    ok(calledModels.length > 0 && calledModels.every(m => /:free$/.test(String(m))), '실패 체인도 :free 만 시도');
+    ok(calledModels.length === 1 && calledModels[0] === 'gpt-6-luna', '실패해도 예비 모델 없이 OpenAI 1회만 시도', calledModels.join(','));
     ok(Array.isArray(r.body.items) && r.body.items.length > 0, 'fallback 상품 카드 유지');
     const serialized = JSON.stringify(r.body);
-    ok(!serialized.includes(process.env.OPENROUTER_API_KEY), '응답에 OpenRouter key 비노출');
+    ok(!serialized.includes(process.env.OPENAI_API_KEY), '응답에 OpenAI key 비노출');
     const frontend = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'index.html'), 'utf8');
     const aiSource = fs.readFileSync(path.resolve(__dirname, '..', 'api', 'ai.js'), 'utf8');
-    ok(!frontend.includes('OPENROUTER_API_KEY') && !frontend.includes(process.env.OPENROUTER_API_KEY), '프론트에 OpenRouter key 비노출');
-    ok(!/console\.(?:log|warn|error)\([^\n]*OPENROUTER_API_KEY/.test(aiSource), '로그에 OpenRouter key를 기록하는 경로 없음');
+    ok(!frontend.includes('OPENAI_API_KEY') && !frontend.includes(process.env.OPENAI_API_KEY), '프론트에 OpenAI key 비노출');
+    ok(!/console\.(?:log|warn|error)\([^\n]*OPENAI_API_KEY/.test(aiSource), '로그에 OpenAI key를 기록하는 경로 없음');
   }
 
   /* ══════════════════════════════════════════════════════════

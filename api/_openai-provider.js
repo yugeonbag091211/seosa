@@ -78,9 +78,24 @@ function parse(data) {
 
   return {
     text,
-    finish: String((data && data.status) || ''),
+    finish: finishOf(data),
     usage
   };
+}
+
+/*
+ * Responses API 는 끝난 까닭을 status·incomplete_details 로 준다. 호출부(api/ai.js)는
+ * chat/completions 식 finish_reason 을 읽으므로 같은 말로 맞춘다 — 'incomplete' 를 그대로
+ * 넘기면 max_output_tokens 에 걸려 잘린 답이 'length' 로 잡히지 않고 반쪽 문장으로 나간다.
+ */
+function finishOf(data) {
+  const status = String((data && data.status) || '');
+  if (status === 'completed') return 'stop';
+  if (status === 'incomplete') {
+    const why = data && data.incomplete_details && data.incomplete_details.reason;
+    return why === 'content_filter' ? 'content_filter' : 'length';
+  }
+  return status;
 }
 
 module.exports = {

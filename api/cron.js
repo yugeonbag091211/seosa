@@ -393,7 +393,7 @@ async function diagnose(req, res) {
        *   AI·위시리스트·결제까지 전부 막힌다. 출시 전 필수.
        */
       RESEND_API_KEY:     process.env.RESEND_API_KEY     ? '설정됨' : '★없음 (인증코드 메일 발송 불가 → 로그인 불가)',
-      OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY ? '설정됨' : '★없음 (AI Concierge 불가)',
+      OPENAI_API_KEY:     process.env.OPENAI_API_KEY     ? '설정됨' : '★없음 (AI Concierge 불가)',
       SUPABASE_URL:       process.env.SUPABASE_URL       ? '설정됨' : '★없음',
       SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY ? '설정됨' : '★없음',
       // Neon 전환 스위치(api/_supabase.js). Neon 이어도 SUPABASE_SECRET_KEY 는 서명 키 재료라 지우면 안 된다.
@@ -421,18 +421,9 @@ async function diagnose(req, res) {
       if (toss.isConfigured() && toss.isTestKey()) problems.push('테스트 키입니다 — 실제 정산이 되지 않습니다');
       return { client: s.client, secret: s.secret, 문제: problems.length ? problems : ['없음'] };
     })(),
-    /*
-     * AI Cost Guard (2026-09-02). "유료 비용 0원" 을 주장하려면 볼 수 있어야 한다.
-     * zeroCost:false 이면 이 인스턴스에서 유료 호출이 실제로 나간 것이다.
-     */
+    // AI 사용량 — OpenAI 전용(2026-12-03). 이 인스턴스 기준 호출 수·추정 비용.
     ai: (() => {
-      try {
-        const s = require('./_llm').stats();
-        return Object.assign({}, s, {
-          문제: s.zeroCost ? ['없음']
-            : [`★ 유료 모델 호출 ${s.paidCalls}회 — zero-cost 정책이 깨졌습니다`]
-        });
-      } catch (e) { return { error: e.message }; }
+      try { return require('./_llm').stats(); } catch (e) { return { error: e.message }; }
     })(),
     // 이 인스턴스 기준
     instance: localStats(),

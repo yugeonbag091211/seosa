@@ -20,12 +20,9 @@
  * ★ 상품 카드는 운영 응답에 실제로 나온 상품명·가격을 그대로 대역으로 쓴다(링크·ID 는 픽스처용으로 만든다).
  */
 require('./_env.js');
-process.env.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || 'sk-or-v1-OFFLINE-TEST';
+require('./_openai-stub').install();
 process.env.AUTH_SECRET = 'offline-redteam-1022-regressions';
 process.env.AI_CACHE_TTL_MS = '0';
-delete process.env.OPENAI_API_KEY;
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
 global.fetch = async url => { throw new Error(`오프라인 테스트에서 예상 밖 외부 호출: ${url}`); };
 
 const fs = require('fs');
