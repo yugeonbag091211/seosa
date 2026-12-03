@@ -7,7 +7,7 @@ const MAX_JSON = 16384;
 const PREFIX = 'v3s1';
 
 function key() {
-  const base = process.env.AI_V3_STATE_SECRET || process.env.AUTH_SECRET || process.env.SUPABASE_SECRET_KEY;
+  const base = process.env.AI_V3_STATE_SECRET || process.env.AUTH_SECRET;
   return base ? crypto.createHmac('sha256', String(base)).update('seosa-v3-conversation-state').digest() : null;
 }
 const str = (x, max) => typeof x === 'string' ? x.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '';

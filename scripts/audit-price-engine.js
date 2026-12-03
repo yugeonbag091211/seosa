@@ -36,13 +36,10 @@ const P = require('../api/_price');
 const DD = require('../api/_dailydrop');
 
 // 감사 도중 외부 API 를 부르는 일이 없어야 한다 — 실수로라도 유료 호출이 나가면 안 된다.
-const realFetch = global.fetch;
 global.fetch = async (url, opts) => {
   const u = String(url);
-  if (!u.startsWith(String(process.env.SUPABASE_URL || 'https://__none__'))) {
-    throw new Error(`감사 스크립트가 외부를 호출하려 했습니다(차단): ${u.slice(0, 80)}`);
-  }
-  return realFetch(url, opts);
+  // DB 는 Neon(pg 소켓)이라 fetch 를 쓰지 않는다 — fetch 는 전부 외부 호출이다.
+  throw new Error(`감사 스크립트가 외부를 호출하려 했습니다(차단): ${u.slice(0, 80)}`);
 };
 
 const JSON_OUT = process.argv.indexOf('--json') > -1;

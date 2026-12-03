@@ -317,18 +317,14 @@ async function diagnose(req, res) {
       COUPANG_SECRET_KEY: process.env.COUPANG_SECRET_KEY ? `설정됨(${process.env.COUPANG_SECRET_KEY.length}자)` : '없음',
       /*
        * ★ 없으면 로그인 자체가 안 된다 — 인증코드 메일이 나가지 않으므로
-       *   AI·위시리스트·결제까지 전부 막힌다. 출시 전 필수.
+       *   AI·위시리스트까지 전부 막힌다. 출시 전 필수.
        */
       RESEND_API_KEY:     process.env.RESEND_API_KEY     ? '설정됨' : '★없음 (인증코드 메일 발송 불가 → 로그인 불가)',
       OPENAI_API_KEY:     process.env.OPENAI_API_KEY     ? '설정됨' : '★없음 (AI Concierge 불가)',
-      SUPABASE_URL:       process.env.SUPABASE_URL       ? '설정됨' : '★없음',
-      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY ? '설정됨' : '★없음',
-      // Neon 전환 스위치(api/_supabase.js). Neon 이어도 SUPABASE_SECRET_KEY 는 서명 키 재료라 지우면 안 된다.
-      DB_BACKEND:         process.env.SEOSA_DB_BACKEND === 'neon' ? 'neon' : 'supabase',
-      NEON_DATABASE_URL:  process.env.NEON_DATABASE_URL  ? '설정됨' : (process.env.SEOSA_DB_BACKEND === 'neon' ? '★없음' : '없음 (Supabase 사용 중)'),
+      // DB 는 Neon 하나 (2026-12-03 Supabase 연결 삭제).
+      NEON_DATABASE_URL:  process.env.NEON_DATABASE_URL  ? '설정됨' : '★없음 (DB 불가)',
       CRON_SECRET:        process.env.CRON_SECRET        ? '설정됨' : '없음',
-      // 없으면 _auth 가 SUPABASE_SECRET_KEY 에서 파생한다 (동작은 한다).
-      AUTH_SECRET:        process.env.AUTH_SECRET        ? '설정됨' : '없음 (SUPABASE_SECRET_KEY 에서 파생)'
+      AUTH_SECRET:        process.env.AUTH_SECRET        ? '설정됨' : '★없음 (로그인 토큰 서명 불가)'
     },
     // AI 사용량 — OpenAI 전용(2026-12-03). 이 인스턴스 기준 호출 수·추정 비용.
     ai: (() => {

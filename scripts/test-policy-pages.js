@@ -14,7 +14,7 @@
  *   · 토큰 30일 · 인증 코드 10분 (api/_auth.js)
  *   · 통계가 IP·이메일을 저장하지 않는다는 문장 (api/_funnel.js 의 저장 행)
  *   · 만 14세 미만 로그인 제한 문장 (api/auth.js ageConfirmed 관문 · 웹 인증 창 체크박스)
- *   · 운영자가 확인해 준 처리 국가 (Supabase 인도 · ImprovMX 프랑스·미국)
+ *   · 처리 국가 (DB Neon · ImprovMX 프랑스·미국)
  */
 'use strict';
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-only-secret';
@@ -116,7 +116,7 @@ if (read('api/_channel/email.js').includes('api.resend.com')) check(/Resend/.tes
 if (/googletagmanager\.com\/gtag/.test(read('public/index.html'))) check(/Google Analytics/.test(privacy) && /쿠키/.test(privacy), '웹의 Google Analytics(쿠키) 기재');
 check(!fs.existsSync(path.join(ROOT, 'api/_toss.js')) && !/토스페이먼츠|PRO 구독 결제|결제 기록/.test(privacy) && !/자동결제|결제대행/.test(terms),
   '결제가 없으므로 문서에도 결제·토스페이먼츠 문구가 없다');
-check(/Supabase/.test(privacy) && /Vercel/.test(privacy), '호스팅 Vercel · DB Supabase 기재');
+check(/Neon/.test(privacy) && /Vercel/.test(privacy) && !/Supabase/.test(privacy), '호스팅 Vercel · DB Neon 기재 (Supabase 문구 없음)');
 check(/쿠팡 파트너스/.test(privacy) && !/GDELT/.test(privacy), '개인정보 없이 부르는 외부 연동(쿠팡) 기재, 뉴스 서비스 문구 없음');
 
 // ── 4. 보관 기간 = 코드의 상수 ───────────────────────────────────────
@@ -151,8 +151,8 @@ check(!/모든 상품 정보는 쿠팡 검색 API에서 실시간으로/.test(te
 check(/로그인 없이[\s\S]{0,80}AI/.test(terms), '비로그인 AI 이용(게스트 모드) 반영');
 
 // ── 8. 운영자가 확인해 준 처리 국가 (2026-10-11) ─────────────────────────
-//   Supabase 운영 프로젝트 리전 ap-south-1(뭄바이) · ImprovMX 수신(프랑스, AWS 파리)·발신(프랑스·미국).
-check(/Supabase Inc\. \(인도\)/.test(privacy), '처리 위탁: Supabase Inc. (인도) — 운영 프로젝트 리전 ap-south-1');
+//   ImprovMX 수신(프랑스, AWS 파리)·발신(프랑스·미국). DB 는 2026-12-03 부터 Neon 하나다.
+check(/Neon \(Databricks, /.test(privacy), '처리 위탁: Neon (Databricks)');
 check(/ImprovMX \(프랑스·미국\) · Google\(Gmail, 미국\)/.test(privacy), '처리 위탁: ImprovMX (프랑스·미국) · Google(Gmail, 미국)');
 
 // ── 9. 만 14세 미만: 문서의 약속 = 코드의 강제 ───────────────────────────

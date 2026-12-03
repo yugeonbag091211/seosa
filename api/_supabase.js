@@ -1,39 +1,16 @@
-const { createClient } = require('@supabase/supabase-js');
-
+/*
+ * DB 클라이언트 — Neon(PostgreSQL) 하나.
+ *
+ * 2026-12-03 Supabase 연결을 뺐다. 운영은 이미 Neon 이었고(SEOSA_DB_BACKEND=neon),
+ * 남아 있던 Supabase 경로는 환경변수가 빠지면 조용히 옛 DB 로 붙을 수 있는 위험이었다.
+ * 이름(_supabase · supabase 변수)은 호출부가 수백 곳이라 그대로 둔다 — 실제는 api/_neonpg.js 의
+ * supabase-js 호환 계층이다. 접속 문자열은 NEON_DATABASE_URL.
+ */
 let client = null;
 
 function getClient() {
   if (client) return client;
-
-  /*
-   * Neon 전환 스위치 (docs/migration/neon-cutover-env.md).
-   *   SEOSA_DB_BACKEND=neon + SEOSA_NEON_EXPERIMENTAL=1 일 때만 Neon 호환 계층(_neonpg)을 쓴다.
-   *   Vercel Production 은 SEOSA_NEON_PRODUCTION_APPROVED=1 까지 있어야 한다 — 실수로 Preview 값이
-   *   Production 에 복사돼도 전환되지 않게.
-   *   셋 다 없으면 지금까지와 똑같이 Supabase 를 쓴다(기본값).
-   */
-  if (process.env.SEOSA_DB_BACKEND === 'neon') {
-    if (process.env.SEOSA_NEON_EXPERIMENTAL !== '1') {
-      throw new Error('Neon 환경변수 누락: SEOSA_NEON_EXPERIMENTAL=1 이 필요합니다.');
-    }
-    if (process.env.VERCEL_ENV === 'production' && process.env.SEOSA_NEON_PRODUCTION_APPROVED !== '1') {
-      throw new Error('Neon 환경변수 누락: Production 전환은 SEOSA_NEON_PRODUCTION_APPROVED=1 이 필요합니다.');
-    }
-    client = require('./_neonpg').client;
-    return client;
-  }
-
-  const missing = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY'].filter(k => !process.env[k]);
-  if (missing.length) {
-    throw new Error(
-      `Supabase 환경변수 누락: ${missing.join(', ')}. ` +
-      'Vercel > Settings > Environment Variables에 추가한 뒤 재배포하세요.'
-    );
-  }
-
-  client = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+  client = require('./_neonpg').client;
   return client;
 }
 
@@ -57,7 +34,7 @@ function getClient() {
  *
  * ★ 쓰기를 «조용히 넘기지» 않는다. 저장된 척하면 검증 결과를 잘못 읽는다. 호출한 쪽이 삼키면
  *   blockedWrites 가 올라가므로 scripts/verify-ai-readonly.js 가 그 수를 센다.
- * ★ Production 에서는 켜지지 않는다 — 운영 쓰기를 막으면 수집·결제가 멈춘다. 실수로 Preview 값이
+ * ★ Production 에서는 켜지지 않는다 — 운영 쓰기를 막으면 수집이 멈춘다. 실수로 Preview 값이
  *   Production 에 복사되는 경로를 Neon 스위치와 같은 방식으로 막는다.
  */
 const WRITE_METHODS = ['insert', 'upsert', 'update', 'delete'];

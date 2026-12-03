@@ -70,8 +70,7 @@ async function hasFunction(name, args) {
   }
 
   console.log('\n[환경변수]');
-  report(!!process.env.SUPABASE_URL, 'SUPABASE_URL');
-  report(!!process.env.SUPABASE_SECRET_KEY, 'SUPABASE_SECRET_KEY');
+  report(!!process.env.NEON_DATABASE_URL, 'NEON_DATABASE_URL');
   report(!!process.env.COUPANG_ACCESS_KEY, 'COUPANG_ACCESS_KEY');
   report(!!process.env.RESEND_API_KEY, 'RESEND_API_KEY',
     process.env.RESEND_API_KEY ? '' : '없으면 인증코드·가격알림 메일이 나가지 않습니다');

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 const originalLoad = Module._load;
 Module._load = function(name, ...args) {
-  if (name === '@supabase/supabase-js') return { createClient() { throw new Error('unexpected network'); } };
+  if (name === './_neonpg') return { client: new Proxy({}, { get() { throw new Error('unexpected network'); } }) };
   return originalLoad.call(this, name, ...args);
 };
 const { attachPriceStats } = require('../api/_ai-v3-catalog');
