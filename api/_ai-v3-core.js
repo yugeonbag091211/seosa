@@ -824,7 +824,7 @@ async function createEngine(deps, request = {}) {
   const token = typeof supplied === 'string' ? supplied : supplied && supplied.token;
   const decoded = token ? decodeState(token) : null;
   // Never trust the cleartext fields beside an invalid or valid signed token.
-  const signingEnabled = !!(process.env.AI_V3_STATE_SECRET || process.env.AUTH_SECRET);
+  const signingEnabled = !!(process.env.AI_V3_STATE_SECRET || process.env.AUTH_SECRET || process.env.SUPABASE_SECRET_KEY);
   let saved = token ? (decoded && decoded.lastPlan || {}) :
     !signingEnabled && supplied && typeof supplied === 'object' ? supplied : {};
   const shown = decoded ? decoded.shownProducts : [];

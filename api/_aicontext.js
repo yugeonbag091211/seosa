@@ -250,7 +250,7 @@ async function loadCatalogRows(productIds) {
  * 서명을 만들지도 받지도 않는다 — 그때는 모든 참조·발화가 "검증 안 됨"이다.
  */
 function keyFor(label) {
-  const base = process.env.AUTH_SECRET;
+  const base = process.env.AUTH_SECRET || process.env.SUPABASE_SECRET_KEY;
   if (!base) return null;
   return crypto.createHmac('sha256', String(base)).update(label).digest();
 }
