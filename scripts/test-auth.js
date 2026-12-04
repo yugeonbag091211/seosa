@@ -60,5 +60,23 @@ process.env.AUTH_SECRET = 'different-secret';
 const other = require('../api/_auth');
 check(other.verifyToken(token) === null, '다른 서명 키로 만든 토큰 거부');
 
+// ★ 운영에는 AUTH_SECRET 이 없다 — SUPABASE_SECRET_KEY 값에서 파생한 키로 서명해야 한다.
+//   (2026-12-03 이 fallback 을 뺐다가 운영 로그인이 깨졌다. 기존 토큰도 그대로 살아 있어야 한다.)
+{
+  const crypto = require('crypto');
+  delete require.cache[require.resolve('../api/_auth')];
+  delete process.env.AUTH_SECRET;
+  process.env.SUPABASE_SECRET_KEY = 'legacy-prod-key';
+  const legacy = require('../api/_auth');
+  let t = null;
+  try { t = legacy.issueToken(EMAIL); } catch (_) {}
+  check(!!t && !!legacy.verifyToken(t), 'AUTH_SECRET 없이도 SUPABASE_SECRET_KEY 로 로그인 토큰 발급·검증');
+  // 예전에 발급된 토큰(같은 파생 키로 서명)을 손으로 만들어 그대로 통과하는지 본다.
+  const key = crypto.createHmac('sha256', 'legacy-prod-key').update('seosa-auth-v1').digest();
+  const payload = Buffer.from(JSON.stringify({ e: EMAIL, x: Date.now() + 3600e3 })).toString('base64url');
+  const oldToken = `v1.${payload}.${crypto.createHmac('sha256', key).update(payload).digest('base64url')}`;
+  check(!!legacy.verifyToken(oldToken), '예전 파생 키로 서명한 토큰이 통과 — 기존 로그인 유지');
+}
+
 console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
 process.exit(fail ? 1 : 0);

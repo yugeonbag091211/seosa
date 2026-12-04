@@ -17,9 +17,11 @@
  * 서버에 세션을 저장하지 않는다. payload(이메일·만료)에 HMAC 서명을 붙인
  * 문자열이라 서버리스 인스턴스가 몇 개든 검증이 된다.
  *
- * 서명 키는 AUTH_SECRET 이다. (2026-12-03 까지는 없으면 SUPABASE_SECRET_KEY 에서 파생했다 —
- * Supabase 연결을 빼면서 그 길도 뺐다. AUTH_SECRET 을 바꾸면 기존 토큰은 전부 무효가 되고
- * 사용자는 다시 인증하면 된다.)
+ * 서명 키는 AUTH_SECRET 이 있으면 그걸 쓰고, 없으면 SUPABASE_SECRET_KEY 값에서 파생한다.
+ * ★ 운영에는 AUTH_SECRET 이 없다(2026-12-04 확인). 그 환경변수는 DB 연결용이 아니라
+ *   이제 «서명 키 재료» 일 뿐이다 — 지우면 로그인·찜·알림이 전부 막힌다.
+ *   (2026-12-03 이 fallback 을 뺐다가 운영 로그인이 깨져 되살렸다)
+ * 바꾸면 기존 토큰이 전부 무효가 된다 — 사용자는 다시 인증하면 된다.
  */
 
 const crypto = require('crypto');
@@ -32,7 +34,9 @@ const RESEND_COOLDOWN_MS = 60 * 1000;            // 재발송 최소 간격
 
 function signingKey() {
   if (process.env.AUTH_SECRET) return Buffer.from(process.env.AUTH_SECRET, 'utf8');
-  throw new Error('AUTH_SECRET 이 필요합니다.');
+  const base = process.env.SUPABASE_SECRET_KEY;
+  if (!base) throw new Error('AUTH_SECRET 또는 SUPABASE_SECRET_KEY 가 필요합니다.');
+  return crypto.createHmac('sha256', base).update('seosa-auth-v1').digest();
 }
 
 const b64u = buf => Buffer.from(buf).toString('base64')
@@ -86,7 +90,7 @@ function authorize(req, email) {
    * 여기서 던지면 안 된다.
    *
    * 호출부(sync/profile)는 requireAuth 를 try 블록 앞에서 부른다. 서명 키를
-   * 만들 수 없는 환경(AUTH_SECRET 없음)에서 예외가
+   * 만들 수 없는 환경(AUTH_SECRET 도 SUPABASE_SECRET_KEY 도 없음)에서 예외가
    * 나가면 핸들러의 try/catch 를 지나쳐 Vercel 이 원인을 알 수 없는
    * FUNCTION_INVOCATION_FAILED 로 처리한다. 무엇이 잘못됐는지 로그에도 안 남는다.
    */

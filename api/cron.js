@@ -324,7 +324,8 @@ async function diagnose(req, res) {
       // DB 는 Neon 하나 (2026-12-03 Supabase 연결 삭제).
       NEON_DATABASE_URL:  process.env.NEON_DATABASE_URL  ? '설정됨' : '★없음 (DB 불가)',
       CRON_SECRET:        process.env.CRON_SECRET        ? '설정됨' : '없음',
-      AUTH_SECRET:        process.env.AUTH_SECRET        ? '설정됨' : '★없음 (로그인 토큰 서명 불가)'
+      // 없으면 _auth 가 SUPABASE_SECRET_KEY 값에서 서명 키를 파생한다 — 그 변수는 지우면 안 된다.
+      AUTH_SECRET:        process.env.AUTH_SECRET        ? '설정됨' : (process.env.SUPABASE_SECRET_KEY ? '없음 (SUPABASE_SECRET_KEY 에서 파생)' : '★없음 (로그인 토큰 서명 불가)')
     },
     // AI 사용량 — OpenAI 전용(2026-12-03). 이 인스턴스 기준 호출 수·추정 비용.
     ai: (() => {

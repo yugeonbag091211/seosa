@@ -69,7 +69,8 @@ Vercel > Settings > Environment Variables (2026-12-03 정리 — Supabase·Toss�
 | 변수 | 필수 | 없으면 |
 |---|---|---|
 | `NEON_DATABASE_URL` | **필수** | DB 를 못 쓴다 (DB 는 Neon 하나) |
-| `AUTH_SECRET` | **필수** | 로그인 토큰 서명 불가 → 로그인·찜·알림이 막힌다 |
+| `AUTH_SECRET` | 선택 | 없으면 `SUPABASE_SECRET_KEY` 값에서 서명 키를 파생한다 (운영이 지금 이 상태) |
+| `SUPABASE_SECRET_KEY` | **지우지 말 것** | DB 연결용이 아니라 서명 키 재료. 지우면 로그인·찜·알림이 막힌다 |
 | `OPENAI_API_KEY` | **필수** | AI 가 500 으로 거절 |
 | `OPENAI_MODEL` | 선택 | 기본 `gpt-6-luna` |
 | `COUPANG_ACCESS_KEY` / `COUPANG_SECRET_KEY` | **필수** | 상품 검색·수집 불가 |
@@ -82,10 +83,10 @@ Vercel > Settings > Environment Variables (2026-12-03 정리 — Supabase·Toss�
 AI 는 OpenAI 하나다. OpenAI 가 실패하면 예비 모델 없이 SEOSA 가 계산한 판정·근거로
 결정론 답변을 낸다(`api/_llm.js`, `api/_concierge.js`).
 
-더 이상 쓰지 않는 변수(지워도 된다): `SUPABASE_URL` · `SUPABASE_SECRET_KEY` ·
+더 이상 쓰지 않는 변수(지워도 된다): `SUPABASE_URL` ·
 `SEOSA_DB_BACKEND` · `SEOSA_NEON_EXPERIMENTAL` · `SEOSA_NEON_PRODUCTION_APPROVED` ·
 `TOSS_CLIENT_KEY` · `TOSS_SECRET_KEY` · `GEMINI_*` · `GROQ_*` · `OPENROUTER_*` · `EXTERNAL_HOTDEAL_*`.
-단 `AUTH_SECRET` 이 없는 채로 `SUPABASE_SECRET_KEY` 를 지우면 안 된다 — 예전 코드는 거기서 서명 키를 파생했다.
+`SUPABASE_SECRET_KEY` 는 목록에서 뺐다 — 서명 키 재료라 남겨야 한다.
 
 ## 3. [필수] 도메인 연결
 
