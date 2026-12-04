@@ -7,14 +7,14 @@
  * 정책 문서는 코드가 바뀌면 조용히 거짓이 된다. 그래서 문구 하나하나가 아니라
  * «코드에 있는 사실이 문서에 빠지지 않았는가 / 문서가 코드에 없는 것을 약속하지
  * 않았는가» 를 코드에서 직접 읽어 대조한다.
- *   · AI 모델 제공사 (api/ 전체에서 찾은 호스트 — _llm.js · _llm-free.js · _openai-provider.js 로
+ *   · AI 모델 제공사 (api/ 전체에서 찾은 호스트 — _llm.js · _openai-provider.js 로
  *     나뉘어도 빠지지 않게) · 메일 발송 (api/_channel/email.js)
- *   · Google Analytics (index.html 의 gtag) · 결제 (api/_toss.js)
- *   · 계정 삭제 대상 표 (api/_account.js USER_TABLES) 와 보관 표(payments)
+ *   · Google Analytics (index.html 의 gtag) · 결제 없음 (2026-12-03 삭제)
+ *   · 계정 삭제 대상 표 (api/_account.js USER_TABLES) · 보관 표 없음
  *   · 토큰 30일 · 인증 코드 10분 (api/_auth.js)
  *   · 통계가 IP·이메일을 저장하지 않는다는 문장 (api/_funnel.js 의 저장 행)
  *   · 만 14세 미만 로그인 제한 문장 (api/auth.js ageConfirmed 관문 · 웹 인증 창 체크박스)
- *   · 운영자가 확인해 준 처리 국가 (Supabase 인도 · ImprovMX 프랑스·미국)
+ *   · 처리 국가 (DB Neon · ImprovMX 프랑스·미국)
  */
 'use strict';
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-only-secret';
@@ -88,7 +88,7 @@ const igHandles = [privacyHtml, termsHtml, supportHtml].map(h => (h.match(/insta
 check(igHandles.every(h => h === 'seosashop'), '정책·고객지원 문서의 Instagram 이 공식 계정(@seosashop)으로 같다', igHandles.join(' / '));
 
 // ── 3. 코드에 있는 처리 → 문서에 있다 ─────────────────────────────────
-// AI 호출은 여러 파일로 나뉘어 있다(main: _llm.js 라우터 + _llm-free.js + _openai-provider.js).
+// AI 호출은 여러 파일로 나뉘어 있다(main: _llm.js + _openai-provider.js).
 // 한 파일만 읽으면 호스트가 옮겨간 순간 검사가 조용히 건너뛰어진다 — api/ 전체에서 찾는다.
 function apiSources(dir = path.join(ROOT, 'api'), out = []) {
   for (const name of fs.readdirSync(dir)) {
@@ -108,15 +108,16 @@ check(providersInCode.length > 0, 'AI 제공사 호스트를 코드에서 찾았
 for (const [host, re] of providersInCode) {
   check(re.test(privacy), `AI 제공사 ${host} → 개인정보처리방침에 기재`);
 }
-// 반대 방향(문서에만 있는 제공사)은 이 브랜치가 운영(main)보다 오래됐을 때 생길 수 있어 경고로만 알린다.
+// 반대 방향 — 코드에서 뺀 제공사(2026-12-03 무료 AI 삭제)가 문서에 남으면 거짓이다.
 const docOnly = providers.filter(([host, re]) => re.test(privacy) && !apiCode.includes(host)).map(p => p[0]);
-if (docOnly.length) console.log(`  WARN  문서에는 있지만 이 트리의 코드에 없는 AI 제공사: ${docOnly.join(', ')} — 운영(main) 코드와 대조할 것`);
+check(docOnly.length === 0, '문서에만 있는 AI 제공사가 없다', docOnly.join(', '));
 if (/support@seosa\.ai\.kr/.test(privacy)) check(/ImprovMX/.test(privacy), '고객지원 메일의 전달 경로(ImprovMX)가 처리 위탁에 기재');
 if (read('api/_channel/email.js').includes('api.resend.com')) check(/Resend/.test(privacy), '메일 발송 Resend 기재');
 if (/googletagmanager\.com\/gtag/.test(read('public/index.html'))) check(/Google Analytics/.test(privacy) && /쿠키/.test(privacy), '웹의 Google Analytics(쿠키) 기재');
-if (fs.existsSync(path.join(ROOT, 'api/_toss.js'))) check(/토스페이먼츠/.test(privacy), '결제대행 토스페이먼츠 기재');
-check(/Supabase/.test(privacy) && /Vercel/.test(privacy), '호스팅 Vercel · DB Supabase 기재');
-check(/GDELT/.test(privacy) && /쿠팡 파트너스/.test(privacy), '개인정보 없이 부르는 외부 연동(쿠팡·GDELT) 기재');
+check(!fs.existsSync(path.join(ROOT, 'api/_toss.js')) && !/토스페이먼츠|PRO 구독 결제|결제 기록/.test(privacy) && !/자동결제|결제대행/.test(terms),
+  '결제가 없으므로 문서에도 결제·토스페이먼츠 문구가 없다');
+check(/Neon/.test(privacy) && /Vercel/.test(privacy) && !/Supabase/.test(privacy), '호스팅 Vercel · DB Neon 기재 (Supabase 문구 없음)');
+check(/쿠팡 파트너스/.test(privacy) && !/GDELT/.test(privacy), '개인정보 없이 부르는 외부 연동(쿠팡) 기재, 뉴스 서비스 문구 없음');
 
 // ── 4. 보관 기간 = 코드의 상수 ───────────────────────────────────────
 const { TOKEN_TTL_MS, CODE_TTL_MS } = require('../api/_auth');
@@ -133,8 +134,7 @@ const section6 = (privacy.match(/마이 → 계정 삭제[\s\S]{0,400}/) || ['']
 for (const t of account.USER_TABLES) {
   check(!!LABEL[t] && section6.includes(LABEL[t]), `삭제 대상 ${t} → 문서의 «${LABEL[t] || '?'}»`);
 }
-check(JSON.stringify(account.RETAINED_TABLES) === '["payments"]' && /결제 기록/.test(section6) && /5년/.test(privacy), '보관 대상 payments → «결제 기록 5년»');
-check(/자동결제/.test(section6), 'PRO 자동결제 중 409 규칙이 문서에 있다');
+check(JSON.stringify(account.RETAINED_TABLES) === '[]' && !/결제 기록/.test(section6) && !/자동결제/.test(section6), '보관 표 없음 → 문서에도 결제 기록·자동결제 문구 없음');
 check(/마이 → 계정 삭제/.test(terms), '이용약관에 탈퇴 방법');
 
 // ── 6. «저장하지 않는다» 문장이 코드와 맞는가 ─────────────────────────
@@ -151,8 +151,8 @@ check(!/모든 상품 정보는 쿠팡 검색 API에서 실시간으로/.test(te
 check(/로그인 없이[\s\S]{0,80}AI/.test(terms), '비로그인 AI 이용(게스트 모드) 반영');
 
 // ── 8. 운영자가 확인해 준 처리 국가 (2026-10-11) ─────────────────────────
-//   Supabase 운영 프로젝트 리전 ap-south-1(뭄바이) · ImprovMX 수신(프랑스, AWS 파리)·발신(프랑스·미국).
-check(/Supabase Inc\. \(인도\)/.test(privacy), '처리 위탁: Supabase Inc. (인도) — 운영 프로젝트 리전 ap-south-1');
+//   ImprovMX 수신(프랑스, AWS 파리)·발신(프랑스·미국). DB 는 2026-12-03 부터 Neon 하나다.
+check(/Neon \(Databricks, /.test(privacy), '처리 위탁: Neon (Databricks)');
 check(/ImprovMX \(프랑스·미국\) · Google\(Gmail, 미국\)/.test(privacy), '처리 위탁: ImprovMX (프랑스·미국) · Google(Gmail, 미국)');
 
 // ── 9. 만 14세 미만: 문서의 약속 = 코드의 강제 ───────────────────────────

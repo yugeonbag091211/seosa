@@ -34,11 +34,11 @@ curl -s -X POST https://seosa.ai.kr/api/ai -H "Content-Type: application/json" -
 
 ---
 
-## 1. [필수] Supabase 마이그레이션
+## 1. [필수] DB 마이그레이션 (Neon)
 
 DDL 은 PostgREST API 로 실행할 수 없어서 스크립트가 대신 적용해 줄 수 없습니다.
 
-1. Supabase 대시보드 > SQL Editor > New query
+1. Neon 콘솔 > SQL Editor
 2. `supabase/2026-08-hardening.sql` 전체를 붙여넣고 **Run**
 3. 확인:
 
@@ -64,145 +64,28 @@ node scripts/verify-schema.js
 
 ## 2. [필수] Vercel 환경변수
 
-Vercel > Settings > Environment Variables
+Vercel > Settings > Environment Variables (2026-12-03 정리 — Supabase·Toss·무료 AI·외부 핫딜 삭제)
 
-| 변수 | 상태 | 없으면 |
+| 변수 | 필수 | 없으면 |
 |---|---|---|
-| `RESEND_API_KEY` | **누락됨** | 인증 코드 메일이 안 나가서 찜·취향·알림을 아무도 못 씀 |
+| `NEON_DATABASE_URL` | **필수** | DB 를 못 쓴다 (DB 는 Neon 하나) |
+| `AUTH_SECRET` | **필수** | 로그인 토큰 서명 불가 → 로그인·찜·알림이 막힌다 |
+| `OPENAI_API_KEY` | **필수** | AI 가 500 으로 거절 |
+| `OPENAI_MODEL` | 선택 | 기본 `gpt-6-luna` |
+| `COUPANG_ACCESS_KEY` / `COUPANG_SECRET_KEY` | **필수** | 상품 검색·수집 불가 |
+| `RESEND_API_KEY` | **필수** | 인증 코드·가격 알림 메일이 안 나간다 |
 | `RESEND_FROM` | 선택 | 기본값 `SEOSA <alert@seosa.kr>` |
-| `AUTH_SECRET` | 선택 | 없으면 `SUPABASE_SECRET_KEY` 에서 파생 (Supabase 키 교체 시 토큰 전부 무효화) |
-| `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | 설정됨 | — |
-| `COUPANG_ACCESS_KEY` / `COUPANG_SECRET_KEY` | 설정됨 | — |
-| `CRON_SECRET` | 설정됨 | — |
-| `TOSS_CLIENT_KEY` | **미설정** | PRO 결제 버튼이 "PRO 준비 중" 으로만 표시됨 (결제 불가) |
-| `TOSS_SECRET_KEY` | **미설정** | 〃 — 서버가 결제를 승인·검증할 수 없음 |
-| `GEMINI_API_KEY` | 권장(1순위) | Gemini를 건너뛰고 Groq/OpenRouter로 진행 |
-| `GEMINI_MODEL` | 선택 | 기본 `gemini-2.5-flash-lite`; allowlist 밖 값은 호출하지 않음 |
-| `GROQ_API_KEY` | 권장(2순위) | Groq를 건너뛰고 OpenRouter로 진행 |
-| `GROQ_MODEL` | 선택 | 기본 `llama-3.1-8b-instant`; allowlist 밖 값은 호출하지 않음 |
-| `OPENROUTER_API_KEY` | 권장(3순위) | OpenRouter를 건너뜀. 세 provider key가 모두 없으면 AI가 500으로 거절 |
-| `OPENROUTER_MODELS` | 선택 | 아래 「AI 모델 사슬」 참고 |
-
-AI provider 순서는 `Gemini → Groq → OpenRouter :free → deterministic`이다.
-`GEMINI_MODEL`과 `GROQ_MODEL`은 코드 allowlist 밖 값을 적으면 해당 provider를
-호출하지 않는다. 단, Gemini/Groq의 무료·유료 여부는 모델 ID가 아니라 API key가
-속한 계정 플랜에도 좌우되므로 **billing이 연결되지 않은 free-tier 프로젝트 키**만
-설정하고 각 provider 대시보드의 지출 상한을 0으로 확인해야 한다.
-| `OPENROUTER_CLASSIFY_MODELS` | 선택 | 〃 |
+| `CRON_SECRET` | **필수** | `/api/cron` 이 닫힌다 |
 | `AI_CACHE_TTL_MS` | 선택 | 기본 5분(켜짐). `0` 이면 끈다 |
-| `OPENROUTER_ALLOW_PAID` | 무시됨 | 값이 `1`이어도 Production AI는 `:free` 모델만 호출 |
+| `OPENAI_FAILURE_COOLDOWN_MS` | 선택 | OpenAI 5xx·빈 응답 뒤 쉬는 시간. 기본 60초 |
 
-### AI 모델 사슬 (`api/_llm.js`) — 2026-09-02 ZERO-COST 정책
+AI 는 OpenAI 하나다. OpenAI 가 실패하면 예비 모델 없이 SEOSA 가 계산한 판정·근거로
+결정론 답변을 낸다(`api/_llm.js`, `api/_concierge.js`).
 
-AI 답변은 **모델 하나에 매달리지 않는다.** 실패하면 다음 모델로 넘어가고,
-사슬이 전부 실패해도 SEOSA 가 계산한 판정·근거는 그대로 나간다
-(`api/_concierge.js`).
-
-```
-무료 모델 1 → 무료 모델 2 → 무료 모델 3 → SEOSA 결정론 답변
-```
-
-**Production 경로는 설정과 무관하게 무료 전용이다. `:free`가 아니면 네트워크
-요청 전에 거부된다.**
-
-이전 판에서는 기본 1순위가 `anthropic/claude-sonnet-5`(유료)였다. 그런데
-운영에는 `OPENROUTER_MODELS` 가 없었으므로, 그 기본값은 곧 *로그인 사용자의
-모든 AI 요청이 유료 모델을 먼저 호출한다* 는 뜻이었다. 무료로 배포하는
-서비스에서 그건 사고다. 그래서 기본을 뒤집었다.
-
-- `OPENROUTER_ALLOW_PAID=1`도 유료 호출을 열지 못한다.
-- `OPENROUTER_MODELS` 에 유료 id 를 적어도 걸러진다.
-- 무료가 전부 실패해도 유료로 넘어가지 않는다. 결정론 답변으로 떨어진다.
-- `node scripts/test-zero-cost.js` 가 이 성질들을 매번 검사한다 (`npm test` 포함).
-
-현재 사슬:
-
-```
-answer   : minimax/minimax-m3:free → nvidia/nemotron-3.5-lightning:free
-           → nvidia/nemotron-3-ultra-550b-a55b:free
-classify : minimax/minimax-m3:free → nvidia/nemotron-3-super-120b-a12b:free
-           → nvidia/nemotron-3.5-lightning:free
-```
-
-순서는 추측이 아니라 실측이다. `npm run bench:models` 로 다시 잴 수 있다
-(네트워크를 쓰므로 `npm test` 에는 들어 있지 않다). 사슬을 바꾸기 전에
-이걸 돌리고 결과를 `api/_llm.js` 주석에 옮겨 적는다.
-
-> ⚠️ 무료 모델 id 는 OpenRouter 사정으로 사라지기도 한다. 없는 id 는 404 로
-> 돌아오고 라우터가 30분간 건너뛴 뒤 다음 모델로 넘어가므로 서비스는 멈추지
-> 않는다. `npm run verify:models` 로 사슬의 id 가 살아 있는지 확인할 수 있다.
-
-### ⚠️ 사람이 해야 하는 일 — MiniMax 라이선스 통지
-
-답변 1순위인 `minimax/minimax-m3:free` 는 MiniMax Community License 다.
-상업 서비스에서 쓰는 것은 허용되지만 조건이 둘 붙는다.
-
-1. **"Built with MiniMax M3" 표기** — 이미 넣었다 (`public/index.html` 푸터).
-2. **api@minimax.io 로 1회 통지** — 제목 `M3 licensing — notice`.
-   연매출 2천만 달러 미만이면 통지만 하면 되고 승인은 필요 없다.
-   **아직 보내지 않았다. 사람이 보내야 한다.**
-
-통지를 보내고 싶지 않다면 `api/_llm.js` 의 `FREE_ANSWER_CHAIN` 1순위를
-`nvidia/nemotron-3.5-lightning:free` 로 바꾸면 된다 (OpenMDW-1.1, 조건 없음).
-답변 품질은 떨어진다 — 분류 정확도 12/12 대 9/12.
-
-### 토스페이먼츠 키에 대하여
-
-- `TOSS_CLIENT_KEY` 는 **공개 키**입니다. 프론트로 내려가며 노출되어도 됩니다.
-- `TOSS_SECRET_KEY` 는 **절대 프론트로 내려가면 안 됩니다.** `api/_toss.js` 에서만
-  읽고, 이 값 하나로 결제 승인·취소·조회가 전부 가능합니다.
-- 두 키가 없으면 결제 기능이 **닫힙니다**. 키가 없다고 PRO 를 그냥 주는
-  우회로는 코드에 없습니다 (의도된 동작 — `api/_toss.isConfigured()`).
-- 테스트 키(`test_` 접두사)로 먼저 검증하고, PG 계약 완료 후 운영 키로 **값만
-  교체**하면 코드 변경 없이 실결제로 전환됩니다.
-
-#### ★ 키 유형을 반드시 "API 개별 연동" 으로 (결제위젯 아님)
-
-토스 콘솔에는 결제 키가 두 종류입니다. **반드시 API 개별 연동 키를 쓰세요.**
-
-| 종류 | client key 접두사 | secret key 접두사 | 우리 코드 지원 |
-|---|---|---|---|
-| **API 개별 연동** | `test_ck_…` / `live_ck_…` | `test_sk_…` / `live_sk_…` | ✅ (이걸 쓰세요) |
-| 결제위젯 | `test_gck_…` / `live_gck_…` | `test_gsk_…` / `live_gsk_…` | ❌ 지원 안 함 |
-
-우리 프론트(`public/index.html Pay.start`)는 `tp.payment({customerKey})` API 를
-쓰는데, 여기에 결제위젯용 client key(`_gck_`)를 넣으면 SDK 가 초기화 단계에서
-동기 throw 합니다:
-
-> "API 개별 연동 키의 클라이언트 키로 SDK를 연동해주세요.
-> 결제위젯 연동 키는 지원하지 않습니다."
-
-서버가 `handlePrepare` 에서 미리 감지해 `PAYMENT_KEY_WRONG_TYPE` 로 거절하므로,
-사용자에게는 "결제 키 설정이 올바르지 않아요." 라는 안내만 뜨고 결제창은 열리지
-않습니다. Vercel 로그에는 어떤 키로 교체해야 하는지 문구가 남습니다.
-
-**바꾸는 방법:**
-1. 토스페이먼츠 콘솔 > 상점 관리 > **개발 정보 (API 개별 연동)** 섹션 열기
-2. "클라이언트 키"(`test_ck_…` 또는 `live_ck_…`) 를 Vercel `TOSS_CLIENT_KEY` 로
-3. "시크릿 키"(`test_sk_…` 또는 `live_sk_…`) 를 Vercel `TOSS_SECRET_KEY` 로
-4. 환경변수 저장 후 **Redeploy** (Preview + Production 모두)
-
-#### ★★ 두 키의 환경(test/live)을 반드시 일치시킬 것
-
-`TOSS_CLIENT_KEY` 와 `TOSS_SECRET_KEY` 는 **둘 다 `test_` 이거나 둘 다 `live_`** 여야
-합니다. 섞이면 되돌리기 어려운 사고가 납니다:
-
-| 조합 | 무슨 일이 생기나 |
-|---|---|
-| client=`test_` + secret=`live_` | 결제창은 테스트처럼 보이는데 서버 승인은 운영으로 나간다 → **테스트하는 줄 알았는데 실제 카드에 4,900원이 청구됨** |
-| client=`live_` + secret=`test_` | 사용자는 결제한 줄 아는데 정산이 없다 |
-
-서버가 `handlePrepare` 에서 이 혼용을 감지해 `PAYMENT_KEY_ENV_MISMATCH` 로
-결제를 시작조차 하지 않습니다. Vercel 로그에는 어느 쪽이 test 이고 어느 쪽이
-live 인지만 남고 **키 값 자체는 절대 로그에 남지 않습니다**.
-
-권장 순서: **먼저 `test_` 쌍으로 전체 흐름을 검증**하고, 정상 동작을 확인한
-뒤에 `live_` 쌍으로 교체하세요.
-
-`RESEND_API_KEY` 는 GitHub Actions 시크릿에도 따로 있어야 합니다
-(가격 알림 발송은 Actions 에서 돌아갑니다). 두 곳은 별개입니다.
-
----
+더 이상 쓰지 않는 변수(지워도 된다): `SUPABASE_URL` · `SUPABASE_SECRET_KEY` ·
+`SEOSA_DB_BACKEND` · `SEOSA_NEON_EXPERIMENTAL` · `SEOSA_NEON_PRODUCTION_APPROVED` ·
+`TOSS_CLIENT_KEY` · `TOSS_SECRET_KEY` · `GEMINI_*` · `GROQ_*` · `OPENROUTER_*` · `EXTERNAL_HOTDEAL_*`.
+단 `AUTH_SECRET` 이 없는 채로 `SUPABASE_SECRET_KEY` 를 지우면 안 된다 — 예전 코드는 거기서 서명 키를 파생했다.
 
 ## 3. [필수] 도메인 연결
 

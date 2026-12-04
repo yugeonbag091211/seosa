@@ -14,7 +14,7 @@
  * 크레딧 없이도, 매 커밋마다 돌릴 수 있다.
  *
  * LLM 이 실제로 그 결론을 어떻게 말하는지는 여기서 잴 수 없다.
- * 그것은 scripts/test-ai-concierge.js 의 몫이고, 크레딧이 필요하다.
+ * 그것은 scripts/eval-live-answers.js 의 몫이고, 크레딧이 필요하다.
  *
  * 사용법: node scripts/eval-adversarial.js [--verbose]
  */
@@ -561,7 +561,7 @@ Object.keys(metrics).forEach(k => {
 });
 console.log('-'.repeat(66));
 console.log(`  측정됨      ${totalPass}/${totalPass + totalFail} (${Math.round(totalPass / (totalPass + totalFail) * 100)}%)`);
-console.log('  UNAVAILABLE LLM 응답 품질 (크레딧 필요) → npm run test:concierge');
+console.log('  UNAVAILABLE LLM 응답 품질 (크레딧 필요) → npm run eval:live');
 
 const misses = [];
 Object.keys(metrics).forEach(k => metrics[k].misses.forEach(t => misses.push(`[${k}] ${t}`)));

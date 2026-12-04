@@ -64,8 +64,8 @@ const DESTRUCTIVE = [
  */
 const PROTECTED_TABLES = [
   'products', 'price_history', 'search_stats', 'monthly_curation',
-  'payments', 'subscriptions', 'profiles', 'user_data', 'alerts',
-  'hotdeals', 'external_hotdeals'
+  'profiles', 'user_data', 'alerts',
+  'hotdeals'
 ];
 /** 지워도 되는 테이블 — 일회성/파생 데이터. */
 const EPHEMERAL_TABLES = [
@@ -89,7 +89,6 @@ function deleteTargets(sql) {
 /** 이번 릴리스에서 새로 추가한 마이그레이션. 여기 있는 것만 강하게 검사한다. */
 const COUPANG_QUOTA_MIGRATION = '2026-09-28-coupang-minute-quota.sql';
 const COUPANG_QUOTA_SEARCH_PATH_MIGRATION = '2026-09-28-coupang-quota-search-path.sql';
-const AI_CIRCUIT_MIGRATION = '2026-09-20-ai-global-circuit.sql';
 const IDENTITY_PROMOTION_MIGRATION = '2026-10-13-identity-promotion.sql';
 const IDENTITY_PROMOTION_INDEXES_MIGRATION = '2026-10-13-identity-promotion-indexes.sql';
 const IDENTITY_REVIEW_MIGRATION = '2026-10-13-identity-review-phase4.sql';
@@ -114,13 +113,6 @@ const NEW_MIGRATIONS = [
   '2026-09-19-collector-eligible-catalog.sql',
   // 2026-09-20: price_drop_top 타임아웃 대응 인덱스 (데이터 변경 없음).
   '2026-09-20-price-drop-top-index.sql',
-  /*
-   * 2026-09-20: 인스턴스 사이에서 provider 장애를 공유하는 AI 회로.
-   * 미적용이면 api/_global-circuit.js 가 매 요청 RPC 를 놓치고 프로세스
-   * 로컬 보호로만 떨어진다 — AI 는 계속 돌지만, 50개 인스턴스가 저마다
-   * 429 를 새로 맞던 고치기 전 상태로 조용히 되돌아간다.
-   */
-  '2026-09-20-ai-global-circuit.sql',
   /*
    * 2026-09-21: 홈 핫딜 «오늘 가격 하락» 이 쓰는 recorded_at 정렬 인덱스.
    * 미적용이어도 기능은 동작한다 — 원장 정렬이 인덱스를 타지 못해 느릴 뿐이다
@@ -360,8 +352,8 @@ function checkStatic() {
 async function checkLive() {
   console.log('\n[2] 운영 DB 적용 여부 (읽기 전용)');
 
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
-    wrn('DB 자격증명 없음 — 적용 여부 검사를 건너뜁니다', 'SUPABASE_URL / SUPABASE_SECRET_KEY');
+  if (!process.env.NEON_DATABASE_URL) {
+    wrn('DB 자격증명 없음 — 적용 여부 검사를 건너뜁니다', 'NEON_DATABASE_URL');
     return;
   }
   const supabase = require('../api/_supabase');
@@ -371,7 +363,7 @@ async function checkLive() {
     return !error;
   };
 
-  const applied = { payment: true, view: true, analytics: true, circuit: true, coupang: true, identityPromotion: true, identityReview: true, identityTransition: true };
+  const applied = { payment: true, view: true, analytics: true, coupang: true, identityPromotion: true, identityReview: true, identityTransition: true };
 
   /* Phase 3 canonical tables are additive and server-only. Probe existence only. */
   for (const table of ['canonical_product_groups', 'canonical_product_members', 'canonical_product_promotions']) {
@@ -434,12 +426,6 @@ async function checkLive() {
     }
   }
 
-  for (const [t, c] of [['subscriptions', 'last_renew_at'], ['subscriptions', 'renew_failures']]) {
-    const has = await hasColumn(t, c);
-    if (has) ok(`${t}.${c}`);
-    else { bad(`${t}.${c} 없음`, '자동결제 갱신이 매일 실패한다'); applied.payment = false; }
-  }
-
   // 존재하지 않는 이메일로 부른다 — 어떤 행도 만들지 않는다.
   {
     const { error } = await supabase.rpc('auth_code_attempt', {
@@ -490,32 +476,6 @@ async function checkLive() {
     else ok('bump_metric() RPC');
   }
 
-  /* ── AI 공유 회로 (2026-09-20-ai-global-circuit.sql) ──────────── */
-  {
-    /*
-     * head:true 를 쓰지 않는 이유는 위 visitors 검사 주석과 같다.
-     * 이 표에는 provider 장애 상태만 들어간다 — 질문도 계정도 IP 도 없다.
-     */
-    const { error } = await supabase.from('ai_provider_circuit').select('*').limit(1);
-    if (error) {
-      bad('ai_provider_circuit 표 없음', '인스턴스 사이 provider 장애 공유가 꺼진다');
-      applied.circuit = false;
-    } else ok('ai_provider_circuit 표');
-  }
-  {
-    /*
-     * 인자 검증에서 바로 걸리도록 부른다 — 함수가 있어도 행을 잠그거나
-     * 만들지 않는다. p_model = '*' 는 gate 가 첫 줄에서 거부한다.
-     */
-    const { error } = await supabase.rpc('ai_circuit_gate', {
-      p_provider: 'gemini', p_model: '*',
-      p_token: '00000000-0000-0000-0000-000000000000'
-    });
-    const missing = error && /could not find|does not exist|schema cache/i.test(error.message);
-    if (missing) { bad('ai_circuit_gate() RPC 없음', '429 가 인스턴스마다 따로 터진다'); applied.circuit = false; }
-    else ok('ai_circuit_gate() RPC');
-  }
-
   /* ── 수집 대상 키셋 (2026-09-22-collector-target-keyset.sql) ────
    *
    * 미적용이어도 수집기는 collector_target_products_batch 로 폴백해서
@@ -559,13 +519,12 @@ async function checkLive() {
   console.log('        ※ 뷰를 적용해도 price_history 행 수는 변하지 않아야 한다.');
 
   if (!applied.payment || !applied.view || !applied.analytics
-      || !applied.circuit || !applied.coupang || !applied.identityPromotion || !applied.identityReview || !applied.identityTransition) {
+      || !applied.coupang || !applied.identityPromotion || !applied.identityReview || !applied.identityTransition) {
     console.log('\n  적용하려면 Supabase 대시보드 > SQL Editor 에서 아래를 순서대로 실행하세요:');
     let n = 0;
     if (!applied.payment)   console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[0]}`);
     if (!applied.view)      console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[1]}`);
     if (!applied.analytics) console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[2]}`);
-    if (!applied.circuit)   console.log(`    ${++n}) supabase/${AI_CIRCUIT_MIGRATION}`);
     if (!applied.coupang)   console.log(`    ${++n}) supabase/${COUPANG_QUOTA_MIGRATION}`);
     if (!applied.identityPromotion) console.log(`    ${++n}) supabase/${IDENTITY_PROMOTION_MIGRATION}`);
     if (!applied.identityPromotion) console.log(`    ${++n}) supabase/${IDENTITY_PROMOTION_INDEXES_MIGRATION}`);

@@ -34,11 +34,7 @@ const path = require('path');
 const Module = require('module');
 
 process.env.AUTH_SECRET = 'offline-canonical-candidates-key';
-process.env.OPENROUTER_API_KEY = 'sk-or-v1-OFFLINE-CANONICAL';
-process.env.OPENROUTER_MODELS = 'test/offline:free';
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
-delete process.env.OPENAI_API_KEY;
+require('./_openai-stub').install();
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SECRET_KEY;
 for (const k of ['COUPANG_ACCESS_KEY', 'COUPANG_SECRET_KEY', 'AFFILIATE_API_KEY']) delete process.env[k];

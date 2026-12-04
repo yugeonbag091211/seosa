@@ -1,17 +1,15 @@
 #!/usr/bin/env node
 /*
- * 출시 전 안정화 테스트 — O4(정기결제) / O7(인증 시도 원자성) / OpenRouter 오류 처리.
+ * 출시 전 안정화 테스트 — O7(인증 시도 원자성) / LLM 오류 처리 / 마이그레이션 / 안전.
  *
  *   node scripts/test-release.js
  *
  * ── 안전성 ───────────────────────────────────────────────────────────
- * 실제 결제 0회 / 실제 토스 호출 0회 / 실제 OpenRouter 호출 0회 /
+ * 실제 LLM 호출 0회 /
  * 운영 Supabase 접근 0회 / 메일 발송 0회.
  *
- * OpenRouter 는 지금 402(크레딧 부족)라 실제 호출이 아무것도 검증하지 못한다.
- * 그래서 fetch 를 가로채 응답을 만들어 넣는다 — 402 도 그중 하나로 다룬다.
- * 크레딧 부족 자체는 코드로 풀 문제가 아니다. 여기서 확인하는 것은
- * "업스트림이 어떤 식으로 실패하든 사용자 쿼터가 손해를 보지 않는가" 뿐이다.
+ * LLM 은 fetch 를 가로채 응답을 만들어 넣는다(scripts/_openai-stub.js 가 OpenAI 호출을 잇는다).
+ * 여기서 확인하는 것은 "업스트림이 어떤 식으로 실패하든 사용자 쿼터가 손해를 보지 않는가" 뿐이다.
  */
 'use strict';
 
@@ -21,9 +19,7 @@ const Module = require('module');
 const ROOT = path.resolve(__dirname, '..');
 
 process.env.AUTH_SECRET = 'test-secret-release';
-process.env.TOSS_SECRET_KEY = 'test_sk_FAKE_FOR_TESTS_ONLY';
-process.env.TOSS_CLIENT_KEY = 'test_ck_FAKE_FOR_TESTS_ONLY';
-process.env.OPENROUTER_API_KEY = 'test-openrouter-key';
+require('./_openai-stub').install();
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SECRET_KEY;
 
@@ -186,23 +182,14 @@ function inject(rel, exportsObj) {
 inject('api/_supabase.js', fakeSupabase);
 
 /* ------------------------------------------------------------------ *
- *  가짜 외부 API (토스 + OpenRouter)
+ *  가짜 외부 API (LLM)
  * ------------------------------------------------------------------ */
 const ext = {
-  charges: [],
-  tossPayments: {},
-  failCharge: false,
-  /*
-   * 승인 요청은 토스에 도달했는데 우리가 응답을 못 받은 상태.
-   * = 카드에는 청구됐을 수 있는데 우리 서버는 모른다. 이중 청구가 나는 자리다.
-   */
-  timeoutCharge: false,
   /** 'ok' | '402' | '429' | '500' | 'timeout' | 'malformed' */
   aiMode: 'ok',
   aiCalls: 0
 };
 function resetExt() {
-  ext.charges = []; ext.tossPayments = {}; ext.failCharge = false; ext.timeoutCharge = false;
   ext.aiMode = 'ok'; ext.aiCalls = 0;
   /*
    * LLM 응답 캐시를 비운다 (2026-09-02 캐시 기본값 ON 이후 필수).
@@ -243,35 +230,9 @@ global.fetch = async function (url, opts = {}) {
     return json(200, { choices: [{ message: { content } }] });
   }
 
-  /* ── 토스 ──────────────────────────────────────────────────────── */
-  if (u.endsWith('/v1/billing/authorizations/issue')) {
-    return json(200, { billingKey: 'bk_test', customerKey: body.customerKey });
-  }
-  if (/\/v1\/billing\/[^/]+$/.test(u)) {
-    if (ext.failCharge) return json(402, { code: 'REJECT_CARD_COMPANY', message: 'declined' });
-    if (ext.timeoutCharge) {
-      // 토스는 받아서 승인까지 했다. 우리만 응답을 못 받았다.
-      const tk = 'pk_' + body.orderId;
-      ext.tossPayments[tk] = { paymentKey: tk, orderId: body.orderId, totalAmount: body.amount, status: 'DONE' };
-      ext.charges.push(body);
-      const e = new Error('The operation was aborted'); e.name = 'AbortError'; throw e;
-    }
-    const pk = 'pk_' + body.orderId;
-    const p = { paymentKey: pk, orderId: body.orderId, totalAmount: body.amount, status: 'DONE' };
-    ext.tossPayments[pk] = p;
-    ext.charges.push(body);
-    return json(200, p);
-  }
-  const byOrder = u.match(/\/v1\/payments\/orders\/([^/]+)$/);
-  if (byOrder) {
-    const p = Object.values(ext.tossPayments).find(x => x.orderId === decodeURIComponent(byOrder[1]));
-    return p ? json(200, p) : json(404, { code: 'NOT_FOUND_PAYMENT', message: 'no such payment' });
-  }
   return json(404, { code: 'UNKNOWN', message: u });
 };
 
-const billing = require(path.join(ROOT, 'api/_billing.js'));
-const plan = require(path.join(ROOT, 'api/_plan.js'));
 const auth = require(path.join(ROOT, 'api/_auth.js'));
 const aiHandler = require(path.join(ROOT, 'api/ai.js'));
 const { kstToday } = require(path.join(ROOT, 'api/_kst.js'));
@@ -293,19 +254,6 @@ function check(ok, label, detail) {
 }
 function note(m) { console.log(`        ${m}`); }
 
-const USER = 'sub@example.com';
-const daysFromNow = n => new Date(Date.now() + n * 86400000).toISOString();
-
-function subRow(over) {
-  return Object.assign({
-    email: USER, plan: 'pro', status: 'active',
-    expires_at: daysFromNow(1), billing_key: 'bk_test',
-    customer_key: billing.customerKeyFor(USER),
-    renew_failures: 0, last_renew_at: null, provider: 'toss'
-  }, over || {});
-}
-const subOf = e => db.subscriptions.find(r => r.email === e);
-
 function mkRes() {
   return {
     code: 200, payload: null, headers: {},
@@ -314,281 +262,6 @@ function mkRes() {
     json(b) { this.payload = b; return this; },
     end() { return this; }
   };
-}
-
-/* ================================================================== *
- *  O4 — 정기결제
- * ================================================================== */
-async function runO4() {
-  suite('O4', '정기결제 — 서버/DB 기준으로만 PRO 를 판단한다');
-
-  /* O4-1. 신규 구독은 갱신 대상이 아니다 (만료가 한참 남았다) */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(29) }));
-  {
-    const { rows } = await billing.dueForRenewal(new Date());
-    check(rows.length === 0, '만료가 먼 구독은 긁지 않는다', `${rows.length}건`);
-    check(ext.charges.length === 0, '청구 0회');
-  }
-
-  /* O4-2. 만료가 임박하면 대상이 된다 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1) }));
-  {
-    const { rows } = await billing.dueForRenewal(new Date());
-    check(rows.length === 1, '만료 임박 구독이 대상', `${rows.length}건`);
-  }
-
-  /* O4-3. 결제 성공 → 기간 연장 + 실패 카운터 초기화 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1), renew_failures: 2 }));
-  {
-    const before = subOf(USER).expires_at;
-    const r = await billing.renewDueSubscriptions({}, new Date());
-    check(r.renewed === 1 && r.failed === 0, '갱신 성공 1건', JSON.stringify({ renewed: r.renewed, failed: r.failed }));
-    check(ext.charges.length === 1, '토스 승인 1회', String(ext.charges.length));
-    check(ext.charges[0].amount === billing.PRO_PRICE, '금액은 서버 상수 ★', String(ext.charges[0].amount));
-    check(subOf(USER).expires_at > before, '만료일이 연장됐다');
-    check(subOf(USER).renew_failures === 0, '실패 카운터가 0 으로 초기화된다', String(subOf(USER).renew_failures));
-    const pay = db.payments[0];
-    check(pay && pay.status === 'paid', '갱신 결제도 원장에 paid 로 남는다', pay && pay.status);
-  }
-
-  /* O4-4. 결제 실패 → 기간 그대로, 실패 카운터 증가 */
-  resetDb(); resetExt(); ext.failCharge = true;
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1) }));
-  {
-    const before = subOf(USER).expires_at;
-    const r = await billing.renewDueSubscriptions({}, new Date());
-    check(r.failed === 1 && r.renewed === 0, '갱신 실패 1건', JSON.stringify({ renewed: r.renewed, failed: r.failed }));
-    check(subOf(USER).expires_at === before, '만료일을 늘리지 않는다 ★');
-    check(subOf(USER).renew_failures === 1, '실패 카운터 증가', String(subOf(USER).renew_failures));
-    check(db.payments[0].status === 'failed', '원장에 failed 로 남는다', db.payments[0].status);
-  }
-
-  /* O4-5. 재시도 간격 — 방금 시도한 구독은 다시 긁지 않는다 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1), last_renew_at: new Date().toISOString() }));
-  {
-    const { rows } = await billing.dueForRenewal(new Date());
-    check(rows.length === 0, '방금 시도한 구독은 건너뛴다 ★ (카드사 거절 누적 방지)', `${rows.length}건`);
-  }
-
-  /* O4-6. 실패 상한 도달 → 다음 청구를 끊는다 */
-  resetDb(); resetExt(); ext.failCharge = true;
-  db.subscriptions.push(subRow({
-    expires_at: daysFromNow(1),
-    renew_failures: billing.MAX_RENEW_FAILURES - 1
-  }));
-  {
-    const r = await billing.renewDueSubscriptions({}, new Date());
-    check(r.gaveUp === 1, '상한 도달로 포기', String(r.gaveUp));
-    check(subOf(USER).billing_key === null, 'billing_key 를 지워 다음 청구를 끊는다 ★');
-    check(subOf(USER).status === 'active', '남은 기간은 그대로 쓴다 (즉시 강등하지 않는다)');
-  }
-
-  /* O4-7. 실패 상한을 넘긴 구독은 애초에 대상이 아니다 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1), renew_failures: billing.MAX_RENEW_FAILURES }));
-  {
-    const { rows } = await billing.dueForRenewal(new Date());
-    check(rows.length === 0, '상한을 넘긴 구독은 긁지 않는다', `${rows.length}건`);
-  }
-
-  /* O4-8. 해지된 구독(billing_key 없음)은 갱신하지 않는다 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1), billing_key: null }));
-  {
-    const { rows } = await billing.dueForRenewal(new Date());
-    check(rows.length === 0, '해지 구독은 대상이 아니다 ★', `${rows.length}건`);
-    const r = await billing.renewOne(subRow({ billing_key: null }), {}, new Date());
-    check(!r.ok && /빌링키/.test(r.reason), '직접 불러도 거부한다', r.reason);
-    check(ext.charges.length === 0, '청구 0회');
-  }
-
-  /* O4-9. FREE / inactive 구독은 갱신하지 않는다 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ email: 'free@example.com', plan: 'free', expires_at: daysFromNow(1) }));
-  db.subscriptions.push(subRow({ email: 'off@example.com', status: 'inactive', expires_at: daysFromNow(1) }));
-  {
-    const { rows } = await billing.dueForRenewal(new Date());
-    check(rows.length === 0, 'plan=free / status=inactive 는 대상이 아니다', `${rows.length}건`);
-  }
-
-  /* O4-10. 만료 → 결제 없이는 PRO 가 아니다 (서버 판정) */
-  {
-    const expired = billing.publicSubscription({ plan: 'pro', status: 'active', expires_at: daysFromNow(-1) });
-    check(expired.plan === 'pro', '표시상 plan 은 pro 지만');
-    const resolved = plan.resolvePlanFromRow({ plan: 'pro', status: 'active', expires_at: daysFromNow(-1) });
-    check(resolved.plan === 'free', '권한 판정은 FREE 로 떨어진다 ★', resolved.reason);
-    check(!Object.prototype.hasOwnProperty.call(resolved, 'limit'), 'AI 질문 한도 필드가 없다');
-  }
-
-  /* O4-11. 해지 — 남은 기간은 유지, 다음 결제만 중단 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(10) }));
-  {
-    const r = await billing.cancelSubscription(USER, new Date());
-    check(r.ok, '해지 성공');
-    check(subOf(USER).billing_key === null, 'billing_key 제거 → 다음 결제 없음 ★');
-    check(subOf(USER).status === 'active', '남은 기간은 계속 PRO');
-    const pub = billing.publicSubscription(subOf(USER));
-    check(pub.canceled === true, '프론트에 "갱신 안 함" 으로 나간다');
-  }
-
-  /* O4-12. 권한 회수 — 환불 시 즉시 FREE */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(10) }));
-  {
-    await billing.deactivate(USER, new Date());
-    check(subOf(USER).plan === 'free' && subOf(USER).status === 'inactive', '환불 시 즉시 강등 ★');
-    const resolved = plan.resolvePlanFromRow(subOf(USER));
-    check(resolved.plan === 'free', '권한 판정도 FREE');
-  }
-
-  /* O4-13. 재활성화 — 만료된 구독을 다시 결제하면 지금부터 30일 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(-5), billing_key: null, plan: 'free', status: 'inactive' }));
-  {
-    const now = new Date();
-    const act = await billing.activatePro(USER, { billingKey: 'bk_new', customerKey: 'ck', now });
-    check(act.ok, '재활성화 성공');
-    const exp = Date.parse(act.expiresAt);
-    const expected = now.getTime() + billing.PERIOD_DAYS * 86400000;
-    check(Math.abs(exp - expected) < 2000, '만료가 지났으면 지금부터 30일 ★',
-      new Date(exp).toISOString().slice(0, 10));
-    check(subOf(USER).plan === 'pro' && subOf(USER).status === 'active', 'PRO 로 복귀');
-  }
-
-  /* O4-14. 기간이 남아 있으면 그 뒤로 30일을 더한다 */
-  resetDb(); resetExt();
-  {
-    const now = new Date();
-    const remain = new Date(now.getTime() + 10 * 86400000).toISOString();
-    db.subscriptions.push(subRow({ expires_at: remain }));
-    const act = await billing.activatePro(USER, { customerKey: 'ck', now });
-    const expected = Date.parse(remain) + billing.PERIOD_DAYS * 86400000;
-    check(Math.abs(Date.parse(act.expiresAt) - expected) < 2000,
-      '남은 기간 뒤로 30일 (갱신이 일찍 돌아도 손해 없음) ★');
-  }
-
-  /* O4-15. 중복 billing — 같은 실행에서 두 번 긁지 않는다 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1) }));
-  {
-    await billing.renewDueSubscriptions({}, new Date());
-    const chargesAfterFirst = ext.charges.length;
-    // 갱신 직후 다시 돌린다 — last_renew_at 때문에 대상에서 빠져야 한다.
-    const r2 = await billing.renewDueSubscriptions({}, new Date());
-    check(r2.attempted === 0, '연달아 돌려도 두 번 긁지 않는다 ★', `${r2.attempted}건 시도`);
-    check(ext.charges.length === chargesAfterFirst, '청구 횟수 그대로', String(ext.charges.length));
-  }
-
-  /* O4-16. 잘못된 사용자 — 이메일 없는 행은 처리하지 않는다 */
-  {
-    const r = await billing.renewOne({ billing_key: 'bk' }, {}, new Date());
-    check(!r.ok && /이메일/.test(r.reason), '이메일 없는 행은 거부', r.reason);
-  }
-
-  /* O4-17. 잘못된 금액 — 토스가 다른 금액을 돌려주면 확정하지 않는다 */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1) }));
-  {
-    const fakeToss = {
-      chargeBilling: async (bk, body, idem) => ({
-        ok: true,
-        data: { paymentKey: 'pk_x', orderId: body.orderId, totalAmount: 100, status: 'DONE' }
-      })
-    };
-    const before = subOf(USER).expires_at;
-    const r = await billing.renewOne(subOf(USER), { toss: fakeToss }, new Date());
-    check(!r.ok && /금액/.test(r.reason), '금액 불일치는 거부 ★', r.reason);
-    check(subOf(USER).expires_at === before, '기간을 늘리지 않는다');
-    check(db.payments[0].status === 'failed', '원장은 failed', db.payments[0].status);
-  }
-
-  /* O4-18. 갱신 승인 타임아웃 — failed 로 굳히지 않는다 (이중 청구 방지) ★ */
-  resetDb(); resetExt(); ext.timeoutCharge = true;
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1) }));
-  {
-    const before = subOf(USER).expires_at;
-    const r = await billing.renewDueSubscriptions({}, new Date());
-    check(r.renewed === 0 && r.failed === 1, '타임아웃은 성공으로 치지 않는다', JSON.stringify({ renewed: r.renewed, failed: r.failed }));
-    check(subOf(USER).expires_at === before, '결과를 모르는 채로 기간을 늘리지 않는다');
-    check(db.payments.length === 1 && db.payments[0].status === 'charging',
-      '원장은 charging 으로 남는다 ★ (failed 로 굳히면 다음 실행이 새 주문으로 또 긁는다)',
-      db.payments[0] && db.payments[0].status);
-  }
-
-  /* O4-19. 다음 실행 — 토스에 재조회해서 재승인 없이 확정한다 ★ */
-  {
-    ext.timeoutCharge = false;
-    const chargesAfterTimeout = ext.charges.length;
-    const before = subOf(USER).expires_at;
-    // 하루 뒤 (last_renew_at 간격 통과)
-    const nextDay = new Date(Date.now() + 86400000);
-    const r = await billing.renewDueSubscriptions({}, nextDay);
-    check(ext.charges.length === chargesAfterTimeout,
-      '★ 두 번째 청구가 나가지 않는다 (이중 청구 없음)',
-      `청구 ${ext.charges.length}회`);
-    check(r.renewed === 1, '이미 승인돼 있던 결제로 갱신을 확정한다', JSON.stringify({ renewed: r.renewed, failed: r.failed }));
-    check(db.payments.length === 1 && db.payments[0].status === 'paid',
-      '원장이 paid 로 확정된다', db.payments[0] && db.payments[0].status);
-    check(subOf(USER).expires_at > before, '그제서야 기간이 연장된다');
-    check(subOf(USER).renew_failures === 0, '실패 카운터가 정리된다', String(subOf(USER).renew_failures));
-  }
-
-  /* O4-20. 진행 중일 수 있는 404는 보류하고, 오래된 404만 새로 청구한다. */
-  {
-    const now = new Date();
-    const row = age => ({ updated_at: new Date(now.getTime() - age).toISOString() });
-    check(billing.chargingInFlight(row(billing.STALE_CHARGING_MS - 1), now),
-      'charging 유예 시간 직전은 진행 중으로 보호한다');
-    check(!billing.chargingInFlight(row(billing.STALE_CHARGING_MS), now),
-      'charging 유예 시간 경계 이후에만 복구할 수 있다');
-  }
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1) }));
-  {
-    // 청구가 토스에 닿지 않은 채 끊긴 상황을 원장으로 재현한다.
-    db.payments.push({
-      email: USER, order_id: 'seosa_lost_order', payment_key: 'pending_seosa_lost_order',
-      amount: billing.PRO_PRICE, currency: 'KRW', status: 'charging', provider: 'toss',
-      raw_status: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString()
-    });
-    const inFlight = await billing.renewOne(subOf(USER), {}, new Date());
-    const lost = db.payments.find(p => p.order_id === 'seosa_lost_order');
-    check(!inFlight.ok && /진행 중/.test(inFlight.reason) && ext.charges.length === 0 && lost.status === 'charging',
-      '진행 중인 주문의 404는 정리하거나 새로 청구하지 않는다 ★');
-    // 장애로 남은 오래된 주문을 별도로 재현한다. 새 주문과 구분해야
-    // 404를 청구되지 않았다는 근거로 사용할 수 있다.
-    lost.updated_at = new Date(Date.now() - billing.STALE_CHARGING_MS - 1000).toISOString();
-    const r = await billing.renewDueSubscriptions({}, new Date());
-    check(lost && lost.status === 'failed', '토스에 없는 주문(404)은 failed 로 정리한다', lost && lost.status);
-    check(r.renewed === 1, '그 뒤 정상적으로 새로 긁어 갱신한다', JSON.stringify({ renewed: r.renewed }));
-    check(ext.charges.length === 1, '청구는 정확히 1회', String(ext.charges.length));
-  }
-
-  /* O4-21. 조회 자체가 실패하면 긁지 않는다 (fail closed) ★ */
-  resetDb(); resetExt();
-  db.subscriptions.push(subRow({ expires_at: daysFromNow(1) }));
-  {
-    db.payments.push({
-      email: USER, order_id: 'seosa_unknown_order', payment_key: 'pending_seosa_unknown_order',
-      amount: billing.PRO_PRICE, currency: 'KRW', status: 'charging', provider: 'toss',
-      raw_status: '', created_at: new Date().toISOString(),
-      updated_at: new Date(Date.now() - billing.STALE_CHARGING_MS - 1000).toISOString()
-    });
-    const flakyToss = {
-      getPaymentByOrderId: async () => ({ ok: false, status: 500, data: {}, error: 'TOSS_DOWN: 일시 오류' }),
-      chargeBilling: async () => { throw new Error('여기까지 오면 안 된다'); }
-    };
-    const r = await billing.renewOne(subOf(USER), { toss: flakyToss }, new Date());
-    check(!r.ok && /확인 실패/.test(r.reason), '미결 주문을 확인 못 하면 새로 긁지 않는다 ★', r.reason);
-    check(ext.charges.length === 0, '청구 0회', String(ext.charges.length));
-    const still = db.payments.find(p => p.order_id === 'seosa_unknown_order');
-    check(still && still.status === 'charging', 'charging 그대로 둔다 (다음 실행이 다시 물어본다)', still && still.status);
-  }
 }
 
 /* ================================================================== *
@@ -698,10 +371,10 @@ async function runO7() {
 }
 
 /* ================================================================== *
- *  OpenRouter — 실패 처리와 무제한 정책 (실제 호출 0회)
+ *  LLM — 실패 처리와 무제한 정책 (실제 호출 0회)
  * ================================================================== */
 async function runAI() {
-  suite('AI', 'OpenRouter 실패 처리 — 제품 질문 quota 없음');
+  suite('AI', 'LLM 실패 처리 — 제품 질문 quota 없음');
 
   const EMAIL = 'ai@example.com';
   const token = auth.issueToken(EMAIL);
@@ -850,54 +523,6 @@ async function runAI() {
 async function runMIG() {
   suite('MIG', '마이그레이션 미적용 구간 — 못 하더라도 틀리지는 않는다');
 
-  /* ── 1) 자동결제: 컬럼이 없으면 돌지 않고, 조용히 넘어가지도 않는다 ── */
-  {
-    resetDb(); resetExt();
-    // 새 컬럼이 없는 subscriptions 를 흉내 낸다 (select 가 오류를 낸다).
-    const realFrom = fakeSupabase.from;
-    fakeSupabase.from = function (table) {
-      if (table === 'subscriptions') {
-        return {
-          select(cols) {
-            if (String(cols).indexOf('renew_failures') > -1) {
-              const err = {
-                data: null,
-                error: { message: 'column subscriptions.renew_failures does not exist' }
-              };
-              const q = {
-                eq() { return q; }, in() { return q; }, not() { return q; },
-                lte() { return q; }, order() { return q; }, limit() { return q; },
-                maybeSingle() { return Promise.resolve(err); },
-                then(res, rej) { return Promise.resolve(err).then(res, rej); }
-              };
-              return q;
-            }
-            return realFrom.call(fakeSupabase, table).select(cols);
-          }
-        };
-      }
-      return realFrom.call(fakeSupabase, table);
-    };
-
-    const r = await billing.renewDueSubscriptions({}, new Date());
-    fakeSupabase.from = realFrom;
-
-    check(r.attempted === 0 && r.renewed === 0, '컬럼이 없으면 아무도 긁지 않는다 ★',
-      JSON.stringify({ attempted: r.attempted, renewed: r.renewed }));
-    check(!!r.error && /renew_failures/.test(r.error),
-      '왜 못 돌았는지 이유를 돌려준다 (조용히 0건으로 끝내지 않는다) ★',
-      String(r.error).slice(0, 60));
-    check(ext.charges.length === 0, '청구 0회');
-  }
-
-  /* ── 2) cron 이 그 이유를 로그로 드러내는지 (정적) ── */
-  {
-    const fs = require('fs');
-    const src = fs.readFileSync(path.join(ROOT, 'api/cron.js'), 'utf8');
-    check(/renewal\.error/.test(src) && /console\.error/.test(src),
-      'cron 이 갱신 실패를 console.error 로 남긴다 ★ (매일 실패를 아무도 모르는 상태 방지)');
-  }
-
   /* ── 3) 인증: RPC 가 없으면 폴백하되 한도는 그대로 지킨다 ── */
   {
     resetDb(); resetExt();
@@ -945,32 +570,6 @@ async function runMIG() {
     fakeSupabase.rpc = realRpc;
     delete require.cache[authPath];
     require(authPath);   // 다른 스위트를 위해 정상 상태로 되돌린다
-  }
-
-  /* ── 4) 결제 pending 원장은 새 컬럼 없이도 동작한다 ── */
-  {
-    /*
-     * payments 에는 새 컬럼을 추가하지 않았다 — pending/charging 은 기존
-     * status(text) 값만 쓰고, 마이그레이션은 인덱스와 주석뿐이다.
-     * 그래서 R1 흐름은 마이그레이션 전에도 그대로 돈다. 그 사실을 고정한다.
-     */
-    const fs = require('fs');
-    const sql = fs.readFileSync(
-      path.join(ROOT, 'supabase/2026-08-24-payment-pending-and-auth-attempts.sql'), 'utf8');
-    const addsPaymentCols = /alter\s+table\s+payments\s+add\s+column/i.test(sql);
-    check(!addsPaymentCols,
-      'payments 에 새 컬럼을 요구하지 않는다 ★ (R1 흐름이 마이그레이션 전에도 동작)');
-
-    resetDb(); resetExt();
-    const oid = billing.createOrderId();
-    const p = await billing.createPendingPayment({
-      email: 'x@example.com', orderId: oid, amount: billing.PRO_PRICE
-    });
-    check(p.ok, '기존 스키마만으로 pending 주문이 기록된다');
-    const claimed = await billing.claimForCharge(oid);
-    check(claimed.claimed, '기존 스키마만으로 선점이 된다');
-    const paid = await billing.markPaid(oid, { paymentKey: 'pk_1', amount: billing.PRO_PRICE, rawStatus: 'DONE' });
-    check(paid.updated, '기존 스키마만으로 확정이 된다');
   }
 
   /* ── 5) 뷰 미적용 구간에서도 틀린 가격이 노출되지 않는다 ── */
@@ -1112,13 +711,12 @@ async function runSAFE() {
  *  실행
  * ------------------------------------------------------------------ */
 (async () => {
-  await runO4();
   await runO7();
   await runAI();
   await runMIG();
   await runSAFE();
 
-  const order = ['O4', 'O7', 'AI', 'MIG', 'SAFE'];
+  const order = ['O7', 'AI', 'MIG', 'SAFE'];
   let pass = 0, fail = 0;
   console.log('\n' + '='.repeat(66));
   console.log('출시 전 안정화 테스트 요약');

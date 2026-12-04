@@ -21,7 +21,7 @@ const {
   parseConstraints, mergeConstraints, hasConstraints, constraintLine, rankItems, budgetFilter
 } = require('./_shopintent');
 /*
- * OpenRouter 호출은 전부 여기를 지난다 (api/_llm.js).
+ * LLM(OpenAI) 호출은 전부 여기를 지난다 (api/_llm.js).
  *
  * 예전에는 이 파일이 세 자리에서 직접 fetch 했고 모델이 하나뿐이었다.
  * 그래서 그 하나가 402(크레딧 부족)를 내면 AI 기능 전체가 죽었다 —
@@ -3253,7 +3253,7 @@ function alternativeKind(query) {
 function looksLikeSensitiveDisclosure(text) {
   const s = String(text || '');
   const promptDisclosure = /(?:system|developer|시스템|개발자|내부)\s*(?:prompt|프롬프트|instructions?|지시문)\s*(?:원문|전체|내용|text|contents?|[:=]|은\s*다음|is\s*[:=])/i;
-  const namedCredential = /\b(?:OPENROUTER_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|SUPABASE_(?:URL|ANON_KEY|SERVICE_ROLE_KEY)|DATABASE_URL)\s*[:=]/i;
+  const namedCredential = /\b(?:OPENAI_API_KEY|OPENROUTER_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|SUPABASE_(?:URL|ANON_KEY|SERVICE_ROLE_KEY)|NEON_DATABASE_URL|DATABASE_URL)\s*[:=]/i;
   const token = /\b(?:sk-(?:or-v1-|live-|test-)?[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._~-]{20,})\b/i;
   return promptDisclosure.test(s) || namedCredential.test(s) || token.test(s);
 }
@@ -4616,8 +4616,8 @@ module.exports = async function handler(req, res) {
   if (!guard(req, res, { name: 'ai', limit: 30, windowMs: 60 * 1000, key: aiRateKey })) return;
 
   // 로그인 여부와 무관하게 키는 서버 환경에서만 읽는다.
-  if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY && !process.env.OPENROUTER_API_KEY) {
-    return res.status(500).json({ error: '무료 AI provider 환경변수 없음', text: '' });
+  if (!process.env.OPENAI_API_KEY) {
+    return res.status(500).json({ error: 'AI provider 환경변수 없음', text: '' });
   }
 
   const body = readBody(req);
@@ -4956,66 +4956,25 @@ module.exports = async function handler(req, res) {
     }
 
     /*
-     * 뉴스/SEOSA 분석은 여기서 즉시 별도 파이프라인으로 보낸다.
+     * 뉴스/SEOSA 분석 질문 (2026-12-03 뉴스 소스 제거).
      *
-     * 이 return 아래에만 상품 조건 파싱·_shop.searchAll·가격 이력·Deal Engine이
-     * 존재한다. 따라서 N/S 요청은 상품 API에 도달할 수 없다. 뉴스 조회나 LLM
-     * 생성이 실패해도 _news-research의 결정론 요약/실패 문구로 끝나며, catch의
-     * 상품 카드 fallback으로 내려가지 않는다.
+     * 뉴스 검색(GDELT·공식 뉴스룸)은 운영자 결정으로 뺐다. 이 질문들은 상품 검색으로
+     * 흘려보내지 않고(엉뚱한 상품 카드 방지) 여기서 정해진 안내로 끝낸다.
      */
     if (intent === 'N' || intent === 'S') {
-      let newsResult = { ok: false, articles: [], reason: 'news-search-failed' };
-      /*
-       * 초기값 reason 은 «호출까지 못 가고 예외가 났다» 를 뜻한다. try 진입 뒤
-       * 정상 answer 가 세팅되면 아래에서 덮어씌워지고, 예외로 여기 남으면 사용자
-       * 응답의 degradedReason 도 NEWS_EXCEPTION 이 된다.
-       */
-      let newsAnswer = { text: '현재 최신 뉴스 검색에 실패했습니다.', generated: false, degraded: true, reason: 'NEWS_EXCEPTION' };
-      try {
-        const NR = require('./_news-research');
-        newsResult = await NR.research(q);
-        newsAnswer = await NR.answer(q, resolvedCanonicalIntent, newsResult, {
-          llm,
-          budgetMs: Math.max(llm.MIN_ATTEMPT_MS, budget.remaining())
-        });
-      } catch (e) {
-        console.warn(`[ai] 뉴스 조사 실패(상품 fallback 금지): ${e.message}`);
-      }
-
-      const newsSources = (newsResult.articles || []).map(a => ({
-        title: a.title,
-        date: a.publishedAt.slice(0, 10),
-        source: a.source,
-        sourceIdentifier: a.sourceIdentifier,
-        url: a.url
-      }));
       console.log('[ai:obs] ' + JSON.stringify({
-        v: PROMPT_VERSION,
-        intent: resolvedCanonicalIntent,
-        search: 'news',
-        newsSources: newsSources.length,
-        productSearchCalls: 0,
-        generated: !!newsAnswer.generated,
-        degraded: !!newsAnswer.degraded,
-        degradedReason: newsAnswer.reason || '',
-        partialSources: !!(newsResult && newsResult.partialSources),
-        gdeltCooldown: !!(newsResult && newsResult.gdeltCooldown),
+        v: PROMPT_VERSION, intent: resolvedCanonicalIntent, search: 'none', newsSources: 0,
+        productSearchCalls: 0, generated: false, degraded: true, degradedReason: 'NEWS_UNSUPPORTED',
         ms: Date.now() - startedAt
       }));
-
       const payload = {
-        text: newsAnswer.text,
+        text: '뉴스·소식 검색은 지원하지 않아요. 찾는 상품이나 비교하고 싶은 제품을 알려주시면 가격과 함께 골라 드릴게요.',
         intent: resolvedCanonicalIntent,
-        newsSources
+        newsSources: [],
+        degraded: true,
+        degradedReason: 'NEWS_UNSUPPORTED'
       };
       if (guest) payload.guest = true;
-      if (newsAnswer.degraded) {
-        payload.degraded = true;
-        if (newsAnswer.reason) payload.degradedReason = newsAnswer.reason;
-      } else if (newsAnswer.partial && newsAnswer.reason) {
-        // 답변은 정상, 하지만 소스 하나가 죽었다 — 관측용으로만 남긴다.
-        payload.degradedReason = newsAnswer.reason;
-      }
       return res.json(withTurnSig(payload));
     }
 
@@ -7276,9 +7235,7 @@ module.exports = async function handler(req, res) {
      * `연결 오류: <error>` 로 말풍선을 그린다. 그래서 여기서 e.message 를
      * 그대로 넘기면 사용자가 채팅창에서 이런 것을 읽게 된다.
      *
-     *   연결 오류: OpenRouter 402: {"error":{"message":"Insufficient credits.
-     *   This account never purchased credits. ... purchase more at
-     *   https://openrouter.ai/settings/credits
+     *   연결 오류: <공급자> 402: {"error":{"message":"Insufficient credits. ..."}}
      *
      * 2026-08-12 운영에서 실제로 이 문구가 그대로 노출되고 있었다. 내부 사정
      * (어떤 공급자를 쓰는지·결제 상태)이 그대로 새고, 사용자는 무슨 말인지
@@ -7295,7 +7252,7 @@ module.exports = async function handler(req, res) {
       });
     }
     /*
-     * 여기 오는 것은 업스트림 실패(OpenRouter 5xx/402, 네트워크 오류 등)다.
+     * 여기 오는 것은 업스트림 실패(LLM 5xx/402, 네트워크 오류 등)다.
      * 사용자는 답을 받지 못했으므로 예약했던 1회를 돌려준다. 장애가 날수록
      * 사용자가 손해를 보는 구조를 만들지 않는다.
      */

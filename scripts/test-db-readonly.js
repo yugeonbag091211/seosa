@@ -9,7 +9,7 @@
  *   5. 플래그가 없으면 아무것도 바뀌지 않는다 (지금까지와 똑같다).
  *   6. _shop.saveProducts 는 읽기 전용 환경에서 원장에 쓰지 않고 돌아온다.
  *
- * 진짜 Supabase 에 붙지 않는다 — @supabase/supabase-js 의 createClient 를 가짜로 바꿔 끼운다.
+ * 진짜 DB 에 붙지 않는다 — api/_neonpg 의 client 를 가짜로 바꿔 끼운다.
  * 외부 호출 0회, DB 연결 0회.
  */
 'use strict';
@@ -17,7 +17,7 @@
 const path = require('path');
 const Module = require('module');
 
-/* ── 가짜 supabase-js ─────────────────────────────────────────────── */
+/* ── 가짜 DB 클라이언트 ─────────────────────────────────────────────── */
 const calls = [];
 function fakeBuilder(table) {
   const b = {};
@@ -36,13 +36,10 @@ const fakeClient = {
 };
 const realLoad = Module._load;
 Module._load = function(request, parent, isMain) {
-  if (request === '@supabase/supabase-js') return { createClient: () => fakeClient };
+  if (request === './_neonpg' && parent && /api[\\/]_supabase\.js$/.test(parent.filename)) return { client: fakeClient };
   return realLoad.apply(this, arguments);
 };
 
-process.env.SUPABASE_URL = 'https://offline.example.invalid';
-process.env.SUPABASE_SECRET_KEY = 'offline-key';
-delete process.env.SEOSA_DB_BACKEND;
 delete process.env.VERCEL_ENV;
 
 let pass = 0;

@@ -19,12 +19,9 @@
  * 만들어져 정답으로 쓰이지 않는다(판정은 상품명 식별 함수로 한다).
  */
 require('./_env.js');
-process.env.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || 'sk-or-v1-OFFLINE-TEST';
+require('./_openai-stub').install();
 process.env.AUTH_SECRET = 'offline-live-redteam-regressions';
 process.env.AI_CACHE_TTL_MS = '0';
-delete process.env.OPENAI_API_KEY;
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
 global.fetch = async url => { throw new Error(`오프라인 테스트에서 예상 밖 외부 호출: ${url}`); };
 
 const crypto = require('crypto');

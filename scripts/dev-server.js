@@ -199,7 +199,7 @@ const server = http.createServer(async (rawReq, rawRes) => {
 server.listen(PORT, () => {
   console.log(`\n  로컬 서버 시작: http://localhost:${PORT}\n`);
   console.log('  COUPANG keys :', process.env.COUPANG_ACCESS_KEY ? '설정됨' : '❌ 없음');
-  console.log('  SUPABASE_URL :', process.env.SUPABASE_URL       ? '설정됨' : '❌ 없음');
-  console.log('  OPENROUTER   :', process.env.OPENROUTER_API_KEY ? '설정됨' : '❌ 없음');
+  console.log('  NEON DB      :', process.env.NEON_DATABASE_URL ? '설정됨' : '❌ 없음');
+  console.log('  OPENAI       :', process.env.OPENAI_API_KEY ? '설정됨' : '❌ 없음');
   console.log('');
 });

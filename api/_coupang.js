@@ -81,7 +81,7 @@ const STALE_MAX_MS = envNum('COUPANG_STALE_MAX_MS', 24 * 60 * 60 * 1000);
  *   간격 대기(maxWaitMs, 검색 1.5초)가 이 값 앞에 따로 붙는다. 정상 응답은
  *   1초 안팎이라 8초면 느린 응답까지 넉넉히 덮으면서도 함수 상한 안에 끝난다.
  *
- *   api/_toss.js 와 api/ai.js 는 처음부터 AbortController 를 쓰고 있었다.
+ *   api/ai.js 는 처음부터 AbortController 를 쓰고 있었다.
  *   여기만 빠져 있었다.
  */
 const TIMEOUT_MS = envNum('COUPANG_TIMEOUT_MS', 8000);

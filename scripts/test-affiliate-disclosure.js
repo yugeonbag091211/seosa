@@ -52,7 +52,6 @@ const PLACEMENTS = [
   ['hero-shelf',  'class="hero-still"',         'data-label="브랜드 소개"'],
   ['hero-ai',     'id="hcHpLink"',              'data-label="AI 쇼핑"'],
   ['priceDrop',   'id="dropRows"',              '<section id="priceDrop"'],
-  ['externalHot', 'id="externalHotRows"',       '<section id="externalHot"'],
   ['today',       'id="recGrid"',               '<section id="today"'],
   ['forYou',      'id="forYouGrid"',            '<section id="forYou"'],
   ['histRec',     'id="histRecGrid"',           '<section id="histRec"'],

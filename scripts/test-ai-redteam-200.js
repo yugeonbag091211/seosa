@@ -33,12 +33,9 @@ Module._load = function(request, parent, isMain) {
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const api = n => require(path.join(ROOT, 'api', n + '.js'));
-process.env.OPENROUTER_API_KEY = 'offline-redteam-stub';
-process.env.OPENROUTER_MODELS = 'test/offline:free';
+require('./_openai-stub').install();
 process.env.AI_SEARCH_TIMEOUT_MS = '80';
 process.env.AI_ENRICH_TIMEOUT_MS = '20';
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
 const auth = api('_auth'); auth.identify = () => ({ ok: true, email: 'redteam@example.test' });
 const http = api('_http'); http.applyCors = () => true; http.noStore = () => {};
 const rate = api('_ratelimit'); rate.guard = () => true;

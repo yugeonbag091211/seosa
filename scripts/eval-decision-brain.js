@@ -911,7 +911,7 @@ Object.keys(metrics).forEach(k => {
 });
 console.log('-'.repeat(66));
 console.log(`  측정됨        ${totalPass}/${totalPass + totalFail} (${Math.round(totalPass / (totalPass + totalFail) * 100)}%)`);
-console.log('  UNAVAILABLE   LLM 응답 품질 (크레딧 필요) → npm run test:concierge');
+console.log('  UNAVAILABLE   LLM 응답 품질 (크레딧 필요) → npm run eval:live');
 
 const misses = [];
 Object.keys(metrics).forEach(k => metrics[k].misses.forEach(t => misses.push(`[${k}] ${t}`)));

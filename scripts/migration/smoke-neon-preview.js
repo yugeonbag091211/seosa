@@ -90,7 +90,6 @@ async function main() {
     count(await hit('/api/sync 토큰 없음 → 401', '/api/sync?resource=profile&email=probe%40probe.invalid', {}, s => s === 401 || s === 403));
     // CRON_SECRET 이 없는 로컬에서는 «설정 없음» 으로 닫힌다(실행하지 않는다) — 그게 맞는 동작이다.
     count(await hit('/api/cron 비밀 없음 → 닫힘', '/api/cron', {}, (s, b) => s === 401 || s === 403 || (s === 500 && /CRON_SECRET/.test(b))));
-    count(await hit('/api/payment GET → 4xx', '/api/payment', {}, s => s >= 400 && s < 500));
     count(await hit('/api/auth 잘못된 요청 → 4xx', '/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }, s => s >= 400 && s < 500));
     // LLM 키를 넣지 않았으므로 /api/ai 본 경로는 여기서 보지 않는다 — DB 쪽은 test-neon-search-ai-sandbox.js 가 본다.
     console.log('  SKIP /api/ai                        (LLM 키 없음 — DB 경로는 test-neon-search-ai-sandbox.js)');

@@ -54,10 +54,6 @@ jobs:
       - name: Classify uncategorized products
         id: classify
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          SEOSA_DB_BACKEND: ${{ vars.SEOSA_DB_BACKEND }}
-          SEOSA_NEON_EXPERIMENTAL: ${{ vars.SEOSA_NEON_EXPERIMENTAL }}
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PRODUCT_CATEGORY_BATCH_ROWS: ${{ github.event.inputs.rows || '1000' }}

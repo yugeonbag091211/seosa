@@ -192,12 +192,11 @@ const rowsOf = (db, t, email) => db.tables[t].filter(r => r.email === email).len
     const r = await run(req({ token, body: { confirm: 'delete-account' } }), db);
     console.log = origLog;
     check(r.statusCode === 200 && r.body.deleted === true, '삭제 성공 200', r.statusCode);
-    check(JSON.stringify(r.body.retained) === '["payments"]', '응답이 보관 표(payments)를 밝힌다', JSON.stringify(r.body.retained));
+    check(JSON.stringify(r.body.retained) === '[]', '보관 표가 없다 (결제 삭제)', JSON.stringify(r.body.retained));
     const variants = [TARGET, 'user@example.com', 'USER@EXAMPLE.COM'];
     const left = ['alerts', 'profiles', 'user_data', 'ai_usage', 'subscriptions', 'auth_codes']
       .map(t => [t, db.tables[t].filter(x => variants.includes(x.email)).length]).filter(([, n]) => n);
     check(left.length === 0, '토큰 주인의 행이 6개 표 모두에서 사라졌다 (대소문자 변형 포함)', JSON.stringify(left));
-    check(rowsOf(db, 'payments', TARGET) === 1, '결제 기록은 남는다 (전자상거래법 5년)');
     check(['alerts', 'profiles', 'user_data', 'auth_codes', 'payments'].every(t => rowsOf(db, t, OTHER) === 1), '다른 사용자의 행은 그대로');
     check(!logs.join('\n').toLowerCase().includes('example.com'), '로그에 이메일을 남기지 않는다');
 
@@ -214,25 +213,14 @@ const rowsOf = (db, t, email) => db.tables[t].filter(r => r.email === email).len
       '_ 와 % 가 든 이메일: 본인 행만 지우고 비슷한 이메일은 남긴다', JSON.stringify(db.tables.alerts.map(x => x.email)));
   }
 
-  // 6. 구독 상태
+  // 6. 옛 구독 행은 자동결제 여부와 무관하게 함께 지운다 (결제 삭제 2026-12-03)
   {
     const future = new Date(Date.now() + 10 * 864e5).toISOString();
-    const past = new Date(Date.now() - 864e5).toISOString();
-    const withSub = sub => { const s = seed(); s.subscriptions = [Object.assign({ email: TARGET }, sub)]; return makeDb(s); };
-
-    const renewing = withSub({ plan: 'pro', status: 'active', expires_at: future, billing_key: 'bk_live' });
-    const r1 = await run(req({ token, body: { confirm: 'delete-account' } }), renewing);
-    check(r1.statusCode === 409 && r1.body.code === 'ACTIVE_SUBSCRIPTION', '자동결제 중인 PRO → 409', r1.statusCode);
-    check(renewing.calls.every(c => c.op !== 'delete') && rowsOf(renewing, 'profiles', TARGET) === 1, '409 이면 아무것도 지우지 않는다');
+    const s = seed(); s.subscriptions = [{ email: TARGET, plan: 'pro', status: 'active', expires_at: future, billing_key: 'bk_live' }];
+    const db = makeDb(s);
+    const r1 = await run(req({ token, body: { confirm: 'delete-account' } }), db);
+    check(r1.statusCode === 200 && rowsOf(db, 'subscriptions', TARGET) === 0, '옛 PRO 구독 행도 삭제', r1.statusCode);
     check(!JSON.stringify(r1.body).includes('bk_live'), '응답에 빌링키가 나가지 않는다');
-
-    const canceled = withSub({ plan: 'pro', status: 'active', expires_at: future, billing_key: null });
-    const r2 = await run(req({ token, body: { confirm: 'delete-account' } }), canceled);
-    check(r2.statusCode === 200 && rowsOf(canceled, 'subscriptions', TARGET) === 0, '해지된(빌링키 없음) PRO 는 남은 기간과 함께 삭제', r2.statusCode);
-
-    const expired = withSub({ plan: 'pro', status: 'active', expires_at: past, billing_key: 'bk' });
-    const r3 = await run(req({ token, body: { confirm: 'delete-account' } }), expired);
-    check(r3.statusCode === 200, '만료된 PRO 는 삭제 진행', r3.statusCode);
   }
 
   // 7. 표가 없는 환경 · DB 오류

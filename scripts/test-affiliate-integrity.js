@@ -86,8 +86,6 @@ const EXITS = [
   ['toClientProduct (홈·추천·/p/·?p=)', url => shop.toClientProduct({ product_id: '7001', mall: '쿠팡', title: 't', lprice: 1000, link: url, vendor_item_id: VID }).link],
   ['핫딜 엔진 목록 url/productUrl', url => { const x = H.toListItem({ id: 1, affiliate_url: url, vendor_item_id: VID, source: 'internal-history', reason_json: [], signal_json: {} }); return x.url === x.productUrl ? x.url : 'MISMATCH'; }],
   ['핫딜 다른 판매처(otherOffers)', url => (H.otherOffers({ group_offers: [{ url, price: 1000, vendorItemId: VID, key: 'o' }], affiliate_url: '' })[0] || {}).url],
-  ['외부 핫딜(검증)', url => H.toExternalListItem({ id: 1, metadata: { affiliateUrl: url }, source_url: 'https://community.example/p/1' }).affiliateUrl],
-  ['커뮤니티 핫딜', url => H.toCommunityListItem({ id: 1, metadata: { affiliateUrl: url }, source_url: 'https://community.example/p/1' }).affiliateUrl],
   ['오늘의 하락 카드 링크', url => H.linkFor({ dealUrl: '', historyLink: url, vendorItemId: VID }, null)],
   ['AI 상품 카드(toCard)', url => ai.toCard({ productId: '7001', title: 't', lprice: 1000, link: url, vendorItemId: VID }).link],
   ['AI 카탈로그 근거(rowToItem)', url => aictx.rowToItem({ product_id: '7001', mall: '쿠팡', title: 't', lprice: 1000, link: url, vendor_item_id: VID }).link],
@@ -106,7 +104,7 @@ FORMS.filter(([n]) => n !== '다른 옵션의 제휴 링크').forEach(([name, ur
 
 section('1-b) 옵션이 다른 링크 — 옵션을 아는 출구는 전부 막는다');
 const optUrl = FORMS.find(([n]) => n === '다른 옵션의 제휴 링크')[1];
-[EXITS[0], EXITS[1], EXITS[5], EXITS[6], EXITS[7]].forEach(([exit, fn]) => ok(fn(optUrl) === '', `${exit}: 옵션 ${VID} 항목에 vendorItemId=99999 링크를 싣지 않는다`, fn(optUrl)));
+[EXITS[0], EXITS[1], EXITS[3], EXITS[4], EXITS[5]].forEach(([exit, fn]) => ok(fn(optUrl) === '', `${exit}: 옵션 ${VID} 항목에 vendorItemId=99999 링크를 싣지 않는다`, fn(optUrl)));
 
 section('2) /api/search 응답 — 실제 핸들러');
 (async () => {

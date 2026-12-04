@@ -157,7 +157,7 @@ function loadApp(opts) {
   ctx.removeEventListener = () => {};
   vm.createContext(ctx);
   // 최상위 var/function 은 컨텍스트 전역이 된다. 끝에서 꺼내 쓸 이름을 globalThis 에 걸어 둔다.
-  vm.runInContext(code + '\n;globalThis.__app = { Fmt, CONST, Card, Drop, Actions, Search, Track, AppState, Modal, Chat, Wish, Compare, ExternalHot, Recent, productKey, sameProduct, openLink };', ctx, { filename: 'index.html#main' });
+  vm.runInContext(code + '\n;globalThis.__app = { Fmt, CONST, Card, Drop, Actions, Search, Track, AppState, Modal, Chat, Wish, Compare, Recent, productKey, sameProduct, openLink };', ctx, { filename: 'index.html#main' });
 
   const app = ctx.__app;
   /* 테스트 편의: 토스트를 기록한다 */

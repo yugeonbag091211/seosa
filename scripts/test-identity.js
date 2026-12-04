@@ -168,16 +168,6 @@ section('6. 수량 단위 ≠ 모델코드');
   check(!I.counts('4settings 모드').length, '4settings 같은 낱말은 수량이 아니다');
   check(!I.counts('RTX4070 3PCSX').length, '모델코드 안의 숫자·영문 꼬리는 수량이 아니다');
 
-  const Radar = require('../api/_external-hotdeal');
-  const cand = title => ({ product_id: 'p1', vendor_item_id: '', mall: '쿠팡', title, link: 'https://x/p1', lprice: 10000 });
-  const link = (d, c) => Radar.matchProduct({ title: d, price: 10000, mall: '' }, [cand(c)], 0.90);
-  check(!link('푸마 여성 드로즈 4set', '[푸마] 남성 브라팬티 4SET').product,
-    '★ 브랜드 + «4SET» 만 같은 다른 상품에 제휴 링크를 달지 않는다');
-  check(!link('캘빈클라인 남성 드로즈 3PCS', '캘빈클라인 여성 브라렛 3PCS').product,
-    '★ 브랜드 + «3PCS» 만 같은 다른 상품에 제휴 링크를 달지 않는다');
-  const q = link('푸마 노와이어 프리미엄 코튼터치 브라팬티 4set', '[푸마] 노와이어 프리미엄 코튼터치 브라팬티 2SET');
-  check(!q.product && /수량/.test(q.reason), '★ 4SET ↔ 2SET 은 수량 충돌로 거절된다', q);
-  check(!!link('푸마 C25K 운동화', '푸마 C25K (40386001)').product, '진짜 모델번호 일치는 그대로 연결된다');
 }
 
 console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);

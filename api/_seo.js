@@ -376,7 +376,7 @@ function isNonPurchaseListing(row) {
  * og:image · JSON-LD image 에 써도 되는 «오래 사는» 주소인가.
  *
  * 제휴몰 의 cloudfront `.../apis/search_img.php?code=` 는 발급 직후에만 열리는
- * 임시 토큰이다 (scripts/collect-external-hotdeals.js 주석의 실측: 몇 시간 뒤 404).
+ * 임시 토큰이다 (실측: 몇 시간 뒤 404).
  * 검색엔진·공유 카드가 나중에 가져가면 깨진다 — 그런 주소는 내보내지 않는다.
  */
 function isDurableImage(u) {

@@ -18,10 +18,6 @@ const { qualitySnapshot } = require('./_quality');
 // 달력 월은 KST 기준이다. 이 크론은 KST 03:00 에 도는데, 그 시각의 UTC 는
 // 매월 1일이면 아직 전달이다 (_kst.kstMonth 주석 참고).
 const { kstMonth } = require('./_kst');
-// PRO 자동결제 갱신. 새 엔드포인트를 만들 자리가 없어(Hobby 12개 상한) 여기 얹는다.
-const billing = require('./_billing');
-// 진단용. 키 값은 절대 읽지 않고 keySummary()(환경/유형만) 로만 쓴다.
-const toss = require('./_toss');
 
 // 한 번에 3개씩만 돌려서 함수 실행 시간(maxDuration 60초) 안에 끝나게 한다.
 // 쿠팡 호출은 _coupang.js가 최소 간격을 두고 직렬화하므로 이 숫자만큼
@@ -172,73 +168,6 @@ module.exports = Object.assign(async function handler(req, res) {
 
   const started = Date.now();
 
-  /*
-   * ★ 결제부터 처리한다 — 상품 수집보다 먼저.
-   *
-   * 예전에는 수집 루프가 먼저였다. 그런데 그 루프는 TIME_BUDGET_MS(45초)를
-   * 다 쓸 때까지 도는데 함수 상한(vercel.json maxDuration)은 60초다. 즉
-   * 갱신·미결정리에 남는 시간이 최악 15초뿐이고, chargeBilling 은 혼자
-   * 최대 60초(_toss.CHARGE_TIMEOUT_MS)까지 걸릴 수 있다. 그러면 갱신
-   * 대상이 몇 건만 있어도 뒤쪽이 통째로 잘려 그날 청구가 나가지 않는다.
-   *
-   * 우선순위를 뒤집는 것이 맞다.
-   *   · 수집이 밀리면 — 다음 실행(KST 03시·06시)과 GitHub Actions 수집기가
-   *     같은 일을 다시 한다. 루프에 이미 skipped 처리가 있다.
-   *   · 청구가 밀리면 — 돈이 걸린다. 되돌리기가 비싸다.
-   *
-   * started 를 위에 두었으므로 수집 루프의 leftMs 는 "결제가 쓰고 남은 시간"
-   * 으로 자동 계산된다. 예산이 바닥나면 루프가 알아서 다음 실행으로 넘긴다.
-   */
-
-  /*
-   * PRO 자동결제 갱신.
-   *
-   * ★ 왜 여기 있는가 — Vercel Hobby 는 서버리스 함수 12개가 상한이고 이미
-   *   11개다. 갱신은 하루 한 번이면 충분하므로, CRON_SECRET 뒤에서 매일 도는
-   *   이 함수에 얹는다. 새 엔드포인트를 만들면 배포가 상한에 걸린다.
-   *
-   * 갱신이 실패해도 수집을 막지 않는다 — 서로 무관한 일이다.
-   */
-  let renewal = { attempted: 0, renewed: 0, failed: 0, gaveUp: 0 };
-  try {
-    renewal = await billing.renewDueSubscriptions();
-  } catch (e) {
-    console.error(`[cron] 구독 갱신 중 오류(수집 결과에는 영향 없음): ${e.message}`);
-    renewal = { attempted: 0, renewed: 0, failed: 0, gaveUp: 0, error: e.message };
-  }
-  if (renewal.error) {
-    /*
-     * 조용히 넘기지 않는다. 마이그레이션(2026-08-24-...) 전이면 여기서
-     * subscriptions.renew_failures 컬럼이 없어 매일 실패한다 — 로그가 없으면
-     * 자동결제가 한 번도 안 돌고 있다는 것을 아무도 모른다.
-     */
-    console.error(`[cron] 구독 갱신을 돌리지 못했습니다: ${renewal.error}`);
-  } else if (renewal.attempted) {
-    console.log(`[cron] 구독 갱신 ${renewal.renewed}/${renewal.attempted}건 성공`
-      + ` (실패 ${renewal.failed}, 포기 ${renewal.gaveUp})`);
-  }
-
-  /*
-   * 신규 가입 결제 중 confirm 이 maxDuration(60초)에 잘려 charging 으로 멈춘
-   * 주문을 정리한다. renewOne 과 달리 갱신 스케줄과 무관하게 발생할 수 있어
-   * (billing.sweepStalePayments 주석 참고) 별도로 돌린다. 갱신과 마찬가지로
-   * 수집 결과에는 영향을 주지 않는다.
-   */
-  let staleSweep = { checkedCharging: 0, checkedPending: 0, paid: 0, failed: 0, unresolved: 0, expiredPending: 0 };
-  try {
-    staleSweep = await billing.sweepStalePayments();
-  } catch (e) {
-    console.error(`[cron] 미결 결제 정리 중 오류(수집 결과에는 영향 없음): ${e.message}`);
-    staleSweep = { ...staleSweep, error: e.message };
-  }
-  if (staleSweep.error) {
-    console.error(`[cron] 미결 결제 정리를 돌리지 못했습니다: ${staleSweep.error}`);
-  } else if (staleSweep.checkedCharging || staleSweep.checkedPending) {
-    console.log(`[cron] 미결 결제 정리 — charging ${staleSweep.checkedCharging}건 확인`
-      + ` (복구 ${staleSweep.paid}, 실패확정 ${staleSweep.failed}, 보류 ${staleSweep.unresolved})`
-      + ` / 방치된 pending ${staleSweep.expiredPending}건 만료`);
-  }
-
   const results = [];
   const targets = await collectTargets();
   let skipped = 0;
@@ -290,8 +219,6 @@ module.exports = Object.assign(async function handler(req, res) {
     skipped,
     elapsedMs,
     coupang,
-    renewal,
-    staleSweep,
     results
   });
 }, { collectTargets, demandKeywords, volatileSlotFor, dispatchVolatile, VOLATILE_SCHEDULES });
@@ -390,49 +317,18 @@ async function diagnose(req, res) {
       COUPANG_SECRET_KEY: process.env.COUPANG_SECRET_KEY ? `설정됨(${process.env.COUPANG_SECRET_KEY.length}자)` : '없음',
       /*
        * ★ 없으면 로그인 자체가 안 된다 — 인증코드 메일이 나가지 않으므로
-       *   AI·위시리스트·결제까지 전부 막힌다. 출시 전 필수.
+       *   AI·위시리스트까지 전부 막힌다. 출시 전 필수.
        */
       RESEND_API_KEY:     process.env.RESEND_API_KEY     ? '설정됨' : '★없음 (인증코드 메일 발송 불가 → 로그인 불가)',
-      OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY ? '설정됨' : '★없음 (AI Concierge 불가)',
-      SUPABASE_URL:       process.env.SUPABASE_URL       ? '설정됨' : '★없음',
-      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY ? '설정됨' : '★없음',
-      // Neon 전환 스위치(api/_supabase.js). Neon 이어도 SUPABASE_SECRET_KEY 는 서명 키 재료라 지우면 안 된다.
-      DB_BACKEND:         process.env.SEOSA_DB_BACKEND === 'neon' ? 'neon' : 'supabase',
-      NEON_DATABASE_URL:  process.env.NEON_DATABASE_URL  ? '설정됨' : (process.env.SEOSA_DB_BACKEND === 'neon' ? '★없음' : '없음 (Supabase 사용 중)'),
+      OPENAI_API_KEY:     process.env.OPENAI_API_KEY     ? '설정됨' : '★없음 (AI Concierge 불가)',
+      // DB 는 Neon 하나 (2026-12-03 Supabase 연결 삭제).
+      NEON_DATABASE_URL:  process.env.NEON_DATABASE_URL  ? '설정됨' : '★없음 (DB 불가)',
       CRON_SECRET:        process.env.CRON_SECRET        ? '설정됨' : '없음',
-      // 없으면 _auth 가 SUPABASE_SECRET_KEY 에서 파생한다 (동작은 한다).
-      AUTH_SECRET:        process.env.AUTH_SECRET        ? '설정됨' : '없음 (SUPABASE_SECRET_KEY 에서 파생)'
+      AUTH_SECRET:        process.env.AUTH_SECRET        ? '설정됨' : '★없음 (로그인 토큰 서명 불가)'
     },
-    /*
-     * 결제 키 진단 — 값이 아니라 "환경(test/live)"과 "유형(api/widget)"만.
-     *
-     * 과거 사고 두 건이 여기서 잡힌다.
-     *   kind=widget  → 프론트 tp.payment() 가 거부한다 (PRO 결제가 시작조차 안 됨).
-     *                  Toss 콘솔 "결제 > API 개별 연동" 의 ck/sk 키로 바꿔야 한다.
-     *   env 불일치   → test/live 혼용. 실청구가 테스트로 오인되거나 그 반대.
-     */
-    toss: (() => {
-      const s = toss.keySummary();
-      const problems = [];
-      if (!toss.isConfigured()) problems.push('★ 키 미설정 — PRO 결제가 열리지 않습니다');
-      if (toss.isWidgetClientKey()) problems.push('★ TOSS_CLIENT_KEY 가 결제위젯 유형(gck) — API 개별 연동 키(ck)로 교체하세요');
-      if (toss.isWidgetSecretKey()) problems.push('★ TOSS_SECRET_KEY 가 결제위젯 유형(gsk) — API 개별 연동 키(sk)로 교체하세요');
-      if (toss.isMixedKeyEnv()) problems.push('★ client/secret 환경 불일치 (test+live 혼용)');
-      if (toss.isConfigured() && toss.isTestKey()) problems.push('테스트 키입니다 — 실제 정산이 되지 않습니다');
-      return { client: s.client, secret: s.secret, 문제: problems.length ? problems : ['없음'] };
-    })(),
-    /*
-     * AI Cost Guard (2026-09-02). "유료 비용 0원" 을 주장하려면 볼 수 있어야 한다.
-     * zeroCost:false 이면 이 인스턴스에서 유료 호출이 실제로 나간 것이다.
-     */
+    // AI 사용량 — OpenAI 전용(2026-12-03). 이 인스턴스 기준 호출 수·추정 비용.
     ai: (() => {
-      try {
-        const s = require('./_llm').stats();
-        return Object.assign({}, s, {
-          문제: s.zeroCost ? ['없음']
-            : [`★ 유료 모델 호출 ${s.paidCalls}회 — zero-cost 정책이 깨졌습니다`]
-        });
-      } catch (e) { return { error: e.message }; }
+      try { return require('./_llm').stats(); } catch (e) { return { error: e.message }; }
     })(),
     // 이 인스턴스 기준
     instance: localStats(),

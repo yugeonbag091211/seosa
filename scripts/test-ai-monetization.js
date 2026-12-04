@@ -12,13 +12,12 @@ function check(ok, label, detail) {
 
 console.log('=== AI 무제한 정책 / abuse protection ===\n');
 const ai = fs.readFileSync(path.join(ROOT, 'api', 'ai.js'), 'utf8');
-const plan = fs.readFileSync(path.join(ROOT, 'api', '_plan.js'), 'utf8');
 const ui = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
 
 check(!/ai_quota_reserve|plan\.reserve\(|AI_DAILY_LIMIT_REACHED/.test(ai),
   '★ /api/ai에 product quota 차단 경로가 없다');
-check(!/\breserve\s*\(|\brelease\s*\(|usagePayload\s*\(|FREE_DAILY_AI_LIMIT|PRO_DAILY_AI_LIMIT/.test(plan),
-  '★ _plan은 질문 횟수를 계산하거나 차감하지 않는다');
+check(!fs.existsSync(path.join(ROOT, 'api', '_plan.js')) && !fs.existsSync(path.join(ROOT, 'api', 'payment.js')),
+  '★ 요금제·결제 코드가 없다 (2026-12-03 삭제)');
 check(!/남은 횟수|오늘의 AI 사용량|AI_DAILY_LIMIT_REACHED|하루 3회 무료/.test(ui),
   '★ UI에 질문 잔여량·업그레이드 유도 문구가 없다');
 check(/name: 'ai-ip-flood', limit: 300/.test(ai) && /name: 'ai', limit: 30[\s\S]{0,100}key: aiRateKey/.test(ai),

@@ -49,11 +49,6 @@ http.applyCors = () => true;
 http.noStore = () => {};
 const rl = require('../api/_ratelimit');
 rl.guard = () => true;
-const plan = require('../api/_plan');
-plan.resolvePlan = async () => ({ plan: 'pro', limit: 9999 });
-plan.reserve = async () => ({ allowed: true, used: 1, degraded: false });
-plan.release = async () => {};
-plan.usagePayload = (p, used, limit) => ({ plan: p, used, limit, remaining: limit - used });
 
 const shop = require('../api/_shop');
 const trust = require('../api/_trust');

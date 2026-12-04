@@ -160,11 +160,6 @@ http.applyCors = () => true;
 http.noStore = () => {};
 const rateLimit = require('../api/_ratelimit');
 rateLimit.guard = () => true;
-const plan = require('../api/_plan');
-plan.resolvePlan = async () => ({ plan: 'pro', limit: 100000 });
-plan.reserve = async () => ({ allowed: true, used: 1, degraded: false });
-plan.release = async () => {};
-plan.usagePayload = (p, used, limit) => ({ plan: p, used, limit, remaining: limit - used });
 const shop = require('../api/_shop');
 const trust = require('../api/_trust');
 const priceStats = require('../api/_pricestat');
@@ -920,9 +915,6 @@ async function main() {
   }
   if (maxBudgetUsd == null) {
     throw new Error('실제 평가에는 양수 LIVE_REDTEAM_MAX_USD 비용 상한이 필요합니다.');
-  }
-  if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY && !process.env.OPENROUTER_API_KEY) {
-    process.env.OPENROUTER_API_KEY = 'LIVE_REDTEAM_GATE_ONLY_NOT_A_CREDENTIAL';
   }
   const offset = Math.max(0, Number(arg('--offset', '0')) || 0);
   const limit = Math.max(0, Number(arg('--limit', String(all.length))) || 0);

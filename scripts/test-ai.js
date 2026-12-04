@@ -8,7 +8,7 @@ process.env.SEOSA_TEST_MALL = 'TEST_MALL';
  *   여기서 검증하는 것은 "언제 검색을 하는가 / 무엇을 검색어로 쓰는가 /
  *   프론트에 무엇을 넘기는가" 처럼 모델 응답과 무관하게 정해지는 부분이다.
  *
- *   모델이 실제로 어떻게 분류하는지는 scripts/test-intent.js 가 검증한다
+ *   모델이 실제로 어떻게 분류하는지는 scripts/eval-live-answers.js 로 확인한다
  *   (그쪽은 API 를 부르므로 비용이 든다).
  */
 'use strict';

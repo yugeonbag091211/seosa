@@ -5,9 +5,7 @@
 const assert = require('assert');
 const Module = require('module');
 
-process.env.OPENROUTER_API_KEY = 'offline-routing-test';
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
+require('./_openai-stub').install();
 
 const http = require('../api/_http');
 http.applyCors = () => true;
@@ -44,31 +42,8 @@ Module._load = function(request, parent, isMain) {
   return realLoad.apply(this, arguments);
 };
 
-const newsFetch = require('../api/_news-fetch');
-let newsMode = 'ok';
-let newsApiCalls = 0;
-newsFetch.fetchGdelt = async queries => {
-  newsApiCalls++;
-  assert.strictEqual(queries.length, 1, '요청당 뉴스 검색 API는 한 번만 호출');
-  if (newsMode === 'empty') return { items: [], stats: { failed: 1 } };
-  return {
-    items: [
-      {
-        title: 'OpenAI launches agent shopping API',
-        url: 'https://example.com/openai-agent-shopping',
-        publishedAt: FIXTURE_PUBLISHED_AT,
-        shortSummary: 'Agents can retrieve product information with cited sources.',
-        source: 'GDELT · example.com'
-      }
-    ],
-    stats: { attempted: 1, ok: 1 }
-  };
-};
-newsFetch.fetchFeeds = async () => ({ items: [], stats: { attempted: 2, ok: 0 } });
-
 const handler = require('../api/ai');
 const Intent = require('../api/_intent');
-const NewsResearch = require('../api/_news-research');
 const { canonicalIntent } = handler._internal;
 
 function call(question) {
@@ -180,7 +155,8 @@ async function test(name, fn) {
     assert.strictEqual(r.body.intent, 'SEOSA_ANALYSIS');
     assert.strictEqual(productSearchCalls, 0);
     assert.strictEqual(dealEngineCalls, 0);
-    assert.strictEqual(r.body.newsSources.length, 1);
+    assert.deepStrictEqual(r.body.newsSources, []);
+    assert.strictEqual(r.body.degradedReason, 'NEWS_UNSUPPORTED');
   });
 
   await test('상품 관련 명시적 뉴스 요청도 상품/Deal Engine 호출 0회', async () => {
@@ -192,55 +168,19 @@ async function test(name, fn) {
     assert.strictEqual(dealEngineCalls, 0);
   });
 
-  await test('뉴스 AI generation 실패 → 출처/날짜 결정론 요약, 상품 fallback 금지', async () => {
+  await test('뉴스 질문은 정해진 안내로 끝난다 (뉴스 소스 제거, 상품 fallback 금지)', async () => {
     productSearchCalls = 0;
     dealEngineCalls = 0;
-    generationCalls = 0;
-    const r = await call('오늘 AI 뉴스 알려줘');
-    assert.strictEqual(r.body.intent, 'NEWS_RESEARCH');
-    assert.ok(generationCalls > 0, 'generation 실패 경로가 실행돼야 함');
+    const r = await call('OpenAI 최신 뉴스 알려줘');
+    assert.match(r.body.text, /뉴스·소식 검색은 지원하지 않아요/);
+    assert.deepStrictEqual(r.body.newsSources, []);
     assert.strictEqual(productSearchCalls, 0);
     assert.strictEqual(dealEngineCalls, 0);
-    assert.match(r.body.text, new RegExp(FIXTURE_DATE));
-    assert.match(r.body.text, /GDELT · example\.com/);
-    assert.match(r.body.text, /https:\/\/example\.com\/openai-agent-shopping/);
-    assert.doesNotMatch(r.body.text, /AI 설명을 만들지 못했어요|오늘담은|상품.*추천/);
-  });
-
-  await test('뉴스 검색 자체 실패 → 명시적 실패 문구, 상품 fallback 금지', async () => {
-    newsMode = 'empty';
-    productSearchCalls = 0;
-    const r = await call('OpenAI 최신 뉴스 알려줘');
-    assert.strictEqual(r.body.text, '현재 최신 뉴스 검색에 실패했습니다.');
-    assert.strictEqual(productSearchCalls, 0);
-    assert.deepStrictEqual(r.body.newsSources, []);
-    newsMode = 'ok';
-  });
-
-  await test('뉴스 질문은 실제 뉴스 검색 API 경로를 호출한다', () => {
-    assert.ok(newsApiCalls >= 3);
   });
 
   await test('LLM 분류 코드 N/S를 검색어 없이 파싱한다', () => {
     assert.deepStrictEqual(handler._internal.parseClassification('N|무시할 상품어'), { intent: 'N', query: '' });
     assert.deepStrictEqual(handler._internal.parseClassification('S'), { intent: 'S', query: '' });
-  });
-
-  await test('"오늘" 뉴스는 KST 오늘 이전 기사를 섞지 않는다', async () => {
-    const item = (title, publishedAt) => ({
-      title, publishedAt, url: `https://example.com/${encodeURIComponent(title)}`,
-      shortSummary: 'OpenAI agent API update', source: 'fixture'
-    });
-    const r = await NewsResearch.research('오늘 AI 뉴스', {
-      now: new Date('2026-09-11T03:00:00.000Z'),
-      fetcher: {
-        fetchGdelt: async () => ({ items: [
-          item('old', '2026-09-10T12:00:00.000Z'),
-          item('today', '2026-09-11T01:00:00.000Z')
-        ], stats: {} })
-      }
-    });
-    assert.deepStrictEqual(r.articles.map(x => x.title), ['today']);
   });
 
   Module._load = realLoad;

@@ -16,10 +16,8 @@ const Module = require('module');
 
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'offline-conversation-signing-key';
 delete process.env.OPENAI_API_KEY;
-process.env.OPENROUTER_API_KEY = 'sk-or-v1-OFFLINE-CONVERSATION';
-process.env.OPENROUTER_MODELS = 'test/offline:free';
-delete process.env.GEMINI_API_KEY;
-delete process.env.GROQ_API_KEY;
+// LLM 은 OpenAI 하나(2026-12-03). 아래 가짜 fetch(chat/completions 모양)에 OpenAI 호출을 잇는다.
+require('./_openai-stub').install();
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SECRET_KEY;
 delete process.env.SEOSA_DB_READONLY;

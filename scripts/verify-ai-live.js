@@ -75,7 +75,7 @@ if (!(process.env.COUPANG_ACCESS_KEY && process.env.COUPANG_SECRET_KEY)) {
   console.error('LIVE_PREFLIGHT_FAIL marketplace_credentials: 실제 상품 API 키가 없어 실호출 검증을 실행하지 않습니다.');
   process.exit(2);
 }
-if (!((process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) || process.env.NEON_DATABASE_URL)) {
+if (!process.env.NEON_DATABASE_URL) {
   console.error('LIVE_PREFLIGHT_FAIL database_credentials: 읽기 전용 데이터 조회 환경이 구성되지 않았습니다.');
   process.exit(2);
 }

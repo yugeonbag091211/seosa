@@ -9,7 +9,7 @@
  * 모양으로 DB 를 읽고 쓴다. 이걸 파일마다 SQL 로 다시 쓰면 회귀 위험이
  * 파일 수만큼 생긴다. 대신 그 호출 모양을 그대로 받아 같은 결과를 돌려주는
  * 얇은 층을 하나 두고, 이 층 하나를 Supabase(PostgREST) 동작과 맞춘다.
- * api/_supabase.js 가 SEOSA_DB_BACKEND=neon 일 때만 이 모듈을 쓴다.
+ * api/_supabase.js 가 늘 이 모듈을 쓴다 (2026-12-03 Supabase 연결 삭제).
  *
  * ── 맞춘 동작 (2026-10-21, @supabase/postgrest-js 2.110.8 소스와 대조) ──
  *
@@ -201,15 +201,6 @@ function filterValue(value) {
 
 let pool = null;
 
-function assertEnabled() {
-  if (process.env.SEOSA_DB_BACKEND !== 'neon' || process.env.SEOSA_NEON_EXPERIMENTAL !== '1') {
-    throw new AdapterError('Neon adapter explicitly disabled', 'CONFIG');
-  }
-  if (process.env.VERCEL_ENV === 'production' && process.env.SEOSA_NEON_PRODUCTION_APPROVED !== '1') {
-    throw new AdapterError('Neon production transition not approved', 'CONFIG');
-  }
-}
-
 // pg 8 currently treats sslmode=require/prefer/verify-ca as verify-full,
 // but warns that pg 9 will weaken those aliases. Freeze the present
 // hostname+certificate verification semantics without changing stored env
@@ -223,7 +214,6 @@ function normalizeNeonSslMode(connectionString) {
 
 function getPool() {
   if (pool) return pool;
-  assertEnabled();
   const rawConnectionString = process.env.NEON_DATABASE_URL;
   if (!rawConnectionString || !/^postgres(ql)?:\/\//.test(rawConnectionString)) {
     throw new AdapterError('NEON_DATABASE_URL 환경변수 누락 또는 형식 오류', 'CONFIG');

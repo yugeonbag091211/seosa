@@ -50,4 +50,4 @@ export async function deleteAccountFlow(d: DeletionDeps): Promise<DeletionResult
 
 /** What the confirmation screen lists — the same tables api/_account.js deletes and keeps. */
 export const DELETED_ON_SERVER = ['가격 알림', '찜·기록 동기화', '취향 프로필', 'AI 사용 기록', '구독 정보', '인증 코드'] as const;
-export const RETAINED_ON_SERVER = '결제 기록 (전자상거래법에 따라 5년 보관)';
+export const RETAINED_ON_SERVER = '이메일과 연결되지 않은 익명 방문 통계만 남아요';
