@@ -310,7 +310,6 @@ for (const g of [...F.models, { query: '삼성', items: [
     './_search-category-guard': require('../api/_search-category-guard'),
     './_category-store': require('../api/_category-store'),
     './_search-provenance': require('../api/_search-provenance'),
-    './_canonicalconsumer': { config: () => ({ enabled: false, percent: 0 }), async collapseItems(items) { return items; } },
     // 구매 링크 관문 — 순수 함수라 진짜 모듈을 쓴다.
     './_affiliate': require('../api/_affiliate')
   };
@@ -373,7 +372,6 @@ console.log('\nPRODUCT_KIND_CLASSIFY_ENABLED=1: GPT 1회 분류 안전망 연결
       './_search-category-guard': require('../api/_search-category-guard'),
       './_category-store': require('../api/_category-store'),
       './_search-provenance': require('../api/_search-provenance'),
-      './_canonicalconsumer': { config: () => ({ enabled: false, percent: 0 }), async collapseItems(it) { return it; } },
       './_affiliate': require('../api/_affiliate')
     };
     const envBackup = process.env.PRODUCT_KIND_CLASSIFY_ENABLED;
@@ -446,7 +444,6 @@ console.log('\nSEARCH_CATEGORY_GUARD_ENABLED=1: 카테고리 안전망 연결 �
       './_search-category-guard': require('../api/_search-category-guard'),
       './_category-store': { lookupCategories: fakeLookupCategories },
       './_search-provenance': require('../api/_search-provenance'),
-      './_canonicalconsumer': { config: () => ({ enabled: false, percent: 0 }), async collapseItems(it) { return it; } },
       './_affiliate': require('../api/_affiliate')
     };
     const envBackup = process.env.SEARCH_CATEGORY_GUARD_ENABLED;

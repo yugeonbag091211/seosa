@@ -14,14 +14,6 @@
   ],
   "rewrites": [
     {
-      "source": "/api/identity-review",
-      "destination": "/api/history?__route=identity-review"
-    },
-    {
-      "source": "/admin/identity-review",
-      "destination": "/public/identity-review.html"
-    },
-    {
       "source": "/api/history-batch",
       "destination": "/api/history?__route=batch"
     },
@@ -195,24 +187,6 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, follow"
-        }
-      ]
-    },
-    {
-      "source": "/identity-review.html",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        }
-      ]
-    },
-    {
-      "source": "/admin/identity-review",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
         }
       ]
     }

@@ -36,10 +36,7 @@ function isSameOffer(a, b) {
   return true;
 }
 function price(x) { return money(x && (x.lprice ?? x.price)); }
-function purchaseOfferPrice(x) {
-  return x && x.isCanonicalGroup === true && money(x.displayPrice)
-    ? money(x.displayPrice) : price(x);
-}
+function purchaseOfferPrice(x) { return price(x); }
 function unsafeHistoryClaim(text) {
   // Match affirmative recorded trends, not statements disclosing uncertainty.
   const lines = String(text || '').split(/[\n.!?。]+/);
@@ -76,16 +73,6 @@ function applyFactGate(payload, options = {}) {
     const matches = eligible.filter(it => {
       if (isSameOffer(card, it)) return true;
       if (!card || !it || !id(card.productId) || id(card.productId) !== id(it.productId)) return false;
-      // A canonical card has a representative offer plus a separately
-      // verified lowest *display* offer. The ranked item intentionally keeps
-      // its stable group product ID while moving price and mall to that offer.
-      // Verify both prices/merchant instead of comparing the group shell
-      // against the display offer as if they were the same listing.
-      if (card.isCanonicalGroup === true && it.isCanonicalGroup === true) {
-        return money(card.displayPrice) > 0
-          && money(card.displayPrice) === price(it)
-          && id(card.canonicalLowestMerchant) === id(it.mall);
-      }
       const mall = id(card.mall), ownerMall = id(it.mallId || it.mall);
       if (!mall || mall.toLowerCase() !== ownerMall.toLowerCase()) return false;
       if (card.isCoupang || /쿠팡|coupang/i.test(mall) || id(card.vendorItemId)) return false;
@@ -93,15 +80,10 @@ function applyFactGate(payload, options = {}) {
     });
     const ranked = matches.length === 1 ? matches[0] : null;
     if (!authoritative || !ranked) {
-      const group = card && card.isCanonicalGroup === true && authoritative
-        && eligible.some(it => it && it.isCanonicalGroup === true
-          && id(it.productId) === id(card.productId));
-      failures.push(group ? 'PRICE_MISMATCH' : 'UNKNOWN_PRODUCT_ID');
+      failures.push('UNKNOWN_PRODUCT_ID');
       continue;
     }
-    if (!price(card) || price(card) !== price(authoritative)
-      || (money(card.displayPrice) && money(authoritative.displayPrice)
-        && money(card.displayPrice) !== money(authoritative.displayPrice))) {
+    if (!price(card) || price(card) !== price(authoritative)) {
       failures.push('PRICE_MISMATCH');
     }
     if (hardBudget && purchaseOfferPrice(card) > hardBudget) failures.push('BUDGET_VIOLATION');

@@ -41,7 +41,7 @@ const S = require('./_search');
 const TIER = Object.freeze({ EXACT: 0, NEAR: 1, SIBLING: 2, EXCLUDED: 3, MISMATCH: 9 });
 
 /*
- * 색·용량·상태 표기 읽기는 오퍼 식별(_offeridentity)과 같은 규칙이어야 한다 — 공용 모듈에 둔다.
+ * 색·용량·상태 표기 읽기는 공용 모듈(_identitycore)에 둔다.
  * ★ 이 파일은 «질의 ↔ 후보» 계약만 다룬다. 표기 읽기를 여기서 다시 만들지 않는다.
  */
 const {
