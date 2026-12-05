@@ -30,8 +30,6 @@ const {
  * 그대로 전한다. 어느 단계에서 멈춰도 사용자는 빈손으로 끝나지 않는다.
  */
 const llm = require('./_llm');
-const Canonical = require('./_canonicalconsumer');
-const CANONICAL_SOURCE = Symbol('server-verified-canonical-consumer');
 
 /*
  * 프롬프트 판번호 (지시 47항).
@@ -302,19 +300,6 @@ function normItem(raw) {
     };
   }
 
-  // Canonical metadata is accepted only from server-verified catalog/search rows.
-  if (p[CANONICAL_SOURCE] === true && p.isCanonicalGroup === true && Array.isArray(p.offers)) {
-    out.isCanonicalGroup = true;
-    out.canonicalGroupId = safeText(p.canonicalGroupId, 40);
-    out.canonicalKey = safeText(p.canonicalKey, 80);
-    out.offerCount = Math.max(0, Math.min(20, Math.floor(num(p.offerCount))));
-    out.lowestPrice = num(p.lowestPrice);
-    out.lowestMerchant = safeText(p.lowestMerchant, 60);
-    out.offers = p.offers.slice(0, 20).map(offer => ({
-      mallLabel: safeText(offer && offer.mallLabel, 60), price: num(offer && offer.price)
-    })).filter(offer => offer.mallLabel && offer.price > 0);
-  }
-
   const h = (p.hist && typeof p.hist === 'object') ? p.hist : null;
   if (h) {
     const hist = {
@@ -411,9 +396,6 @@ function describe(it, withPoints, compact) {
   if (it.listPrice) priceLine += ` | 쿠팡 정가 ${won(it.listPrice)}원 | 정가 대비 할인율 ${it.discountPct}%`;
   if (it.refHighPrice) priceLine += ` | 네이버 참고최고가 ${won(it.refHighPrice)}원(정가 아님·할인율 계산 금지)`;
   lines.push(priceLine);
-  if (it.isCanonicalGroup === true && it.offerCount > 1 && it.lowestPrice > 0) {
-    lines.push(`  같은 상품으로 확인된 판매처 ${it.offerCount}곳; 현재 최저 관측가 ${won(it.lowestPrice)}원 (${safeText(it.lowestMerchant, 60)})`);
-  }
 
   if (compact) {
     /*
@@ -1546,81 +1528,9 @@ function fromSearchResult(it) {
     o.discountPct = num(it && it.savePct);
   }
   if (it && it.trust) o.trust = it.trust;
-  if (it && it.isCanonicalGroup === true && Array.isArray(it.offers)) {
-    o.isCanonicalGroup = true;
-    o.canonicalGroupId = it.canonicalGroupId;
-    o.canonicalKey = it.canonicalKey;
-    o.offerCount = it.offerCount;
-    o.lowestPrice = it.lowestPrice;
-    o.lowestMerchant = it.lowestMerchant;
-    o.offers = it.offers;
-    Object.defineProperty(o, CANONICAL_SOURCE, { value: true });
-  }
   // 가격 기록(attachHistory 가 붙여 둔 값). normItem 이 다시 한 번 검사한다.
   if (it && it.hist) o.hist = it.hist;
   return o;
-}
-
-/**
- * canonical 로 접힌 후보의 «AI 가 읽는» 가격·판매처를 카드 표시값과 맞춘다.
- *
- * Canonical.annotate 는 대표 상품의 productId·가격을 «기록 식별» 로 남기고 표시값을
- * displayPrice·displayMerchant 로 따로 붙인다. 카드(toCard)는 표시값을 쓰는데 프롬프트·
- * 결정론 답변·결정 엔진은 price·mall 을 읽는다. 대표가 최저가 판매처가 아니면 둘이 갈라져
- * «카드 189,000원 / 답변 199,000원» 이 된다(2026-10-15 소니 WH-CH730N 실측).
- *
- * productId·mallId·vendorItemId(추천 참조·가격 기록 식별)는 그대로 둔다. 최저가 오퍼가
- * 대표와 다른 판매 글이면 대표의 가격 기록·정가는 이 가격의 근거가 아니므로 뗀다 —
- * 다른 판매처의 기록으로 «평소보다 싸다» 를 말하지 않는다(fail-closed).
- */
-function canonicalDisplayItem(it, source) {
-  if (!it || it.isCanonicalGroup !== true) return it;
-  const s = source || it;
-  const price = num(s.displayPrice);
-  if (!(price > 0)) return it;
-  const merchant = safeText(s.displayMerchant, 60);
-  const sameOffer = String(s.displayProductId || '') === String(it.productId || '')
-    && String(s.displayVendorItemId || '') === String(it.vendorItemId || '')
-    && num(it.price) === price;
-  it.price = price;
-  if (merchant) it.mall = merchant;
-  if (!sameOffer) {
-    delete it.hist;
-    delete it.verdict;
-    delete it.listPrice;
-    delete it.discountPct;
-    delete it.refHighPrice;
-    // 표시 오퍼의 기록은 attachDisplayHistory 가 같은 기준(옵션 엄격)으로 따로 붙인다.
-    const key = {
-      productId: String(s.displayProductId || ''),
-      mall: String(s.canonicalLowestMall || ''),
-      vendorItemId: String(s.displayVendorItemId || '')
-    };
-    if (key.productId && key.mall) Object.defineProperty(it, '_displayHistKey', { value: key, enumerable: false, configurable: true });
-  }
-  return it;
-}
-
-/**
- * canonicalDisplayItem 이 대표의 기록을 뗀 후보에, 표시 오퍼 «자신» 의 가격 기록을 붙인다.
- *
- * 그대로 두면 묶음 후보만 기록 가점(_shopintent scoreItem)을 잃어, 189,000원 묶음이
- * 기록이 붙은 묶음 밖 199,000원보다 아래로 갔다(2026-10-15 운영 데이터 읽기 전용 재현).
- * 기록이 없으면 붙이지 않는다 — 근거 없이 가점을 주지 않는다.
- */
-async function attachDisplayHistory(items) {
-  const targets = (items || []).filter(it => it && it._displayHistKey && !it.hist);
-  if (!targets.length) return;
-  try {
-    const { loadStats } = require('./_pricestat');
-    const stats = await loadStats(targets.map(it => it._displayHistKey), { strictOption: true });
-    targets.forEach(it => {
-      const st = statFor(stats, it._displayHistKey);
-      if (st) it.hist = st;
-    });
-  } catch (e) {
-    console.warn(`[ai] 묶음 표시 오퍼 가격 기록 조회 실패(기록 없이 진행): ${e.message}`);
-  }
 }
 
 /**
@@ -1649,32 +1559,6 @@ function toCard(it, stat) {
    */
   const label = safeText(it && it.mallLabel, 30);
   if (label) card.mallLabel = label;
-  if (it && it.isCanonicalGroup === true && Array.isArray(it.offers) && it.offers.length > 1) {
-    card.isCanonicalGroup = true;
-    card.canonicalGroupId = safeText(it.canonicalGroupId, 40);
-    card.canonicalKey = safeText(it.canonicalKey, 80);
-    card.offerCount = Math.min(20, it.offers.length);
-    card.lowestPrice = num(it.lowestPrice);
-    card.lowestMerchant = safeText(it.lowestMerchant, 60);
-    card.offers = it.offers.slice(0, 20).map(offer => ({
-      mall: safeText(offer.mall, 30), mallLabel: safeText(offer.mallLabel, 60),
-      productId: safeText(offer.productId, MAX_PRODUCT_ID_LEN), vendorItemId: safeText(offer.vendorItemId, 60),
-      title: safeText(offer.title, MAX_TITLE_LEN), price: num(offer.price),
-      link: require('./_affiliate').safeBuyLink(offer.link, offer)
-    })).filter(offer => offer.price > 0 && offer.link);
-    const lowest = card.offers.slice().sort((a, b) => a.price - b.price)[0];
-    if (lowest && lowest.link) {
-      card.canonicalLowestPrice = lowest.price;
-      card.canonicalLowestMerchant = lowest.mallLabel;
-      card.canonicalLowestMall = lowest.mall;
-      card.canonicalLowestLink = lowest.link;
-      card.canonicalLowestProductId = lowest.productId;
-      card.canonicalLowestVendorItemId = lowest.vendorItemId;
-      card.displayPrice = lowest.price;
-      card.displayMerchant = lowest.mallLabel;
-      card.displayBuyLink = lowest.link;
-    }
-  }
   // Keep the exact Coupang option attached to its price and purchase URL in the response.
   // 제휴몰 identifiers must never be mislabeled as Coupang vendorItemIds.
   if (it && it.isCoupang === true && AC.isCoupangMall(it.mall)) {
@@ -1690,7 +1574,7 @@ function toCard(it, stat) {
    *   않는다. 근거가 없으면 아무 줄도 붙이지 않는다.
    */
   const price = card.lprice;
-  if (stat && price > 0 && card.isCanonicalGroup !== true) {
+  if (stat && price > 0) {
     if (hasConfirmedRecordLow(stat) && price <= stat.low) {
       card.note = price < stat.low ? '최근 관측 기록 최저보다 낮음' : '최근 관측 기록 최저';
     }
@@ -1716,7 +1600,7 @@ function toCard(it, stat) {
    * 그 옵션의 최근 관측가(loadStats strictOption — 다른 옵션·옛 행은 섞이지 않는다)만, 오래된 것부터.
    * 날짜·통계는 싣지 않는다 — 그림만 그리고 숫자로 말하는 것은 note 한 곳이다.
    */
-  if (stat && card.isCanonicalGroup !== true && Array.isArray(stat.points) && stat.points.length >= 3) {
+  if (stat && Array.isArray(stat.points) && stat.points.length >= 3) {
     const spark = stat.points.slice(-6).map(pt => num(pt && pt.p)).filter(v => v > 0);
     if (spark.length >= 3) card.spark = spark;
   }
@@ -5089,17 +4973,10 @@ module.exports = async function handler(req, res) {
         }));
       } else {
         contextRaw = settled.value.verified;
-        const canonicalConfig = Canonical.config();
-        if (canonicalConfig.enabled && canonicalConfig.percent > 0) {
-          contextRaw = await Canonical.collapseItems(contextRaw, { config: canonicalConfig });
-        }
         contextStats = settled.value.stats;
         contextNotes.historyOnly = settled.value.historyOnly;
         contextNotes.unverified = settled.value.unverified;
-        // 묶음 후보는 검색 경로와 같이 AI 가격·판매처를 카드 표시값(묶음 최저가)과 맞춘다.
-        items = contextRaw.map(it => canonicalDisplayItem(normItem(fromSearchResult(it)), it));
-        const displayCap = Math.min(AI_ENRICH_TIMEOUT_MS, Math.max(0, budget.remaining() - ANSWER_RESERVE_MS));
-        if (displayCap > 0) await settleWithin(attachDisplayHistory(items), displayCap);
+        items = contextRaw.map(it => normItem(fromSearchResult(it)));
       }
     }
 
@@ -5453,30 +5330,6 @@ module.exports = async function handler(req, res) {
           Object.defineProperty(n, '_raw', { value: it, enumerable: false });
           return n;
         });
-        /*
-         * 같은 상품 묶음(canonical)은 랭킹 «전» 에 접는다 (2026-10-15 #145 사후 감사).
-         *
-         * 예전에는 랭킹·식별 분할이 끝난 뒤에 접었다. 그래서 대표 판매처가 199,000원이면
-         * «최저가» 정렬도 결정론 답변도 199,000원으로 돌았고, 카드만 묶음 최저가 189,000원을
-         * 보였다 — 같은 응답 안에서 답변과 카드가 다른 값을 말했다. 묶음 밖 쿠팡 199,000원이
-         * 189,000원 묶음보다 위에 남는 것도 같은 원인이다. 접은 뒤 AI 가 읽는 가격·판매처를
-         * 카드의 displayPrice·displayMerchant 와 같은 오퍼로 맞춘다(canonicalDisplayItem).
-         */
-        const canonicalConfig = Canonical.config();
-        if (canonicalConfig.enabled && canonicalConfig.percent > 0) {
-          normed = (await Canonical.collapseItems(normed, { config: canonicalConfig })).map(it => {
-            if (!it || !it._raw || it.isCanonicalGroup !== true) return it;
-            Object.assign(it._raw, {
-              isCanonicalGroup: true, canonicalGroupId: it.canonicalGroupId,
-              canonicalKey: it.canonicalKey, canonicalIdentity: it.canonicalIdentity,
-              offerCount: it.offerCount, offers: it.offers,
-              lowestPrice: it.lowestPrice, lowestMerchant: it.lowestMerchant, lowestLink: it.lowestLink
-            });
-            return canonicalDisplayItem(it);
-          });
-          const displayCap = Math.min(AI_ENRICH_TIMEOUT_MS, Math.max(0, budget.remaining() - ANSWER_RESERVE_MS));
-          if (displayCap > 0) await settleWithin(attachDisplayHistory(normed), displayCap);
-        }
         // ★ 랭킹 전에 스펙을 붙인다 — "통화 중요"면 마이크 확인된 상품이 위로 와야 한다.
         attachSpecs(normed, wanted);
         // 제외 지시("삼성은 빼줘")를 랭킹 전에 반영한다.
@@ -5745,7 +5598,7 @@ module.exports = async function handler(req, res) {
         const raw = !settled.timedOut && settled.value && settled.value.verified[0];
         if (raw) {
           // 가격 기록은 resolveContext 가 그 옵션의 행으로 이미 붙였다(fromSearchResult 가 옮긴다).
-          prevRecItem = canonicalDisplayItem(normItem(fromSearchResult(raw)), raw);
+          prevRecItem = normItem(fromSearchResult(raw));
           attachSpecs([prevRecItem], wanted);
           prevRecOutside = true;
         }
@@ -6344,8 +6197,6 @@ module.exports = async function handler(req, res) {
     const verifiedOfferExplanation = searchState === 'found' && items.length > 1
       && identityState === 'EXACT' && ['D', 'E'].includes(intent) && cards.length > 0
       && !(Array.isArray(contextProducts) && contextProducts.length)
-      // 여러 판매처를 하나로 묶은 canonical 상품은 오퍼별 가격·판매처 근거를 유지한다.
-      && !items.some(it => it && it.isCanonicalGroup === true)
       // 품목이 모호한 카테고리 질문은 모델별 옵션 분리 경로를 적용하지 않는다.
       && /\b[A-Za-z]{1,10}[-\s]?\d{1,5}[A-Za-z]?\b/.test(q)
       && /(?:최저가|현재\s*(?:가|가격)|얼마|가격)/.test(q)
@@ -7357,7 +7208,7 @@ module.exports = async function handler(req, res) {
  * OpenRouter 를 한 번도 부르지 않고 돌 수 있다.
  */
 module.exports._internal = {
-  cleanQuery, parseClassification, shouldSearch, fromSearchResult, toCard, canonicalDisplayItem, attachDisplayHistory, aiSearchKeyword, stripRefs, stripUrls, derefRefs,
+  cleanQuery, parseClassification, shouldSearch, fromSearchResult, toCard, aiSearchKeyword, stripRefs, stripUrls, derefRefs,
   needsShopContext, canonicalIntent, safeText, num, won, safeDate, normItem, describe,
   trimToSentence, collectKnownWon, unverifiedWon, unverifiedContextualPrices, unverifiedLowObservationCounts, productIdentityMatches, unverifiedProductPrices, unverifiedCurrentPrices, topRecommendationCard,
   unverifiedDiscountPct, unsupportedOffBudgetRecommendation, looksLikeSensitiveDisclosure,

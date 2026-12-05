@@ -37,8 +37,7 @@ const { attachTrust } = require('./_trust');
 const { observedKstDate, kstToday, productLifecycle, sameVendorRows, acceptedObservations, LIFECYCLE } = require('./_price');
 const { statsFrom } = require('./_pricestat');
 const { dealOf } = require('./_deal');
-const { cachePublic, noStore } = require('./_http');
-const Canonical = require('./_canonicalconsumer');
+const { cachePublic } = require('./_http');
 
 /** 절대 URL 의 기준. 배포 도메인이 바뀌면 환경변수로 덮는다. */
 const SITE = String(process.env.SITE_ORIGIN || 'https://seosa.ai.kr').replace(/\/+$/, '');
@@ -270,17 +269,6 @@ async function buildView(pid, mall) {
   // vendorItemId 는 toClientProduct 가 이미 싣는다.
   const product = toClientProduct(row);
   try { await attachTrust([product]); } catch (e) { /* 신뢰도 없이 그린다 */ }
-  let canonical = null;
-  const canonicalConfig = Canonical.config();
-  if (canonicalConfig.enabled && canonicalConfig.percent > 0) {
-    const grouped = await Canonical.collapseItems([product], { db: supabase, config: canonicalConfig });
-    if (grouped[0] && grouped[0].isCanonicalGroup) {
-      canonical = grouped[0];
-      // Keep representative history identity while carrying separate display/CTA data.
-      Object.assign(product, canonical);
-    }
-  }
-  const canonicalPoints = canonical ? await Canonical.loadAggregatedHistory(canonical, { db: supabase }) : null;
 
   const today = kstToday();
   const stat = statsFrom(points);
@@ -291,8 +279,7 @@ async function buildView(pid, mall) {
   // points 는 현재 옵션의 KST 날짜당 한 점이라 그 길이가 곧 관측일 수다 (observedDays 와 같다).
   const indexable = isIndexableProduct(row, points.length);
 
-  return { row, product, points, stat, deal, life, price, indexable, today, canonical,
-    canonicalPoints: Array.isArray(canonicalPoints) ? canonicalPoints : null };
+  return { row, product, points, stat, deal, life, price, indexable, today };
 }
 
 /* ── 스파크라인 ─────────────────────────────────────────────────── */
@@ -355,7 +342,6 @@ const CSS = [
   '.facts div{border:1px solid var(--line);border-radius:6px;padding:10px 12px}.facts dt{font-size:.7rem;color:var(--soft)}.facts dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}',
   '.facts .dn{color:var(--down)}.facts .upc{color:var(--up)}.lead{font-size:.88rem;color:var(--soft);margin:0}.lead b{color:var(--ink);font-weight:600}',
   '.thumb.noimg:after{content:"이미지 없음";color:var(--soft);font-size:.8rem}',
-  '.canonical-offers{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:6px}.canonical-offers ul{list-style:none;margin:8px 0 0;padding:0}.canonical-offers li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:.84rem}.canonical-offers a{font-weight:700}.canonical-offers small{display:block;color:var(--soft)}',
   '.explore p{margin:0;font-size:.86rem}.explore a{color:var(--ink)}',
   String.raw`
   :root{--ink:#171615;--soft:#625f5c;--line:#e9e5e2;--bg:#fbfaf9;--surface:#f5f2f0;--brass:#8A6D1C;--down:#0b7a4b;--up:#c9362b}
@@ -406,12 +392,7 @@ const CSS = [
   .price-history-panel .lead{margin-top:9px}
   .price-history-panel .journey{margin:18px 0;padding:17px 0}
   .price-history-panel h2#price-summary{margin:20px 0 10px;font-size:1rem}
-  .price-history-panel .canonical-offers{background:#fff;border-radius:14px}
   .seller-panel .panel-heading{margin-bottom:10px}
-  .seller-panel .canonical-offers{margin:0;padding:0;border:0;border-radius:0}
-  .seller-panel .canonical-offers>b{display:block;padding:12px 14px;border-radius:12px 12px 0 0;background:#f4f1ef}
-  .seller-panel .canonical-offers li{align-items:center;padding:14px;border-bottom:1px solid var(--line);border-top:0}
-  .seller-panel .canonical-offers li>a,.seller-panel .canonical-offers li span:last-child a{display:inline-block;padding:8px 13px;border-radius:999px;background:#211e1b;color:#fff;text-decoration:none;font-size:.76rem}
   .seller-panel h2{margin-top:0}
   footer{margin:40px auto 30px;padding-top:18px}
   .mobile-tabbar{display:none}
@@ -445,7 +426,6 @@ const CSS = [
     .panel-heading h2{font-size:1.18rem}
     .price-history-panel .facts,.price-history-panel .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .price-history-panel .spark{padding:12px 4px}
-    .seller-panel .canonical-offers li{align-items:flex-start;flex-direction:column;gap:5px}
     footer{margin:28px auto 20px;font-size:.7rem}
     .mobile-tabbar{position:fixed;z-index:260;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);padding:7px 8px max(8px,env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
     .mobile-tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:46px;color:var(--soft);text-decoration:none}
@@ -544,28 +524,11 @@ function renderPage(v, siblings, ctx) {
   const last = points.length ? points[points.length - 1].date : '';
   const mall = mallName(product);
   const name = SEO.shortName(title);
-  const canonical = v.canonical && Number(v.canonical.canonicalLowestPrice) > 0 ? v.canonical : null;
-  const lowestOffer = canonical && Array.isArray(canonical.canonicalOffers)
-    ? canonical.canonicalOffers.find(offer => offer.productId === canonical.canonicalLowestProductId
-      && offer.vendorItemId === canonical.canonicalLowestVendorItemId) || canonical.canonicalOffers[0]
-    : null;
-  const displayPrice = canonical ? Number(canonical.canonicalLowestPrice) : price;
-  const displayMerchant = canonical ? canonical.canonicalLowestMerchant : mall;
-  const displayLink = canonical && lowestOffer
-    ? safeBuyLink(canonical.canonicalLowestLink, lowestOffer) : safeBuyLink(product.link, product);
-  const displayOffer = canonical && lowestOffer ? {
-    productId: canonical.canonicalLowestProductId,
-    mall: canonical.canonicalLowestMall || lowestOffer.mall,
-    mallLabel: canonical.canonicalLowestMerchant,
-    vendorItemId: canonical.canonicalLowestVendorItemId || '',
-    price: displayPrice,
-    link: displayLink
-  } : product;
-  const desc = canonical ? SEO.productDescription({
-    title: SEO.cleanText(product.title), price: displayPrice, mall: displayMerchant,
-    lastDate: points.length ? points[points.length - 1].date : '',
-    summary: SEO.priceSummary(points, stat)
-  }) : describeForMeta(v);
+  const displayPrice = price;
+  const displayMerchant = mall;
+  const displayLink = safeBuyLink(product.link, product);
+  const displayOffer = product;
+  const desc = describeForMeta(v);
   const summary = SEO.priceSummary(points, stat);
   /*
    * 카테고리·브랜드 — 본품 판정을 통과한 것만 (2026-10-02 레드팀 후속).
@@ -578,13 +541,6 @@ function renderPage(v, siblings, ctx) {
   const category = (ctx && ctx.category) || null;
   const brand = (ctx && ctx.brand) || null;
   const seller = SEO.sellerOf(row);
-  const canonicalHtml = v.canonical && Array.isArray(v.canonical.offers)
-    ? `<section class="canonical-offers" aria-label="같은 상품 판매처 비교"><b>같은 상품의 현재 판매처 ${v.canonical.offers.length}곳</b><ul>${v.canonical.offers.map((offer, index) => {
-      const offerLink = safeBuyLink(offer.link, { mall: offer.mall, vendorItemId: offer.vendorItemId });
-      const action = offerLink ? `<a href="${esc(offerLink)}" target="_blank" rel="nofollow sponsored noopener">판매처 보기</a>` : '<span>링크 없음</span>';
-      return `<li><span>${esc(offer.mallLabel)}${index === 0 ? '<small>현재 확인된 최저</small>' : ''}</span><span>${won(offer.price)}원 · ${action}</span></li>`;
-    }).join('')}</ul></section>`
-    : '';
 
   const crumbItems = [{ name: '홈', url: `${SITE}/` }]
     .concat(category ? [{ name: category.name, url: SEO.categoryUrl(category) }] : [])
@@ -594,17 +550,17 @@ function renderPage(v, siblings, ctx) {
    * 때만. 가격은 화면 큰 글씨와 같은 값(마지막 관측가)이다. 묵은 값을 현재가 Offer 로
    * 내보내느니 Product 를 빼는 편이 낫다 (_seo.STALE_OFFER_DAYS 주석).
    */
-  const offerFresh = canonical ? !!displayLink : (!!last && SEO.offerIsFresh(last, v.today || kstToday()));
+  const offerFresh = !!last && SEO.offerIsFresh(last, v.today || kstToday());
   const productLd = indexable && displayPrice > 0 && offerFresh ? SEO.productJsonLd({
     name: title,
     url,
     image: shareImg,
     description: desc,
     // 쿠팡이 준 판매 단위 식별자만 — 제휴몰 의 product_id 는 우리가 만든 해시라 sku 가 아니다.
-    sku: !canonical && product.isCoupang && product.vendorItemId ? String(product.vendorItemId) : undefined,
+    sku: product.isCoupang && product.vendorItemId ? String(product.vendorItemId) : undefined,
     brand: brand ? brand.name : undefined,
     // 판매처를 모르면 seller 를 쓰지 않는다 — "제휴몰" 은 판매처가 아니다.
-    offers: [{ price: displayPrice, seller: canonical ? displayMerchant : (seller || undefined) }]
+    offers: [{ price: displayPrice, seller: seller || undefined }]
   }) : null;
 
   const jsonLd = {
@@ -676,9 +632,6 @@ function renderPage(v, siblings, ctx) {
 
   const storyPoints = points.length >= 3 ? [points[0], points[Math.floor((points.length - 1) / 2)], points[points.length - 1]] : [];
   const storyHtml = storyPoints.length ? `<section class="journey" aria-labelledby="price-story"><h2 id="price-story">가격에도 서사가 있습니다.</h2><ol>${storyPoints.map((p, i) => `<li><span>${i === 2 ? '오늘' : esc(p.date)}</span><b>${won(p.price)}원</b></li>`).join('')}</ol></section>` : '';
-  const canonicalGraphHtml = v.canonical && v.canonicalPoints && v.canonicalPoints.length
-    ? `<section aria-label="같은 상품 판매처별 최저 관측가"><h2>판매처별 최저 관측가</h2><div class="spark">${sparkSvg(v.canonicalPoints)}</div><p class="note">같은 상품으로 확인된 판매처에서 날짜별로 확인된 가장 낮은 가격을 표시합니다. 현재 판매처와 가격은 위 판매처 목록에서 확인하세요.</p></section>`
-    : '';
   const radarProduct = JSON.stringify({ title, productId: product.productId, mall: product.mall, mallLabel: mall, price, link, image: img, verdict: deal.verdict, verdictLabel: deal.label, verdictReason: reasons[0] || '' }).replace(/</g, '\\u003c');
   const purchaseProduct = JSON.stringify(displayOffer).replace(/</g, '\\u003c');
 
@@ -740,7 +693,6 @@ ${SEO.jsonLdScript(jsonLd)}
       <div class="current-price-panel">
         <div class="price-label">현재 확인된 가격</div>
         <div class="price">${displayPrice > 0 ? `${won(displayPrice)}<small> 원</small>` : '가격 미확인'}</div>
-        ${canonical ? `<div class="note">현재 확인된 최저가 · ${esc(displayMerchant)}</div>` : ''}
       </div>
       ${unitHtml}
       <div class="verdict">
@@ -761,10 +713,8 @@ ${SEO.jsonLdScript(jsonLd)}
     ${statsHtml}
     ${spark ? `<div class="spark">${spark}</div>` : (points.length ? `<div class="note">기록 ${points.length}일치 — 그래프를 그릴 만큼 값이 움직이지 않았어요.</div>` : '<div class="note">아직 가격 기록이 없어요. 내일부터 쌓입니다.</div>')}
     ${storyHtml}
-    ${canonicalGraphHtml}
   </section>
 
-  ${canonicalHtml ? `<section class="seller-panel" aria-label="판매처 가격 비교"><div class="panel-heading"><div><span class="panel-eyebrow">SELLER COMPARISON</span><h2>판매처 가격 비교</h2></div></div>${canonicalHtml}</section>` : ''}
   <div class="cta"><a class="btn" href="/?p=${encodeURIComponent(product.productId)}">SEOSA에서 가격 추이 보기</a></div>
 
   ${sibHtml}
@@ -828,21 +778,13 @@ async function productHandler(req, res) {
   if (!pid) return res.status(400).json({ error: '상품 식별자 없음' });
   const v = await buildView(pid, String(q.mall || '').trim());
   if (!v) return res.status(404).json({ error: '상품 없음' });
-  const canonicalConfig = Canonical.config();
-  if (canonicalConfig.enabled && canonicalConfig.percent > 0) noStore(res);
-  else cachePublic(res, 300);
+  cachePublic(res, 300);
   return res.json({
     product: v.product,
     points: v.points,
     deal: { verdict: v.deal.verdict, label: v.deal.label, reasons: v.deal.reasons.slice(0, 4), cautions: v.deal.cautions.slice(0, 3) },
     indexable: v.indexable,
-    canonical: v.canonical ? { id: v.canonical.canonicalGroupId, key: v.canonical.canonicalKey,
-      offerCount: v.canonical.offerCount, lowestPrice: v.canonical.lowestPrice,
-      lowestMerchant: v.canonical.lowestMerchant, lowestLink: v.canonical.canonicalLowestLink,
-      lowestProductId: v.canonical.canonicalLowestProductId,
-      lowestVendorItemId: v.canonical.canonicalLowestVendorItemId,
-      offers: v.canonical.offers,
-      points: v.canonicalPoints || [] } : null
+    canonical: null
   });
 }
 
@@ -865,9 +807,7 @@ async function pageHandler(req, res) {
     require('./_seo-pages').productContext(v.row).catch(() => ({}))
   ]);
   if (!v.indexable) res.setHeader('X-Robots-Tag', 'noindex');
-  const canonicalConfig = Canonical.config();
-  if (canonicalConfig.enabled && canonicalConfig.percent > 0) noStore(res);
-  else cachePublic(res, PAGE_CACHE_S);
+  cachePublic(res, PAGE_CACHE_S);
   return res.status(200).end(renderPage(v, siblings, ctx));
 }
 

@@ -19,7 +19,6 @@ const { lookupProductKinds } = require('./_product-kind-store');
 const { filterByCategory } = require('./_search-category-guard');
 const { lookupCategories } = require('./_category-store');
 const { sanitizeItemLinks } = require('./_affiliate');
-const Canonical = require('./_canonicalconsumer');
 const { summarizeSearchProvenance } = require('./_search-provenance');
 
 const MAX_KEYWORD_LEN = 80;
@@ -333,12 +332,6 @@ async function handler(req, res) {
       }
       res.setHeader('X-Seosa-Search-Engine', mode);
     }
-    const canonicalConfig = Canonical.config();
-    if (canonicalConfig.enabled && canonicalConfig.percent > 0) {
-      // The active group state is read on every request so a suspension is immediate.
-      noStore(res);
-      ranked = await Canonical.collapseItems(ranked, { db: supabase, config: canonicalConfig });
-    }
 
     /*
      * 결과가 없을 때만 보정/대체 검색어를 만든다.
@@ -382,7 +375,7 @@ async function handler(req, res) {
 
     // A single old-price listing or temporarily unavailable merchant is
     // enough to make the complete response ineligible for 5-minute Edge cache.
-    if (provenance.edgeCacheSafe && !(canonicalConfig.enabled && canonicalConfig.percent > 0)
+    if (provenance.edgeCacheSafe
         && !(req.query && (req.query.engine === 'mini' || req.query.engine === 'mini21'))) {
       cachePublic(res, 300);
     } else {

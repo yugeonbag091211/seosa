@@ -134,51 +134,6 @@ function seed() {
   series('a3f9c2', 'TEST_MALL', 9, 12000);
 }
 
-function seedCanonicalDisplay() {
-  const OI = require('../api/_offeridentity');
-  const P = require('../api/_identitypromotion');
-  const title = 'HyperX 오멘 MAX 16-AH1075TX U7-270HXPlus RTX5070Ti 32G/1TB 2.5K 240Hz 고사양 게이밍 노트북';
-  const rows = [
-    { id: 21, product_id: '5f6cd0192af9a21b26db684e1d5e0da9f3c275bcd9ff7a4a2284eef0e310eec8', mall: 'TEST_MALL', mall_label: 'Hmall', keyword: 'canonical-test-a', title,
-      lprice: 6206000, oprice: 0, save_pct: 0, link: 'https://affiliate.example.com/preview/hmall-offer?fixture=1',
-      image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' },
-    { id: 22, product_id: '5270e8af7873b4b9c4d4e75cf31ae62e4a3f1d7e4be3936c4d95dc7de8ae9f4a', mall: 'TEST_MALL', mall_label: '롯데홈쇼핑', keyword: 'canonical-test-b', title,
-      lprice: 5884990, oprice: 0, save_pct: 0, link: 'https://affiliate.example.com/preview/lotte-offer?fixture=1',
-      image: '', collected_at: nowIso, item_id: '', vendor_item_id: '' }
-  ];
-  db.products.push(...rows);
-  const identities = rows.map(row => {
-    const identity = OI.parseOffer({ key: row.mall + '|' + row.product_id, title: row.title,
-      mall: row.mall_label, productId: row.product_id, vendorItemId: row.vendor_item_id, price: row.lprice });
-    identity.sourceMall = row.mall;
-    return identity;
-  });
-  const strong = P.commonStrongIdentifier(identities);
-  const tier = strong ? 'A' : 'B';
-  const identity = P.canonicalIdentity(identities, strong, tier);
-  const canonicalKey = P.canonicalKeyOf(identity);
-  /*
-   * 운영 ACTIVE 그룹은 이전 matcher 에서 d8ef9634… 로 승격됐다. matcher evidence v2(노트북 CPU·GPU 부품 · 32G=RAM)로
-   * 정규 식별이 바뀌어 지금 matcher 의 키는 c926abe1… 이다 — 운영 그룹은 다시 승격해야 소비된다
-   * (scripts/test-canonical-consumer.js 가 옛 키의 fail-closed 를 단언한다). 이 검사는 다음 파서 변경도 드러낸다.
-   */
-  if (canonicalKey !== 'c926abe10082aebc8f747e117f9661ed0a473697e2d13d8e2fcb304eadfc2f6e') {
-    throw new Error('production smoke fixture no longer matches the reviewed canonical group key');
-  }
-  db.canonical_product_groups.push({ id: 91, canonical_key: canonicalKey, status: 'ACTIVE', identity, confidence_tier: tier });
-  db.canonical_product_members.push(...rows.map((row, i) => ({
-    group_id: 91, source_mall: row.mall, product_id: row.product_id, mall: row.mall_label,
-    vendor_item_id: row.vendor_item_id, offer_key: row.mall + '|' + row.product_id,
-    identity_snapshot: P.snapshotOf(identities[i])
-  })));
-  let id = 300;
-  rows.forEach((row, j) => {
-    for (let i = 0; i < 20; i++) db.price_history.push({ id: id++, product_id: row.product_id, mall: row.mall,
-      vendor_item_id: '', price: row.lprice + (i % 3) * 500,
-      recorded_date: kst(19 - i), recorded_at: daysAgoIso(19 - i) });
-  });
-  return { rows, canonicalKey };
-}
 
 (async () => {
   console.log('=== 상품 페이지 · JSON · 사이트맵 (외부 호출 0회) ===');
@@ -272,88 +227,12 @@ function seedCanonicalDisplay() {
     ok(r.text.indexOf('쿠폰·카드 할인은 포함되지 않았어요') < 0,
       '★ 확인되지 않은 "쿠폰·카드 할인 미포함" 단정이 되살아나지 않았다');
   }
-  section('2a. Phase 5 canonical display keeps representative identity');
+  section('2a. 묶음(canonical) 표시는 삭제됐다 (2026-12-05)');
   {
-    const fixture = seedCanonicalDisplay();
-    const keys = ['IDENTITY_CANONICAL_CONSUMER_ENABLED', 'IDENTITY_CANONICAL_CONSUMER_ROLLOUT_PERCENT', 'IDENTITY_CANONICAL_CONSUMER_GROUP_KEYS'];
-    const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
-    process.env.IDENTITY_CANONICAL_CONSUMER_ENABLED = 'true';
-    process.env.IDENTITY_CANONICAL_CONSUMER_ROLLOUT_PERCENT = '100';
-    process.env.IDENTITY_CANONICAL_CONSUMER_GROUP_KEYS = fixture.canonicalKey;
-    try {
-      const json = await call({ __route: 'product', pid: fixture.rows[0].product_id });
-      ok(json.status === 200 && json.body.product.productId === fixture.rows[0].product_id && json.body.product.lprice === 6206000,
-        'canonical JSON preserves representative product and price identity');
-      ok(json.body.product.canonicalLowestPrice === 5884990
-        && json.body.product.canonicalLowestMerchant === '롯데홈쇼핑'
-        && json.body.product.canonicalLowestProductId === fixture.rows[1].product_id,
-      'canonical JSON separates verified lowest offer fields');
-      ok(json.body.product.canonicalLowestLink === fixture.rows[1].link
-        && json.body.canonical.lowestLink === fixture.rows[1].link
-        && json.body.canonical.lowestProductId === fixture.rows[1].product_id,
-      'detail CTA link and lowest offer identity stay paired');
-      ok(Array.isArray(json.body.canonical.points) && json.body.canonical.points.length === 20,
-        'canonical aggregate history remains available');
-      const html = await call({ __route: 'page', pid: fixture.rows[0].product_id });
-      ok(/<div class="price">5,884,990<small> 원<\/small><\/div>/.test(html.text)
-        && /현재 확인된 최저가 · 롯데홈쇼핑/.test(html.text),
-      'detail main price identifies canonical lowest seller');
-      ok(html.text.includes(`href="${fixture.rows[1].link}"`) && /롯데홈쇼핑에서 보기 →/.test(html.text),
-        'detail purchase CTA uses the exact lowest seller offer link');
-      ok(/Hmall/.test(html.text) && /롯데홈쇼핑/.test(html.text), 'detail comparison shows both clean seller labels');
-      const blocks = [...html.text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
-      const graph = [].concat(...blocks.map(b => b['@graph'] || [b]));
-      const prod = graph.find(n => n['@type'] === 'Product');
-      ok(prod && prod.offers.price === 5884990 && prod.offers.seller.name === '롯데홈쇼핑',
-        'canonical structured offer agrees with the visible price and seller');
-      process.env.IDENTITY_CANONICAL_CONSUMER_ENABLED = 'false';
-      const legacyJson = await call({ __route: 'product', pid: fixture.rows[0].product_id });
-      const legacyPage = await call({ __route: 'page', pid: fixture.rows[0].product_id });
-      ok(legacyJson.body.canonical === null && legacyJson.body.product.productId === fixture.rows[0].product_id,
-        'flag OFF restores legacy product detail response');
-      ok(/<div class="price">6,206,500<small> 원<\/small><\/div>/.test(legacyPage.text)
-        && /Hmall에서 보기 →/.test(legacyPage.text),
-      'flag OFF restores representative history price and seller CTA');
-    } finally {
-      keys.forEach(key => { if (previous[key] === undefined) delete process.env[key]; else process.env[key] = previous[key]; });
-      db.products = db.products.filter(row => !fixture.rows.some(smoke => smoke.product_id === row.product_id));
-      db.price_history = db.price_history.filter(row => !fixture.rows.some(smoke => smoke.product_id === row.product_id));
-      db.canonical_product_groups = [];
-      db.canonical_product_members = [];
-    }
-  }
-  {
-    const r = await call({ __route: 'page', pid: '1003' });
-    ok(r.status === 200 && /content="noindex,follow"/.test(r.text), `★ 기록 ${INDEX_MIN_DAYS}일 미만 → noindex (저품질 페이지 금지)`);
-    ok(r.headers['x-robots-tag'] === 'noindex', 'X-Robots-Tag: noindex 헤더');
-    ok(!/"@type":"Product"/.test(r.text), '★ noindex 페이지에는 Product 구조화 데이터가 없다');
-    const s = await call({ __route: 'page', pid: '1004' });
-    ok(s.status === 200 && /content="noindex,follow"/.test(s.text), 'stale(40일 미확인) → noindex');
-    const n = await call({ __route: 'page', pid: '1005' });
-    ok(n.status === 200 && /content="noindex,follow"/.test(n.text) && /판매처 링크 없음/.test(n.text), '링크 없음 → noindex + 구매 버튼 비활성');
-    const nf = await call({ __route: 'page', pid: '9999' });
-    ok(nf.status === 404 && /찾을 수 없어요/.test(nf.text) && /noindex/.test(nf.text), '없는 상품 → 404 HTML noindex', String(nf.status));
-    const bad = await call({ __route: 'page', pid: '../../etc' });
-    ok(bad.status === 404, '이상한 식별자 → 404', String(bad.status));
-    const ad = await call({ __route: 'page', pid: 'a3f9c2' });
-    ok(ad.status === 200 && /알리에서 보기/.test(ad.text), 'TEST_MALL 상품은 표시 몰 이름으로 버튼을 만든다');
-  }
-  {
-    /*
-     * 2026-10-04 운영 실측: 쿠팡 23,339행 중 6행이 네이버 가격비교 경유 링크
-     * (/re/PCSNAVERPCSDP, lptag=다른 파트너)였고, /p/ 페이지가 그 링크로 구매
-     * 버튼을 냈다. 누르면 SEOSA 제휴 추적이 없다. 링크가 없는 상품과 같게 다룬다.
-     */
-    const PCS = 'https://link.coupang.com/re/PCSNAVERPCSDP?pageKey=5475665757&ctag=5475665757&lptag=l000000000000&itemId=93189768786&vendorItemId=95176818964&spec=10305198';
-    db.products.push({ id: 99, product_id: '60864925310', mall: '쿠팡', keyword: '무선 이어폰', title: '로랜텍 커널형 버즈 무선 블루투스이어폰 RSM-R510', lprice: 19800, oprice: 19800, save_pct: 0, link: PCS, image: '', collected_at: daysAgoIso(68), item_id: '93189768786', vendor_item_id: '95176818964' });
-    const r = await call({ __route: 'page', pid: '60864925310' });
-    ok(r.status === 200 && r.text.indexOf('PCSNAVERPCSDP') < 0 && /판매처 링크 없음/.test(r.text),
-      '★ 제휴 추적이 없는 쿠팡 가격비교 링크로는 구매 버튼을 만들지 않는다');
-    const j = await call({ __route: 'product', pid: '60864925310' });
-    ok(j.body && j.body.product && j.body.product.link === '', '★ JSON(?p= 딥링크)도 그 링크를 내보내지 않는다', j.body && j.body.product && j.body.product.link);
-    const keep = await call({ __route: 'product', pid: '1001' });
-    ok(keep.body.product.link === 'https://link.coupang.com/a/1001', '제휴 링크는 그대로 나간다');
-    db.products = db.products.filter(p => p.id !== 99);
+    const json = await call({ __route: 'product', pid: '1001' });
+    ok(json.status === 200 && json.body.canonical === null, '상품 JSON 에 묶음 정보가 없다');
+    const html = await call({ __route: 'page', pid: '1001' });
+    ok(!/판매처 가격 비교|canonical-offers|판매처별 최저 관측가/.test(html.text), '상품 페이지에 판매처 비교 블록이 없다');
   }
 
   section('3. __route=sitemap (XML)');

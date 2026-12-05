@@ -15,7 +15,7 @@ function priceConflict(previous, subject) {
   const stored = Number(subject && subject.price);
   if (!Number.isSafeInteger(seen) || seen <= 0
       || !Number.isSafeInteger(stored) || stored <= 0 || seen === stored) return null;
-  if (!previous || !subject || subject.isCanonicalGroup) return null;
+  if (!previous || !subject) return null;
   if (String(previous.productId || '') !== String(subject.productId || '')
       || String(previous.vendorItemId || '') !== String(subject.vendorItemId || '')
       || String(previous.mallId || previous.mall || '') !== String(subject.mallId || subject.mall || '')) return null;

@@ -300,7 +300,7 @@ function createRecommendationRef(item, now, continuity) {
     && String(prior.vendorItemId || '') === vendorItemId
     && String(prior.mallId || prior.mall || '') === mall;
   const firstPrice = Math.round(Number(item && item.price) || 0);
-  if (continuity && continuity.fromSearch === true && !item.isCanonicalGroup
+  if (continuity && continuity.fromSearch === true
       && Number.isSafeInteger(firstPrice) && firstPrice > 0 && firstPrice <= 1e10) {
     d.sp = firstPrice;
     d.sa = iat;

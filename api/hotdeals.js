@@ -23,13 +23,12 @@
 
 const supabase = require('./_supabase');
 const { safeBuyLink, firstSafeBuyLink } = require('./_affiliate');
-const { applyCors, cachePublic, noStore, fail } = require('./_http');
+const { applyCors, cachePublic, fail } = require('./_http');
 const { guard } = require('./_ratelimit');
 const HG = require('./_hotgroup');
 const DbError = require('./_dberror');
 const TD = require('./_todaydrop');
 const { kstToday, kstDayStartUtc } = require('./_price');
-const Canonical = require('./_canonicalconsumer');
 
 /** 사용자에게 보여줄 상태. NORMAL·REJECTED 는 목록에 오르지 않는다. */
 const VISIBLE = ['VERIFIED_HOT', 'GOOD_DEAL', 'POTENTIAL_DEAL'];
@@ -307,7 +306,7 @@ const LEDGER_COLS = 'product_id, mall, title, price, link, recorded_at, recorded
  *
  *   운영 실측(11-14): 홈 핫딜 한 번에 오늘치 8,374행(JSON 3.5MB) + 직전 관측 RPC 7,753행
  *   (SETOF price_history 전 열, 3.5MB). 운영은 canonical 읽기 때문에 이 응답이 no-store 라
- *   방문마다 이만큼을 Neon 에서 내려받았다. 그중 title(행당 ≈90B)·link(쿠팡 ≈230B)·
+ *   (canonical 읽기는 2026-12-05 삭제 — 지금은 CDN 120초 캐시) 방문마다 이만큼을 Neon 에서 내려받았다. 그중 title(행당 ≈90B)·link(쿠팡 ≈230B)·
  *   recorded_date·source 는 판정에 쓰이지 않는다:
  *     · 판정(_todaydrop) 은 product_id · mall · price · recorded_at · 옵션 열만 본다.
  *     · link 는 옵션 열이 둘 다 빈 행에서만 옵션 키의 마지막 수단이다 — 최근 9일 72,000행 중
@@ -905,9 +904,6 @@ module.exports = async function handler(req, res) {
   if (!guard(req, res, { name: 'hotdeals', limit: 60, windowMs: 60 * 1000 })) return;
 
   const q = req.query || {};
-  const canonicalConfig = Canonical.config();
-  const canonicalReadEnabled = canonicalConfig.enabled && canonicalConfig.percent > 0;
-
   try {
     /* ── 상세 ── */
     if (q.id) {
@@ -925,8 +921,8 @@ module.exports = async function handler(req, res) {
         return res.status(404).json({ error: '핫딜을 찾을 수 없어요' });
       }
 
-      if (canonicalReadEnabled) noStore(res); else cachePublic(res, 60);
-      let deal = Object.assign(toListItem(data), {
+      cachePublic(res, 60);
+      const deal = Object.assign(toListItem(data), {
         reasons: arr(data.reason_json),
         confidence: data.confidence,
         identityConfidence: data.identity_confidence,
@@ -941,10 +937,6 @@ module.exports = async function handler(req, res) {
         // 같은 상품을 파는 다른 곳. 대표 자신은 빠져 있다.
         otherOffers: otherOffers(data)
       });
-      if (canonicalReadEnabled) {
-        const grouped = await Canonical.collapseItems([deal], { db: supabase, config: canonicalConfig });
-        if (grouped[0]) deal = grouped[0];
-      }
       return res.json({
         deal
       });
@@ -969,14 +961,10 @@ module.exports = async function handler(req, res) {
      *   바뀌지 않았으므로 /api/hotdeals, ?id=, view=external 소비자는 그대로다.
      */
     if (String(q.view || '') === 'today-drop') {
-      const drops = await loadTodayDropsMemo(canonicalReadEnabled ? Math.min(MAX_LIMIT, limit * 2) : limit);
-      if (canonicalReadEnabled) {
-        const grouped = await Canonical.collapseItems(drops.items, { db: supabase, config: canonicalConfig });
-        drops.items = grouped.slice(0, limit);
-      }
+      const drops = await loadTodayDropsMemo(limit);
       // 원장은 수집기가 도는 주기로만 바뀐다. 기존 목록과 같은 120초를 쓴다.
       // 시간 상한에 걸려 일부만 읽은 응답은 짧게 — 다음 요청이 온전한 목록을 다시 만든다.
-      if (canonicalReadEnabled) noStore(res); else cachePublic(res, drops.partial ? 30 : 120);
+      cachePublic(res, drops.partial ? 30 : 120);
       return res.json({
         items: drops.items,
         nextCursor: null,
@@ -1078,13 +1066,10 @@ module.exports = async function handler(req, res) {
      * 순서만 바뀌고 항목은 하나도 빠지지 않으므로 커서가 어긋나지 않는다.
      */
     const ordered = sort === SORTS[DEFAULT_SORT] || sort === SORTS.drop ? byDailyDrop(rows) : rows;
-    let items = spread(dropDuplicateGroups(ordered)).map(toListItem);
-    if (canonicalReadEnabled) {
-      items = await Canonical.collapseItems(items, { db: supabase, config: canonicalConfig });
-    }
+    const items = spread(dropDuplicateGroups(ordered)).map(toListItem);
 
     // 목록은 자주 바뀌지 않는다 — 수집기가 도는 주기가 시간 단위다.
-    if (canonicalReadEnabled) noStore(res); else cachePublic(res, 120);
+    cachePublic(res, 120);
     return res.json({
       items,
       nextCursor,

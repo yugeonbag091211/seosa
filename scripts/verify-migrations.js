@@ -89,16 +89,7 @@ function deleteTargets(sql) {
 /** 이번 릴리스에서 새로 추가한 마이그레이션. 여기 있는 것만 강하게 검사한다. */
 const COUPANG_QUOTA_MIGRATION = '2026-09-28-coupang-minute-quota.sql';
 const COUPANG_QUOTA_SEARCH_PATH_MIGRATION = '2026-09-28-coupang-quota-search-path.sql';
-const IDENTITY_PROMOTION_MIGRATION = '2026-10-13-identity-promotion.sql';
-const IDENTITY_PROMOTION_INDEXES_MIGRATION = '2026-10-13-identity-promotion-indexes.sql';
-const IDENTITY_REVIEW_MIGRATION = '2026-10-13-identity-review-phase4.sql';
-const IDENTITY_REVIEW_INDEXES_MIGRATION = '2026-10-13-identity-review-phase4-indexes.sql';
-/*
- * 2026-10-14: matcher 전환(PR #141) 때 ACTIVE 그룹이 끊기지 않게 next_* · previous_* 자리와 전환 RPC 를 더한다.
- * additive 전용. 미적용이어도 소비자는 기존 자리로만 읽는다(=지금과 같다). 단 #141 배포 «전에» 적용·STAGE 해야
- * 배포 순간 기존 그룹이 사라지지 않는다 — reports/canonical-matcher-transition-plan-2026-10-14.md.
- */
-const IDENTITY_TRANSITION_MIGRATION = '2026-10-14-identity-matcher-transition.sql';
+/* 상품 묶음(canonical·identity review) 마이그레이션은 2026-12-05 기능 삭제와 함께 검사에서 뺐다. */
 
 const NEW_MIGRATIONS = [
   '2026-08-24-payment-pending-and-auth-attempts.sql',
@@ -135,12 +126,7 @@ const NEW_MIGRATIONS = [
   '2026-09-22-collector-target-keyset.sql',
   '2026-09-27-coupang-search-hourly-limit.sql',
   COUPANG_QUOTA_MIGRATION,
-  COUPANG_QUOTA_SEARCH_PATH_MIGRATION,
-  IDENTITY_PROMOTION_MIGRATION,
-  IDENTITY_PROMOTION_INDEXES_MIGRATION,
-  IDENTITY_REVIEW_MIGRATION,
-  IDENTITY_REVIEW_INDEXES_MIGRATION,
-  IDENTITY_TRANSITION_MIGRATION
+  COUPANG_QUOTA_SEARCH_PATH_MIGRATION
 ];
 
 function checkStatic() {
@@ -178,9 +164,7 @@ function checkStatic() {
 
     // PostgREST 스키마 캐시 갱신 — 빠뜨리면 새 컬럼/함수를 한동안 못 찾는다
     if (/notify\s+pgrst/i.test(sql)) ok(`${name}: 스키마 캐시 갱신 포함`);
-    else if (name === IDENTITY_REVIEW_INDEXES_MIGRATION && /^create\s+index\b/i.test(sql.trim())) {
-      ok(`${name}: index-only migration; schema cache reload not required`);
-    } else wrn(`${name}: notify pgrst 없음`, '새 컬럼/함수를 한동안 못 찾을 수 있다');
+    else wrn(`${name}: notify pgrst 없음`, '새 컬럼/함수를 한동안 못 찾을 수 있다');
   }
 
   const quotaSql = path.join(SQL_DIR, '2026-09-28-coupang-minute-quota.sql');
@@ -275,75 +259,6 @@ function checkStatic() {
       `table=${serviceTable} sequence=${serviceSequence}`);
   }
 
-  /* Phase 4 review tables are private and decisions are atomic/immutable. */
-  const reviewSqlPath = path.join(SQL_DIR, IDENTITY_REVIEW_MIGRATION);
-  const reviewIndexesPath = path.join(SQL_DIR, IDENTITY_REVIEW_INDEXES_MIGRATION);
-  if (fs.existsSync(reviewSqlPath)) {
-    const sql = stripSqlComments(fs.readFileSync(reviewSqlPath, 'utf8'));
-    const privateTables = ['identity_review_queue', 'identity_review_decisions'].every(table =>
-      new RegExp(`alter\\s+table\\s+public\\.${table}\\s+enable\\s+row\\s+level\\s+security`, 'i').test(sql)
-      && new RegExp(`revoke\\s+all\\s+on\\s+table\\s+public\\.${table}[\\s\\S]*?from\\s+anon,\\s*authenticated`, 'i').test(sql));
-    if (privateTables) ok('identity review: RLS enabled and client table grants revoked');
-    else bad('identity review: queue/audit tables are not private');
-
-    const atomic = /from\s+public\.identity_review_queue[\s\S]*?for\s+update/i.test(sql)
-      && /from\s+public\.products[\s\S]*?for\s+share/i.test(sql);
-    if (atomic) ok('identity review: queue compare-and-set and product row locks');
-    else bad('identity review: transaction locks missing');
-
-    const immutable = /before\s+update\s+or\s+delete\s+on\s+public\.identity_review_decisions/i.test(sql)
-      && /identity_review_decisions_immutable/i.test(sql);
-    if (immutable) ok('identity review: decision audit is immutable');
-    else bad('identity review: immutable audit trigger missing');
-
-    const resolvePrivate = /revoke\s+all\s+on\s+function\s+public\.identity_review_resolve[\s\S]*?from\s+public,\s*anon,\s*authenticated/i.test(sql)
-      && /grant\s+execute\s+on\s+function\s+public\.identity_review_resolve[\s\S]*?to\s+service_role/i.test(sql)
-      && /security\s+invoker\s+set\s+search_path\s*=\s*''/i.test(sql);
-    if (resolvePrivate) ok('identity review: resolve RPC is service-role only with fixed search_path');
-    else bad('identity review: resolve RPC permissions are too broad or search_path is mutable');
-
-    const safeMigration = /unique\s*\(group_key,\s*promotion_policy_version,\s*matcher_version,\s*candidate_hash\)/i.test(sql)
-      && /approval_source[\s\S]*?HUMAN_REVIEW/i.test(sql)
-      && !/\b(update\s+public\.products|insert\s+into\s+public\.price_history|update\s+public\.price_history|delete\s+from\s+public\.products|delete\s+from\s+public\.price_history)\b/i.test(sql);
-    if (safeMigration) ok('identity review: evidence-versioned ingest and explicit human source; catalog/history untouched');
-    else bad('identity review: idempotency, approval source, or catalog/history safety check failed');
-  }
-  if (fs.existsSync(reviewIndexesPath)) {
-    const sql = stripSqlComments(fs.readFileSync(reviewIndexesPath, 'utf8'));
-    if (/create\s+index\s+if\s+not\s+exists\s+identity_review_queue_source_group_idx/i.test(sql)) {
-      ok('identity review: source-group foreign key is indexed');
-    } else bad('identity review: source-group foreign key index missing');
-  }
-
-  /* matcher 전환: STAGE 는 next_* 만, 모든 RPC 는 compare-and-set · service_role 전용, 감사 불변. */
-  const transitionSqlPath = path.join(SQL_DIR, IDENTITY_TRANSITION_MIGRATION);
-  if (fs.existsSync(transitionSqlPath)) {
-    const sql = stripSqlComments(fs.readFileSync(transitionSqlPath, 'utf8'));
-    const fns = ['stage', 'finalize', 'abort', 'revert'].map(a => `canonical_identity_transition_${a}`);
-    const privateFns = fns.every(f =>
-      new RegExp(`revoke\\s+all\\s+on\\s+function\\s+public\\.${f}[\\s\\S]*?from\\s+public,\\s*anon,\\s*authenticated`, 'i').test(sql)
-      && new RegExp(`grant\\s+execute\\s+on\\s+function\\s+public\\.${f}[\\s\\S]*?to\\s+service_role`, 'i').test(sql)
-      && new RegExp(`function\\s+public\\.${f}\\([\\s\\S]*?security\\s+invoker\\s+set\\s+search_path\\s*=\\s*''`, 'i').test(sql));
-    if (privateFns) ok('identity transition: four RPCs are service-role only with fixed search_path');
-    else bad('identity transition: RPC permissions are too broad or search_path is mutable');
-
-    const stageBody = (sql.match(/function\s+public\.canonical_identity_transition_stage\([\s\S]*?\n\$\$;/i) || [''])[0];
-    const stageSets = (stageBody.match(/\bset\b[\s\S]*?\bwhere\b/gi) || []).join(' ').replace(/next_\w+\s*=|updated_at\s*=/gi, '');
-    const casStage = /for\s+update/i.test(stageBody) && /for\s+share/i.test(stageBody)
-      && /canonical_key\s*<>\s*p_expected_canonical_key/i.test(stageBody)
-      && !/\b(canonical_key|identity|identity_snapshot|confidence_tier|status)\s*=/i.test(stageSets);
-    if (casStage) ok('identity transition: STAGE is compare-and-set and writes next_* only (current consumers unaffected)');
-    else bad('identity transition: STAGE may overwrite the live canonical identity');
-
-    const auditImmutable = /before\s+update\s+or\s+delete\s+on\s+public\.canonical_identity_transitions/i.test(sql)
-      && /alter\s+table\s+public\.canonical_identity_transitions\s+enable\s+row\s+level\s+security/i.test(sql);
-    if (auditImmutable) ok('identity transition: audit is immutable and private');
-    else bad('identity transition: audit trigger or RLS missing');
-
-    const catalogUntouched = !/\b(update\s+public\.products|insert\s+into\s+public\.price_history|update\s+public\.price_history|delete\s+from\s+public\.products|delete\s+from\s+public\.price_history)\b/i.test(sql);
-    if (catalogUntouched) ok('identity transition: catalog/history untouched');
-    else bad('identity transition: migration writes products or price_history');
-  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -363,39 +278,7 @@ async function checkLive() {
     return !error;
   };
 
-  const applied = { payment: true, view: true, analytics: true, coupang: true, identityPromotion: true, identityReview: true, identityTransition: true };
-
-  /* Phase 3 canonical tables are additive and server-only. Probe existence only. */
-  for (const table of ['canonical_product_groups', 'canonical_product_members', 'canonical_product_promotions']) {
-    const exists = await hasColumn(table, 'id');
-    if (exists) ok(`${table} 표`);
-    else {
-      bad(`${table} 표 없음`, 'identity promotion migration 미적용');
-      applied.identityPromotion = false;
-    }
-  }
-
-  /* Phase 4 admin queue/audit schema is separate from customer consumers. */
-  for (const table of ['identity_review_queue', 'identity_review_decisions']) {
-    const exists = await hasColumn(table, 'id');
-    if (exists) ok(`${table} 표`);
-    else { bad(`${table} 표 없음`, 'identity review migration 미적용'); applied.identityReview = false; }
-  }
-  const approvalSource = await hasColumn('canonical_product_groups', 'approval_source');
-  if (approvalSource) ok('canonical_product_groups.approval_source');
-  else { bad('canonical_product_groups.approval_source 없음', 'human approval source 구분 불가'); applied.identityReview = false; }
-
-  /* matcher 전환 자리 — 미적용이어도 지금 코드는 동작한다(경고). 단 #141 배포 전에는 적용·STAGE 가 필요하다. */
-  {
-    const probes = [['canonical_product_groups', 'next_canonical_key'], ['canonical_product_groups', 'rollout_key'],
-      ['canonical_product_members', 'next_identity_snapshot'], ['canonical_identity_transitions', 'id']];
-    const missing = [];
-    for (const [t, c] of probes) if (!(await hasColumn(t, c))) missing.push(`${t}.${c}`);
-    if (missing.length) {
-      wrn('identity transition 자리 없음', `${missing.join(', ')} — matcher 변경(#141) 배포 전에 적용·STAGE 필요`);
-      applied.identityTransition = false;
-    } else ok('identity transition 자리 (next_* · rollout_key · 감사 표)');
-  }
+  const applied = { payment: true, view: true, analytics: true, coupang: true };
 
   /* ── Coupang minute quota migration (read-only probes) ───────── */
   {
@@ -519,18 +402,13 @@ async function checkLive() {
   console.log('        ※ 뷰를 적용해도 price_history 행 수는 변하지 않아야 한다.');
 
   if (!applied.payment || !applied.view || !applied.analytics
-      || !applied.coupang || !applied.identityPromotion || !applied.identityReview || !applied.identityTransition) {
+      || !applied.coupang) {
     console.log('\n  적용하려면 Supabase 대시보드 > SQL Editor 에서 아래를 순서대로 실행하세요:');
     let n = 0;
     if (!applied.payment)   console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[0]}`);
     if (!applied.view)      console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[1]}`);
     if (!applied.analytics) console.log(`    ${++n}) supabase/${NEW_MIGRATIONS[2]}`);
     if (!applied.coupang)   console.log(`    ${++n}) supabase/${COUPANG_QUOTA_MIGRATION}`);
-    if (!applied.identityPromotion) console.log(`    ${++n}) supabase/${IDENTITY_PROMOTION_MIGRATION}`);
-    if (!applied.identityPromotion) console.log(`    ${++n}) supabase/${IDENTITY_PROMOTION_INDEXES_MIGRATION}`);
-    if (!applied.identityReview) console.log(`    ${++n}) supabase/${IDENTITY_REVIEW_MIGRATION}`);
-    if (!applied.identityReview) console.log(`    ${++n}) supabase/${IDENTITY_REVIEW_INDEXES_MIGRATION}`);
-    if (!applied.identityTransition) console.log(`    ${++n}) supabase/${IDENTITY_TRANSITION_MIGRATION}  (#141 배포 전 — 적용 뒤 STAGE · --check-ready)`);
     console.log('    ※ 서로 의존하지 않으므로 순서가 바뀌어도 되지만, 위 순서를 권한다.');
   }
 }

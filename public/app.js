@@ -1345,7 +1345,7 @@ var Card = {
   },
 
   /** @param {boolean} isCoupang 쿠팡이면 oprice가 실제 정가(productPrice)다. */
-  priceHTML: function(price, oprice, savePct, isCoupang, displayLabel) {
+  priceHTML: function(price, oprice, savePct, isCoupang) {
     /*
      * ★ 가격 0 은 가격이 아니다 (2026-08-30 4차 감사).
      *
@@ -1377,7 +1377,7 @@ var Card = {
      */
     var save = savePct > 0 ? '<span class="save">-' + savePct + '%</span>' : '';
     return '<div class="price-row">'
-      + '<div class="price">' + (displayLabel ? '<span class="canonical-price-label">' + Fmt.esc(displayLabel) + '</span>' : '')
+      + '<div class="price">'
       + Fmt.won(price) + '<span class="w">원</span></div>'
       + save + '</div>';
   },
@@ -1504,8 +1504,7 @@ var Card = {
      * 생겼는데 아무 데도 못 가는 버튼은 사용자를 한 번 속이는 것이다.
      */
     var buy = hasLink
-      ? '<button class="buy" data-act="card-buy">' + (it && it.isCanonicalGroup === true
-        ? Fmt.esc(it.canonicalLowestMerchant || '최저가 판매처') + '에서 구매' : '구매하기') + '</button>'
+      ? '<button class="buy" data-act="card-buy">구매하기</button>'
       : '<span class="buy is-off" aria-disabled="true" title="이 상품은 판매처 링크가 확인되지 않았어요">링크 없음</span>';
 
     return '<div class="card-actions">'
@@ -1531,9 +1530,7 @@ var Card = {
     if (!it || !it.title) return '';
     var m = Fmt.mall(it);
     var glyph = Fmt.glyph(it.title);
-    var canonical = it.isCanonicalGroup === true && Number(it.canonicalLowestPrice) > 0;
-    var cardPrice = canonical ? Fmt.int(it.displayPrice || it.canonicalLowestPrice) : Fmt.int(it.lprice);
-    var priceLabel = canonical ? '최저가 · ' + String(it.displayMerchant || it.canonicalLowestMerchant || '') : '';
+    var cardPrice = Fmt.int(it.lprice);
 
     // data-pid: Card.read 가 이 카드의 상품을 정확히 되찾기 위한 값.
     // 없으면 같은 이름·같은 몰의 다른 상품과 캐시 키가 겹쳐 링크가 뒤바뀐다.
@@ -1569,20 +1566,19 @@ var Card = {
        * markAllTimeLow(N일 기록 중 최저)가 이력 도착 후 여기에 채운다 —
        * 5차 이전에는 후자가 **사진 위에** 얹혀 상품을 가리고 있었다.
        */
-      + Card.priceHTML(cardPrice, canonical ? 0 : Fmt.int(it.oprice), canonical ? 0 : Fmt.int(it.savePct), m.cls === 'b-coupang', priceLabel)
+      + Card.priceHTML(cardPrice, Fmt.int(it.oprice), Fmt.int(it.savePct), m.cls === 'b-coupang')
       /*
        * 가격 변동 줄. Grid.markWhy / markAllTimeLow 가 여기에 채워 넣는다.
        * 자리를 미리 만들어 두는 이유는, 이력이 늦게 도착해도 카드가
        * 다시 흔들리지 않게 하기 위해서다(레이아웃 시프트 방지).
        */
-      + '<div class="pmove">' + (canonical ? '' : Card.changeHTML(it)) + '</div>'
+      + '<div class="pmove">' + Card.changeHTML(it) + '</div>'
       // 상태 뱃지(중고·리퍼·해외직구)는 제목 바로 위에 둔다. 가격을 본 직후,
       // 제목을 읽기 전에 "이게 신품인가"를 알아야 가격이 올바르게 해석된다.
       + Card.conditionHTML(it)
       + '<div class="p-title" data-act="card-history">' + Fmt.esc(it.title) + '</div>'
       + '<div class="mall-line">' + MallBrand.render(it.mall, it.mallLabel)
       +   Card.asOfHTML(it) + '</div>'
-      + Card.canonicalHTML(it)
       + Card.shipHTML(it)
       + Card.trustHTML(it)
       // data-key가 있으면 상품 단위(productId+mall)로, 없으면 상품명으로 이력을 찾는다.
@@ -1605,7 +1601,7 @@ var Card = {
     var stored = AppState.products[productKey(title, mall, pid, vid)] || {};
     return {
       title: title,
-      lprice: stored.isCanonicalGroup === true ? Fmt.int(stored.lprice) : Fmt.priceOf(card.querySelector('.price')),
+      lprice: Fmt.priceOf(card.querySelector('.price')),
       mall: mall,
       // 화면에 보여줄 몰 이름. 제휴몰은 cp_name 기반(예: '알리') — 위시/공유가
       // raw mall('제휴몰')을 그대로 보여주지 않도록 별도로 들고 다닌다.
@@ -1622,8 +1618,6 @@ var Card = {
        */
       vendorItemId: vid || stored.vendorItemId || '',
       link: stored.link || '',
-      displayPrice: Fmt.int(stored.displayPrice || stored.canonicalLowestPrice),
-      displayMerchant: stored.displayMerchant || stored.canonicalLowestMerchant || '',
       buyInfo: Card.purchaseInfo(stored),
       image: stored.image || '',
       // 서버가 계산한 신뢰도. 가격 모달이 근거를 그대로 다시 보여준다.
@@ -1632,36 +1626,9 @@ var Card = {
     };
   },
 
-  /** Canonical purchase identity is deliberately separate from representative history identity. */
+  /** 구매 대상 = 그 카드의 상품 자신. (2026-12-05 묶음(canonical) 삭제 — 예전엔 묶음 최저가 판매처로 바꿨다) */
   purchaseInfo: function(it) {
-    if (!it) return null;
-    if (it.isCanonicalGroup === true && it.canonicalLowestLink) return {
-      title: it.canonicalOffers && it.canonicalOffers[0] ? it.canonicalOffers[0].title : it.title,
-      link: it.canonicalLowestLink,
-      productId: it.canonicalLowestProductId || '',
-      mall: it.canonicalLowestMall || '',
-      mallLabel: it.canonicalLowestMerchant || '',
-      vendorItemId: it.canonicalLowestVendorItemId || '',
-      lprice: Fmt.int(it.canonicalLowestPrice),
-      isCoupang: /^(쿠팡|COUPANG)$/i.test(String(it.canonicalLowestMall || ''))
-    };
-    return it;
-  },
-
-  /** ACTIVE canonical 그룹만 서버가 검증해 붙인다. 각 행은 실제 판매 단위 링크를 쓴다. */
-  canonicalHTML: function(it) {
-    if (!it || it.isCanonicalGroup !== true || !Array.isArray(it.offers) || it.offers.length < 2) return '';
-    var rows = it.offers.slice(0, 5).map(function(offer) {
-      var label = Fmt.esc(offer.mallLabel || offer.mall || '판매처');
-      var link = Fmt.buyUrl(offer.link, offer);
-      return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:.72rem;margin-top:4px">'
-        + '<span>' + label + '</span><span><b>' + Fmt.won(offer.price) + '원</b>'
-        + (link ? ' · <a href="' + Fmt.esc(link) + '" target="_blank" rel="nofollow sponsored noopener">보기</a>' : ' · 링크 없음')
-        + '</span></div>';
-    }).join('');
-    var rest = it.offers.length > 5 ? '<small> 외 ' + (it.offers.length - 5) + '곳</small>' : '';
-    return '<div style="margin-top:7px;padding:7px;border:1px solid var(--line);border-radius:5px">'
-      + '<b style="font-size:.72rem">같은 상품 · 현재 확인된 ' + Fmt.int(it.offerCount) + '곳</b>' + rest + rows + '</div>';
+    return it || null;
   }
 };
 
@@ -3771,11 +3738,6 @@ var Drop = {
       badge: it.badge || '오늘 가격 하락',
       // 검증된 카드는 엔진의 원래 판정도 그대로 들고 간다.
       hotdealStatus: it.dealStatus || '', hotScore: it.hotScore,
-      isCanonicalGroup: it.isCanonicalGroup === true,
-      canonicalOfferCount: Fmt.int(it.canonicalOfferCount),
-      canonicalLowestPrice: Fmt.int(it.canonicalLowestPrice),
-      canonicalLowestMerchant: it.canonicalLowestMerchant || '',
-      canonicalOffers: Array.isArray(it.canonicalOffers) ? it.canonicalOffers : [],
       reason: ''
     };
   },
@@ -3886,10 +3848,6 @@ var Drop = {
             : '오늘(한국시간) 관측한 가격이 직전 관측보다 내려갔습니다. 추가 검증은 아직 통과하지 않았어요.')
         + '">' + Fmt.esc(it.badge) + '</span>'
       : '';
-    var canonicalLine = it.isCanonicalGroup === true && it.canonicalOfferCount > 1
-      ? '<div style="font-size:.68rem;color:var(--soft);margin-top:3px">같은 상품 ' + Fmt.int(it.canonicalOfferCount)
-        + '곳 · 현재 최저 ' + Fmt.won(it.canonicalLowestPrice) + '원 (' + Fmt.esc(it.canonicalLowestMerchant) + ')</div>'
-      : '';
 
     return '<div class="dcard" data-act="ledger-open" role="button" tabindex="0"'
       + ' aria-label="' + Fmt.esc(it.title) + ' 가격 추이 보기"'
@@ -3910,7 +3868,7 @@ var Drop = {
       +   '<div class="dname">' + Fmt.esc(it.title) + '</div>'
       +   '<div class="dprice">' + Fmt.won(price) + '<span class="w">원</span>'
       +     '<span class="dchg">↓' + pct + '%</span></div>'
-      +   '<div class="dmall">' + Fmt.esc(m.name) + badge + atl + '</div>' + canonicalLine
+      +   '<div class="dmall">' + Fmt.esc(m.name) + badge + atl + '</div>'
       /*
        * 액션 줄. 카드 전체가 「가격 추이 열기」라서 두 버튼은 각자
        * e.stopPropagation() 으로 모달이 같이 열리는 것을 막는다
@@ -4901,8 +4859,7 @@ var Chat = {
 
   cardKey: function(it) {
     if (!it) return '';
-    var price = it.isCanonicalGroup === true ? (it.displayPrice || it.canonicalLowestPrice) : it.lprice;
-    return [it.productId || '', it.vendorItemId || '', it.mall || '', Fmt.int(price)].join('|');
+    return [it.productId || '', it.vendorItemId || '', it.mall || '', Fmt.int(it.lprice)].join('|');
   },
 
   cardKeys: function(res) {
@@ -4984,15 +4941,10 @@ var Chat = {
      *   (api/ai.js toCard). 그래서 답변 문장이 무엇을 말하든 이 줄은 데이터와
      *   어긋나지 않는다. 없으면 아무것도 그리지 않는다.
      */
-    var isCanonical = it.isCanonicalGroup === true && Number(it.canonicalLowestPrice || it.displayPrice) > 0;
-    var displayPrice = isCanonical ? Fmt.int(it.displayPrice || it.canonicalLowestPrice) : Fmt.int(it.lprice);
-    var purchase = isCanonical ? {
-      link: it.canonicalLowestLink || it.displayBuyLink,
-      mall: it.canonicalLowestMall || '', productId: it.canonicalLowestProductId || '',
-      vendorItemId: it.canonicalLowestVendorItemId || ''
-    } : it;
+    var displayPrice = Fmt.int(it.lprice);
+    var purchase = it;
     var purchaseUrl = Fmt.buyUrl(purchase.link, purchase);
-    var note = !isCanonical && it.note
+    var note = it.note
       ? '<div class="mnote">' + Fmt.esc(it.note) + '</div>'
       : '';
     /*
@@ -5000,23 +4952,20 @@ var Chat = {
      * 서버 api/_aiidentity.js partition 이 판정하고, 정확한 후보가 하나라도 있으면 아예 카드에서 빠진다.
      * 이 라벨은 정확한 후보가 없을 때(NEAR 상태)의 근접 후보에만 나온다.
      */
-    var idNote = !isCanonical && it.identityNote
+    var idNote = it.identityNote
       ? '<div class="mnote mnote-id">' + Fmt.esc(it.identityNote) + '</div>'
-      : '';
-    var canonical = isCanonical && Array.isArray(it.offers) && it.offers.length > 1
-      ? '<div class="mnote">같은 상품 ' + Fmt.int(it.offerCount) + '곳 · 현재 최저 ' + Fmt.won(it.lowestPrice) + '원 (' + Fmt.esc(it.lowestMerchant || '') + ')</div>'
       : '';
 
     return '<div class="mini' + (isTop === true ? ' is-top' : '') + '" data-act="mini-go" data-link="' + Fmt.esc(purchaseUrl) + '"'
       // 제휴 클릭 계측·옵션 확인용 (Track.affiliate · Fmt.buyUrl). 화면에는 쓰지 않는다.
       + ' data-pid="' + Fmt.esc(purchase.productId || '') + '" data-mall="' + Fmt.esc(purchase.mall || '') + '"'
       + ' data-vid="' + Fmt.esc(purchase.vendorItemId || '') + '"'
-      + ' data-price="' + (isCanonical ? displayPrice : Fmt.int(it.lprice)) + '">'
+      + ' data-price="' + displayPrice + '">'
       + '<div class="mt"><span class="mbadge ' + m.cls + '">' + Fmt.esc(m.tag) + '</span>'
       + (isTop === true ? '<span class="mtop">추천 상품</span>' : '') + img + '</div>'
       + '<div class="mb"><div class="mname">' + Fmt.esc(it.title) + '</div>'
-      + '<div class="mprice">' + (isCanonical ? '최저가 · ' + Fmt.esc(it.displayMerchant || it.canonicalLowestMerchant || '') + ' ' : '') + Fmt.won(displayPrice) + '원</div>'
-      + idNote + note + canonical + (isCanonical ? '' : Chat.sparkSvg(it.spark)) + '</div>'
+      + '<div class="mprice">' + Fmt.won(displayPrice) + '원</div>'
+      + idNote + note + Chat.sparkSvg(it.spark) + '</div>'
       + '</div>';
   },
 
@@ -5530,8 +5479,7 @@ var Modal = {
     var buyInfo = Card.purchaseInfo(p);
     if (buyBtn) {
       buyBtn.hidden = !buyInfo || !Fmt.buyUrl(buyInfo.link, buyInfo);
-      buyBtn.textContent = p.isCanonicalGroup === true
-        ? (p.canonicalLowestMerchant || '최저가 판매처') + '에서 구매' : '구매하러 가기';
+      buyBtn.textContent = '구매하러 가기';
     }
 
     // 신뢰도 근거는 이력 조회를 기다릴 필요가 없다 (서버가 이미 계산해 보냈다).

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 상품 속성 표기 읽기 — 질의 식별(_aiidentity)과 오퍼 식별(_offeridentity)이 함께 쓰는 순수 함수.
+ * 상품 속성 표기 읽기 — 질의 식별(_aiidentity)이 쓰는 순수 함수.
  *
  * ── 왜 따로 뺐는가 (2026-10-13 cross-merchant product identity) ──────
  *
