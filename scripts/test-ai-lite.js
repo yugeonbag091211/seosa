@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+'use strict';
+/*
+ * AI lite 엔진 오프라인 테스트 (api/_ai-lite.js). 외부 호출 0회 — LLM·검색·DB 는 전부 가짜.
+ *
+ * 지키는 것: 코드가 맡은 세 가지(가격·상품·링크)와 실패 시 동작, 그리고 «기본은 꺼짐».
+ */
+process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-auth-secret-lite';
+const Lite = require('../api/_ai-lite');
+
+let pass = 0, fail = 0;
+function check(cond, label, extra) {
+  if (cond) { pass++; console.log(`  PASS ${label}`); }
+  else { fail++; console.log(`  FAIL ${label}${extra !== undefined ? ' — ' + extra : ''}`); }
+}
+function section(t) { console.log(`\n[${t}]`); }
+
+const ROWS = [
+  { productId: '101', vendorItemId: '9001', title: '소니 WF-1000XM5 무선 이어폰', lprice: 289000, oprice: 359000, savePct: 19,
+    mall: '쿠팡', isCoupang: true, link: 'https://link.coupang.com/re/AFFSDP?lptag=AF8789251&pageKey=101&itemId=1&vendorItemId=9001', image: '' },
+  { productId: '102', vendorItemId: '9002', title: '애플 에어팟 프로 2', lprice: 319000, oprice: 359000, savePct: 11,
+    mall: '쿠팡', isCoupang: true, link: 'https://link.coupang.com/re/AFFSDP?lptag=AF8789251&pageKey=102&itemId=2&vendorItemId=9002', image: '' },
+  { productId: '103', vendorItemId: '9003', title: 'QCY T13 무선 이어폰', lprice: 19900, oprice: 0, savePct: 0,
+    mall: '쿠팡', isCoupang: true, link: 'https://link.coupang.com/re/AFFSDP?lptag=AF8789251&pageKey=103&itemId=3&vendorItemId=9003', image: '' }
+];
+const HIST = { '101': { count: 40, low: 279000, lowDate: '2026-11-20', high: 359000, avg30: 299000, trendPct: -3.2,
+  lastPrice: 289000, lastDate: '2026-12-06', historyDays: 60, points: [] } };
+
+function makeDeps(o = {}) {
+  const calls = { chat: [], search: [] };
+  const deps = {
+    calls,
+    chat: async req => {
+      calls.chat.push(req);
+      if (req.role === 'classify') return o.plan !== undefined ? o.plan : { ok: true, text: '{"search":true,"query":"무선 이어폰","maxPrice":null,"minPrice":null}' };
+      return o.answer !== undefined ? o.answer : { ok: true, finish: 'stop', text: '{"text":"[P1] 이 289,000원으로 30일 평균보다 싸요.","picks":["P1","P3"]}' };
+    },
+    search: async (q, ms) => { calls.search.push(q); return o.search !== undefined ? o.search : { ok: true, items: ROWS.map(r => ({ ...r })) }; },
+    attachHistory: async items => { items.forEach(it => { if (HIST[it.productId]) it.hist = HIST[it.productId]; }); },
+    resolveContext: async () => ({ verified: o.context || [] }),
+    selectorsFrom: cp => (Array.isArray(cp) ? cp : []).map(x => ({ productId: x.productId })),
+    today: () => '2026-12-06'
+  };
+  return deps;
+}
+
+(async () => {
+  section('1. 기본은 꺼져 있다');
+  check(!Lite.shouldUse({ engine: 'lite' }, {}), 'AI_LITE_ENABLED 없으면 engine:lite 요청도 안 탄다');
+  check(!Lite.shouldUse({}, { AI_LITE_ENABLED: '1' }), '켜져 있어도 engine:lite 를 요청해야 탄다 (1단계)');
+  check(Lite.shouldUse({ engine: 'lite' }, { AI_LITE_ENABLED: '1' }), '둘 다 맞으면 탄다');
+
+  section('2. 정상 흐름 — 검색 → AI → 카드');
+  {
+    const d = makeDeps();
+    const r = await Lite.answer({ question: '30만원 이하 무선 이어폰 추천' }, d);
+    check(d.calls.search[0] === '무선 이어폰', 'AI 가 정한 검색어로 검색', d.calls.search[0]);
+    check(r.engine === 'lite' && r.items.length === 2, '고른 상품 2개가 카드로', r.items.length);
+    check(r.items[0].productId === '101' && r.items[1].productId === '103', '카드 순서 = AI 추천 순');
+    check(/소니 WF-1000XM5/.test(r.text) && !/\[?P1\]?/.test(r.text), '답변의 [P1] 은 상품명으로 바뀐다', r.text);
+    check(/289,000원/.test(r.text), '데이터에 있는 금액은 그대로');
+    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
+    check(/"avg30":299000/.test(prompt) && /"verdict"/.test(prompt), 'AI 에게 가격 기록·서버 판정을 준다');
+    check(r.items.every(c => /^https:\/\/link\.coupang\.com\//.test(c.link)), '카드 링크는 서버 값(제휴 링크)', r.items.map(c => c.link).join(' '));
+  }
+
+  section('3. 가격 — 지어낸 금액이면 AI 문장을 버린다');
+  {
+    const d = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"[P1] 은 지금 249,000원이에요!","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '소니 이어폰 얼마야' }, d);
+    check(!/249,000/.test(r.text), '데이터에 없는 249,000원은 나가지 않는다', r.text);
+    check(r.lite.gate.includes('UNVERIFIED_PRICE'), '사유 기록: UNVERIFIED_PRICE');
+    check(r.items.length > 0 && /가격 기록 기준/.test(r.text), '대신 데이터만으로 답하고 카드는 보여 준다');
+  }
+  {
+    const d = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"예산 30만원 안에서는 [P1] 이 좋아요.","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '30만원 이하 이어폰' }, d);
+    check(/30만원/.test(r.text) && !r.lite.gate.includes('UNVERIFIED_PRICE'), '사용자가 말한 예산 금액은 되받아도 된다', r.text);
+  }
+
+  section('4. 상품 — 목록에 없는 번호는 버린다');
+  {
+    const d = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"[P7] 추천해요","picks":["P7","P2","P2"]}' } });
+    const r = await Lite.answer({ question: '이어폰 추천' }, d);
+    check(r.items.length === 1 && r.items[0].productId === '102', '없는 P7·중복 P2 는 빠지고 P2 하나만', r.items.map(c => c.productId).join(','));
+  }
+
+  section('5. 예산 — 코드가 먼저 거른다');
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","maxPrice":50000,"minPrice":null}' },
+      answer: { ok: true, finish: 'stop', text: '{"text":"[P1] 추천","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '5만원 이하 이어폰' }, d);
+    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
+    check(!/289000/.test(prompt) && /19900/.test(prompt), 'AI 는 예산 밖 상품을 아예 못 본다');
+    check(r.items.length === 1 && r.items[0].productId === '103', '카드도 예산 안 상품만');
+  }
+
+  section('6. 실패해도 멈추지 않는다');
+  {
+    const r = await Lite.answer({ question: '이어폰 추천' }, makeDeps({ answer: { ok: false, text: '', reason: '5xx' } }));
+    check(r.lite.llm === 'failed' && r.items.length === 3 && /가격 기록 기준/.test(r.text), 'AI 실패 → 데이터로 답 + 카드');
+  }
+  {
+    const r = await Lite.answer({ question: '이어폰 추천' }, makeDeps({ answer: { ok: true, finish: 'length', text: '{"text":"[P1] 은 정말' } }));
+    check(r.lite.llm === 'truncated' && !/정말$/.test(r.text), '잘린 답은 내보내지 않는다');
+  }
+  {
+    const d = makeDeps({ plan: { ok: true, text: '음 검색이 필요해 보여요' } });
+    const r = await Lite.answer({ question: '갤럭시 버즈 3 프로 최저가' }, d);
+    check(d.calls.search[0] === '갤럭시 버즈 3 프로 최저가' && !r.lite.planned, '계획 JSON 이 깨지면 질문 그대로 검색');
+  }
+  {
+    const r = await Lite.answer({ question: '이어폰 추천' }, makeDeps({ search: { ok: false, items: [] }, answer: { ok: false } }));
+    check(r.items.length === 0 && /검색이 잘 되지 않아요/.test(r.text), '검색 실패 + AI 실패 → 솔직하게 안내');
+  }
+
+  section('7. 잡담 — 검색 안 하고 상품도 안 지어낸다');
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":false,"query":"","maxPrice":null,"minPrice":null}' },
+      answer: { ok: true, finish: 'stop', text: '{"text":"안녕하세요! 찾는 상품이 있으면 말씀해 주세요.","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '안녕' }, d);
+    check(d.calls.search.length === 0 && r.items.length === 0 && /안녕하세요/.test(r.text), '검색 0회 · 카드 0개 · 답은 그대로');
+  }
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":false}' },
+      answer: { ok: true, finish: 'stop', text: '{"text":"보통 10만원쯤 해요","picks":[]}' } });
+    const r = await Lite.answer({ question: '좋은 이어폰 가격대가 어때' }, d);
+    check(!/10만원/.test(r.text), '상품 없이 금액을 지어내면 버린다', r.text);
+  }
+
+  section('7b. 금액 읽기');
+  {
+    const W = Lite._internal.wonAmounts;
+    check(JSON.stringify(W('보통 10만원쯤, 3만 5천원, 5천원, 289,000원, 29.9만원대')) === JSON.stringify([100000, 35000, 299000, 5000, 289000]),
+      '만원·천원·숫자원 꼴을 모두 읽는다', JSON.stringify(W('보통 10만원쯤, 3만 5천원, 5천원, 289,000원, 29.9만원대')));
+    check(W('2개 들어 있고 3년 보증').length === 0, '금액이 아닌 숫자는 안 읽는다');
+  }
+
+  section('8. 링크 — 답변 속 URL 은 지운다');
+  {
+    const d = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"[P2] 여기서 사세요 https://evil.example/buy","picks":["P2"]}' } });
+    const r = await Lite.answer({ question: '에어팟' }, d);
+    check(!/https?:\/\//.test(r.text), 'URL 제거', r.text);
+  }
+
+  section('9. 화면 상품 후속 질문 — 서버가 확인한 상품만 쓴다');
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":false}' }, context: [{ ...ROWS[1] }],
+      answer: { ok: true, finish: 'stop', text: '{"text":"[P1] 은 지금 319,000원이에요.","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '이거 지금 사도 돼?', contextProducts: [{ productId: '102', lprice: 1000 }] }, d);
+    check(d.calls.search.length === 0 && r.items.length === 1 && r.items[0].productId === '102', '검색 없이 화면 상품으로 답');
+    check(r.items[0].lprice === 319000, '가격은 브라우저 값(1,000원)이 아니라 서버 값');
+  }
+
+  section('10. 기존 엔진에 연결');
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(require('path').join(__dirname, '..', 'api', 'ai.js'), 'utf8');
+    const at = src.indexOf('Lite.shouldUse(body)');
+    check(at > src.indexOf("guard(req, res, { name: 'ai'") && at > src.indexOf('identify(req)'), 'lite 도 같은 신원 확인·속도 제한 뒤에 탄다');
+  }
+
+  console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

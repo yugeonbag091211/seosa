@@ -4546,6 +4546,24 @@ module.exports = async function handler(req, res) {
   const prevTop = safeText(prevTopRaw, 60);
   const q = clip(question, MAX_QUESTION_LEN).trim();
   if (!q) return res.status(400).json({ error: '질문 없음', text: '' });
+
+  /*
+   * AI lite 엔진 (2026-12-06, AI 단순화 1단계 — api/_ai-lite.js).
+   * AI_LITE_ENABLED=1 이고 요청이 engine:'lite' 일 때만 탄다. 운영 기본값은 꺼짐.
+   * 신원·속도 제한·키 확인은 위에서 이미 같은 규칙으로 끝났다. 실패하면 기존 엔진으로 넘어간다.
+   */
+  const Lite = require('./_ai-lite');
+  if (Lite.shouldUse(body)) {
+    try {
+      const liteHistory = normalizeHistory(chatHistory, Date.now())
+        .slice(-6).map(h => historyMessage(h, 1200)).filter(Boolean);
+      const out = await Lite.answer({ question: q, history: liteHistory, contextProducts });
+      res.setHeader('x-ai-engine', 'lite');
+      return res.json(withTurnSig(out));
+    } catch (e) {
+      console.warn(`[ai-lite] 실패 — 기존 엔진으로 진행: ${e.message}`);
+    }
+  }
   // 단순 최저가 질문에는 별도 구매 시점 조언을 끼워 넣지 않는다.
   // 구매 시점을 직접 물었다면 서버의 결정론 판정은 계속 안내한다.
   const timingRequested = /(?:지금|오늘|바로|당장)\s*(?:사도|살까|구매)|구매\s*(?:시점|타이밍)|사도\s*(?:될|돼)|언제\s*(?:사|구매)|기다릴|기다려|기다리는|기다리면/.test(q);
@@ -7208,6 +7226,7 @@ module.exports = async function handler(req, res) {
  * OpenRouter 를 한 번도 부르지 않고 돌 수 있다.
  */
 module.exports._internal = {
+  searchProducts, attachHistory, resolveContext, normalizeHistory, historyMessage, withTurnSig,
   cleanQuery, parseClassification, shouldSearch, fromSearchResult, toCard, aiSearchKeyword, stripRefs, stripUrls, derefRefs,
   needsShopContext, canonicalIntent, safeText, num, won, safeDate, normItem, describe,
   trimToSentence, collectKnownWon, unverifiedWon, unverifiedContextualPrices, unverifiedLowObservationCounts, productIdentityMatches, unverifiedProductPrices, unverifiedCurrentPrices, topRecommendationCard,
