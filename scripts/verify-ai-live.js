@@ -67,7 +67,7 @@ if (!(Number.isFinite(maxUsd) && maxUsd > 0 && maxUsd <= 5)) {
   console.error('LIVE_PREFLIGHT_FAIL max_usd: --max-usd 5 이하의 양수 비용 상한을 지정해 주세요.');
   process.exit(2);
 }
-if (!process.env.OPENAI_API_KEY && !process.env.OPENROUTER_API_KEY) {
+if (!process.env.OPENAI_API_KEY) {
   console.error('LIVE_PREFLIGHT_FAIL llm_credentials: 모델 공급자 키가 없어 실호출 검증을 실행하지 않습니다.');
   process.exit(2);
 }
@@ -220,7 +220,7 @@ async function runTurns(c) {
   console.log('=== 실호출 검증 (읽기 전용) ===');
   console.log(`DB 가드: ${JSON.stringify(db.__readOnlyGuard)}`);
   console.log(`공급자 키: coupang=${!!process.env.COUPANG_ACCESS_KEY}`
-    + ` openrouter=${!!process.env.OPENROUTER_API_KEY} openai=${!!process.env.OPENAI_API_KEY}`);
+    + ` openai=${!!process.env.OPENAI_API_KEY}`);
 
   let cases;
   if (askOne) cases = [{ q: askOne }];

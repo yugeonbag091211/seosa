@@ -9,7 +9,7 @@ process.env.SEOSA_TEST_MALL = 'TEST_MALL';
  *   test-ai.js            순수 함수 단위. (npm test 포함)
  *   test-ai-pipeline.js   ★ 이 파일. api/ai.js 핸들러를 통째로 돌리되
  *                         LLM·쿠팡·Supabase 를 스텁으로 바꾼다. (npm test 포함)
- *   eval-live-answers.js  진짜 LLM 으로 돈다. (비용 발생 — 수동)
+ *   eval-ai-lite-compare.js  운영서버에 질문을 보내 비교한다. (수동)
  *
  * ── 왜 필요한가 ─────────────────────────────────────────────────
  * 단위 테스트는 "함수가 맞다"만 보장한다. 함수들이 핸들러 안에서 실제로

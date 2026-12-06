@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {spawnSync}=require('node:child_process');
 const path=require('node:path');
 const cmd=path.join(__dirname,'verify-ai-live.js');
-const base={...process.env,OPENAI_API_KEY:'',OPENROUTER_API_KEY:'',
+const base={...process.env,OPENAI_API_KEY:'',
   COUPANG_ACCESS_KEY:'',COUPANG_SECRET_KEY:'',
   SUPABASE_URL:'',SUPABASE_SECRET_KEY:'',NEON_DATABASE_URL:'',
   VERCEL_ENV:'preview',SEOSA_LIVE_MAX_USD:''};

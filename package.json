@@ -23,7 +23,6 @@
     "test:concierge-compose": "node scripts/test-concierge.js",
     "test:matching": "node scripts/test-matching.js",
     "verify:no-write": "node scripts/verify-collection-no-write.js",
-    "eval:live": "node scripts/eval-live-answers.js",
     "test:intent-routing": "node scripts/test-intent-routing.js",
     "test:pipeline": "node scripts/test-ai-pipeline.js",
     "test:live-redteam-regressions": "node scripts/test-live-redteam-regressions.js",
