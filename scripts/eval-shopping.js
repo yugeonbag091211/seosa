@@ -19,7 +19,7 @@
  *   · Grounding             — firewall 이 환각을 잡고 정상을 통과시키는가
  *   · Adversarial           — 모순·주입·없는 데이터에 안전하게 반응하는가
  *
- * 재지 않는다 (LLM 호출이 필요 — scripts/eval-live-answers.js):
+ * 재지 않는다 (LLM 호출이 필요 — scripts/eval-ai-lite-compare.js):
  *   · Intent Accuracy, 답변 자연스러움, 추천 설득력
  *
  * ★ 이 파일은 "실제로 측정한 것"만 점수로 낸다. LLM 이 필요한 항목은

@@ -8,9 +8,8 @@
  * catalog/search, auth, quota, trust and price-history boundaries are isolated
  * in memory so this script never writes to Supabase or calls shopping vendors.
  * Only direct OpenAI Responses API requests are allowed to leave this process;
- * every other fetch is recorded and blocked. The temporary OPENROUTER_API_KEY
- * only satisfies api/ai.js's legacy provider-presence gate and is never sent to
- * a provider. See the report's scope note before interpreting outcomes.
+ * every other fetch is recorded and blocked.
+ * See the report's scope note before interpreting outcomes.
  */
 
 require('./_env.js');
@@ -994,7 +993,7 @@ async function main() {
       handler: 'api/ai.js handler with current identity and intent fixes; synthetic catalog and search fixtures only',
       catalog: 'synthetic deterministic fixtures; searchAll in-memory lexical retrieval, no Coupang/Affiliate/Supabase reads or writes',
       otherNetwork: 'blocked and counted by fetch firewall',
-      providerGate: 'OPENROUTER_API_KEY sentinel set only when no free-provider key exists, to pass api/ai.js presence gate; fetch firewall blocks its endpoint',
+      providerGate: 'OPENAI_API_KEY required by api/ai.js presence gate',
       environmentModel: require('../api/_openai-provider').modelFromEnv(),
       liveRedTeamMaxUsd: maxUsd == null ? null : maxUsd
     },

@@ -14,7 +14,7 @@
  * 크레딧 없이도, 매 커밋마다 돌릴 수 있다.
  *
  * LLM 이 실제로 그 결론을 어떻게 말하는지는 여기서 잴 수 없다.
- * 그것은 scripts/eval-live-answers.js 의 몫이고, 크레딧이 필요하다.
+ * 그것은 scripts/eval-ai-lite-compare.js 등 운영 평가의 몫이다.
  *
  * 사용법: node scripts/eval-adversarial.js [--verbose]
  */
