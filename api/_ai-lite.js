@@ -41,11 +41,46 @@ const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, '
 const won = n => Number(n).toLocaleString('ko-KR') + '원';
 const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
 
+/* ── Structured Output 스키마 ──────────────────────────────────── */
+
+/** plan() 용 JSON 스키마 — 검색 계획을 구조화된 JSON 으로 받는다. */
+const PLAN_SCHEMA = {
+  name: 'search_plan',
+  schema: {
+    type: 'object',
+    properties: {
+      search: { type: 'boolean' },
+      query: { type: 'string' },
+      maxPrice: { type: ['number', 'null'] },
+      minPrice: { type: ['number', 'null'] }
+    },
+    required: ['search', 'query', 'maxPrice', 'minPrice'],
+    additionalProperties: false
+  }
+};
+
+/** answer() 용 JSON 스키마 — 답변과 추천 상품을 구조화된 JSON 으로 받는다. */
+const ANSWER_SCHEMA = {
+  name: 'shopping_answer',
+  schema: {
+    type: 'object',
+    properties: {
+      text: { type: 'string' },
+      picks: { type: 'array', items: { type: 'string' } }
+    },
+    required: ['text', 'picks'],
+    additionalProperties: false
+  }
+};
+
 /* ── 모델 출력 읽기 ────────────────────────────────────────────── */
 
-/** 모델이 JSON 앞뒤에 말을 붙여도 첫 객체만 읽는다. 못 읽으면 null. */
+/** Structured Output 의 JSON 을 파싱. 실패 시 자유 텍스트 fallback 도 시도. */
 function parseJson(text) {
   const s = String(text || '');
+  // structured output 이면 텍스트 전체가 JSON
+  try { return JSON.parse(s); } catch (_) { /* fallback */ }
+  // 모델이 JSON 앞뒤에 말을 붙여도 첫 객체만 읽는다. 못 읽으면 null.
   const start = s.indexOf('{');
   const end = s.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
@@ -76,7 +111,8 @@ async function plan(question, history, hasContext, deps) {
     role: 'classify',
     messages: [{ role: 'system', content: PLAN_SYSTEM }, ...history,
       { role: 'user', content: question }],
-    maxTokens: PLAN_TOKENS, temperature: 0, perCallMs: PLAN_MS, budgetMs: PLAN_MS
+    maxTokens: PLAN_TOKENS, temperature: 0, perCallMs: PLAN_MS, budgetMs: PLAN_MS,
+    jsonSchema: PLAN_SCHEMA
   });
   const j = r && r.ok ? parseJson(r.text) : null;
   if (!j || typeof j.search !== 'boolean') return fallback;
@@ -155,8 +191,8 @@ const ANSWER_SYSTEM = [
   '- 목록에 없는 스펙·성능을 단정하지 않는다. 모르면 모른다고 한다.',
   '- 링크나 URL 은 쓰지 않는다 (카드에 구매 버튼이 따로 있다).',
   '- 목록이 비어 있으면 상품을 추천하지 말고, 더 구체적으로 물어봐 달라고 한다.',
-  '출력은 JSON 하나: {"text": "답변", "picks": ["P2","P1"]}',
-  'picks 는 카드로 보여 줄 상품 번호(추천 순, 최대 4개). 추천할 게 없으면 [].'
+  'text 필드에 답변을 쓰고, picks 필드에 카드로 보여 줄 상품 번호를 추천 순으로 넣는다 (최대 4개). 추천할 게 없으면 빈 배열.',
+  'text 필드에는 순수한 답변 텍스트만 넣는다. JSON 문법(따옴표, 대괄호, picks= 등)을 텍스트 안에 섞지 않는다.'
 ].join('\n');
 
 function fallbackText(lines, reason) {
@@ -262,15 +298,23 @@ async function answer(input, depsIn) {
       ...history,
       { role: 'user', content: `<상품>\n${lines.map(o => JSON.stringify(o)).join('\n') || '(없음)'}\n</상품>\n\n${question}` }
     ],
-    maxTokens: ANSWER_TOKENS, temperature: 0.3, perCallMs: ANSWER_MS, budgetMs: ANSWER_MS
+    maxTokens: ANSWER_TOKENS, temperature: 0.3, perCallMs: ANSWER_MS, budgetMs: ANSWER_MS,
+    jsonSchema: ANSWER_SCHEMA
   });
 
   let text = '';
   let picks = [];
   if (r && r.ok && r.finish !== 'length') {
     const j = parseJson(r.text);
-    text = clean(j && typeof j.text === 'string' ? j.text : r.text, 4000);
-    picks = (j && Array.isArray(j.picks) ? j.picks.map(x => clean(x, 4)) : refsIn(text));
+    if (j && typeof j.text === 'string') {
+      // Structured Output 성공 — text 와 picks 가 깔끔하게 분리됨
+      text = clean(j.text, 4000);
+      picks = Array.isArray(j.picks) ? j.picks.map(x => clean(x, 4)) : [];
+    } else {
+      // 스키마 파싱 실패 fallback — 자유 텍스트에서 추출
+      text = clean(r.text, 4000);
+      picks = refsIn(text);
+    }
     trace.llm = 'ok';
   } else trace.llm = r && r.finish === 'length' ? 'truncated' : 'failed';
 
@@ -307,5 +351,5 @@ async function answer(input, depsIn) {
 
 module.exports = {
   enabled, shouldUse, answer,
-  _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts, PLAN_SYSTEM, ANSWER_SYSTEM }
+  _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
 };

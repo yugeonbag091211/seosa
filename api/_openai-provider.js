@@ -46,6 +46,18 @@ function request(model, opts) {
   if (/^gpt-6-luna(?:$|-)/i.test(model)) body.reasoning = { effort: 'none' };
   if (instructions) body.instructions = instructions;
 
+  // Structured Output — text.format 으로 JSON 스키마 강제
+  if (opts && opts.jsonSchema && typeof opts.jsonSchema === 'object') {
+    body.text = {
+      format: {
+        type: 'json_schema',
+        name: String(opts.jsonSchema.name || 'response'),
+        strict: true,
+        schema: opts.jsonSchema.schema
+      }
+    };
+  }
+
   return {
     url: ENDPOINT,
     headers: {

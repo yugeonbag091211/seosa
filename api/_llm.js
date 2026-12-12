@@ -64,9 +64,9 @@ function cacheTtl() {
   return Number.isFinite(n) && n > 0 ? Math.min(n, 30 * 60 * 1000) : 0;
 }
 
-function cacheKey(role, messages, maxTokens, temperature, model) {
+function cacheKey(role, messages, maxTokens, temperature, model, schemaName) {
   return crypto.createHash('sha1')
-    .update(`${model}|${role}|${maxTokens}|${temperature}|${JSON.stringify(messages)}`)
+    .update(`${model}|${role}|${maxTokens}|${temperature}|${schemaName || ''}|${JSON.stringify(messages)}`)
     .digest('hex');
 }
 
@@ -220,7 +220,8 @@ async function chatOnce(opts) {
   const startedAt = Date.now();
   const model = openai.modelFromEnv();
   const ttl = cacheTtl();
-  const key = ttl ? cacheKey(role, messages, maxTokens, temperature, model) : '';
+  const schemaName = o.jsonSchema && o.jsonSchema.name || '';
+  const key = ttl ? cacheKey(role, messages, maxTokens, temperature, model, schemaName) : '';
   const hit = cacheGet(key, ttl, startedAt);
   if (hit) {
     state.cacheHits++;
@@ -240,7 +241,9 @@ async function chatOnce(opts) {
   }
 
   const attemptMs = Math.min(OPENAI_ATTEMPT_MS, perCallMs, budgetMs);
-  const r = await attemptOpenAI({ messages, maxTokens, temperature, extra: o.extra }, attemptMs);
+  const chatOpts = { messages, maxTokens, temperature, extra: o.extra };
+  if (o.jsonSchema) chatOpts.jsonSchema = o.jsonSchema;
+  const r = await attemptOpenAI(chatOpts, attemptMs);
   if (r.ok) {
     cacheSet(key, ttl, { at: Date.now(), text: r.text, finish: r.finish });
     return {
@@ -276,7 +279,7 @@ async function chat(opts) {
   const role = o.role === 'classify' ? 'classify' : 'answer';
   const maxTokens = Math.max(1, Number(o.maxTokens) || 900);
   const temperature = Number.isFinite(Number(o.temperature)) ? Number(o.temperature) : 0.2;
-  const key = cacheKey(role, messages, maxTokens, temperature, openai.modelFromEnv());
+  const key = cacheKey(role, messages, maxTokens, temperature, openai.modelFromEnv(), o.jsonSchema && o.jsonSchema.name || '');
   const pending = state.inflightChats.get(key);
   if (pending) {
     state.coalesced++;
