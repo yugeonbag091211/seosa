@@ -152,7 +152,49 @@ function makeDeps(o = {}) {
     check(r.items[0].lprice === 319000, '가격은 브라우저 값(1,000원)이 아니라 서버 값');
   }
 
-  section('10. 기존 엔진에 연결');
+  section('10. cleanLlmArtifacts — JSON 잔해 정리');
+  {
+    const C = Lite._internal.cleanLlmArtifacts;
+    // 버그 1: picks JSON 배열 누출
+    check(C('추천합니다 picks=["P2","P3"]').indexOf('picks') < 0,
+      'picks=["P2","P3"] 제거');
+    check(C('추천합니다 picks:["P1"]').indexOf('picks') < 0,
+      'picks:["P1"] 제거');
+    // 버그 2: 빈 배열 누출
+    check(C('추천할 상품이 없습니다 []').indexOf('[]') < 0,
+      '빈 배열 [] 제거');
+    check(C('데이터 {} 없음').indexOf('{}') < 0,
+      '빈 객체 {} 제거');
+    // 버그 3: 연속 쉼표
+    check(C('으로는,,,') === '으로는,',
+      '연속 쉼표를 하나로');
+    check(C('좋아요,.') === '좋아요.',
+      '쉼표+마침표 → 마침표만');
+    // 따옴표 안 P-ref 벗기기
+    check(C('"P2" 추천합니다') === 'P2 추천합니다',
+      '"P2" → P2 (stripRefs 가 잡을 수 있게)');
+    // 안전성
+    check(C('') === '', '빈 문자열 안전');
+    check(C(null) === '', 'null 안전');
+    check(C('일반 텍스트 입니다') === '일반 텍스트 입니다', '일반 텍스트 변경 없음');
+  }
+
+  section('11. 통합: JSON 잔해가 최종 텍스트에 나오지 않는다');
+  {
+    // picks JSON 이 텍스트에 삽입된 경우
+    const d1 = makeDeps({ answer: { ok: true, finish: 'stop',
+      text: '{"text":"이 상품 추천합니다 picks=[\\"P1\\",\\"P2\\"]","picks":["P1","P2"]}' } });
+    const r1 = await Lite.answer({ question: '이어폰 추천' }, d1);
+    check(r1.text.indexOf('picks') < 0, 'picks= 최종 텍스트에서 사라짐', r1.text);
+
+    // 빈 배열이 텍스트에 삽입된 경우
+    const d2 = makeDeps({ answer: { ok: true, finish: 'stop',
+      text: '{"text":"추천할 상품이 없습니다 []","picks":[]}' } });
+    const r2 = await Lite.answer({ question: '할인 상품' }, d2);
+    check(r2.text.indexOf('[]') < 0, '빈 배열 최종 텍스트에서 사라짐', r2.text);
+  }
+
+  section('12. 기존 엔진에 연결');
   {
     const fs = require('fs');
     const src = fs.readFileSync(require('path').join(__dirname, '..', 'api', 'ai.js'), 'utf8');

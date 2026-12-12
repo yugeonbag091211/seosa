@@ -170,6 +170,31 @@ function fallbackText(lines, reason) {
   return ['찾은 상품을 가격 기록 기준으로 정리했어요.', ...rows].join('\n');
 }
 
+/*
+ * LLM 출력에 JSON 잔해가 남는 세 가지 꼴을 정리한다 (derefRefs/stripRefs 전에 호출).
+ *
+ *   버그 1: picks=["P2","P3"]  — JSON 키·배열이 텍스트에 삽입됨
+ *   버그 2: []                 — 빈 배열 리터럴이 남음
+ *   버그 3: "으로는,,,"        — ref 치환 뒤 쉼표·공백이 겹침
+ */
+function cleanLlmArtifacts(text) {
+  let s = String(text || '');
+  // 1) picks=["P2","P3"] 등 JSON 배열 꼴 제거 (따옴표 유무 무관)
+  s = s.replace(/picks\s*[:=]\s*\[.*?\]/gi, '');
+  // 2) 빈 배열/객체 리터럴 제거
+  s = s.replace(/\[\s*\]/g, '');
+  s = s.replace(/\{\s*\}/g, '');
+  // 3) JSON 따옴표 안 P-ref: "P2" "P3" 등의 따옴표 벗기기 (stripRefs 가 잡을 수 있게)
+  s = s.replace(/"(P[1-8])"/g, '$1');
+  // 4) 반복 쉼표 · 쉼표 뒤 쉼표 정리
+  s = s.replace(/,{2,}/g, ',');
+  s = s.replace(/,\s*([.!?)])/g, '$1');
+  s = s.replace(/([(\s]),\s/g, '$1');
+  // 5) 앞뒤 공백 · 연속 공백 정리
+  s = s.replace(/  +/g, ' ').trim();
+  return s;
+}
+
 /* ── 본체 ──────────────────────────────────────────────────────── */
 
 function defaultDeps() {
@@ -263,6 +288,7 @@ async function answer(input, depsIn) {
     picks = lines.slice(0, Math.min(3, MAX_CARDS)).map(o => o.ref);
   }
   const named = items.map((it, i) => ({ ...it, ref: 'P' + (i + 1) }));
+  text = cleanLlmArtifacts(text);
   text = L.stripRefs(L.derefRefs(text, named));
 
   const cards = picks.map(ref => cardFor(byRef.get(ref))).filter(Boolean);
@@ -281,5 +307,5 @@ async function answer(input, depsIn) {
 
 module.exports = {
   enabled, shouldUse, answer,
-  _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, PLAN_SYSTEM, ANSWER_SYSTEM }
+  _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts, PLAN_SYSTEM, ANSWER_SYSTEM }
 };
