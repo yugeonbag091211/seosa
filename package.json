@@ -82,7 +82,8 @@
     "test:ai-holdout-3600": "node scripts/eval-ai-holdout-3600.js",
     "test:ai-v34": "node scripts/test-ai-v34-oracle.js && node scripts/test-ai-v34-regressions.js && node scripts/test-ai-v34-properties.js && node scripts/test-ai-v34-hybrid.js && node scripts/test-ai-v34-feedback.js",
     "eval:ai-v34": "node scripts/ai-v34/eval/run-offline.js",
-    "eval:lite": "node scripts/eval-ai-lite-compare.js"
+    "eval:lite": "node scripts/eval-ai-lite-compare.js",
+    "eval:lite:all": "node scripts/eval-ai-lite-compare.js --set all"
   },
   "keywords": [],
   "author": "",

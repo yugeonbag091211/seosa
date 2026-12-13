@@ -298,6 +298,34 @@ function makeDeps(o = {}) {
     check(/괄호 표시\(중고/.test(I.ANSWER_SYSTEM), '답변 지침: 중고·해외판 표시를 알린다');
   }
 
+  section('19. eval 3차 준비 — 예산 밖 안내·가격 차이·막연한 질문');
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":1000,"minPrice":null}' },
+      answer: { ok: true, finish: 'stop', text: '{"text":"예산 안에는 없어요. 가장 싼 건 「QCY T13 무선 이어폰」 19,900원이에요. 예산을 늘려도 될까요?","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '1000원짜리 무선 이어폰' }, d);
+    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
+    check(/<예산밖>/.test(prompt) && /"price":19900/.test(prompt) && !/289000/.test(prompt), 'AI 에게 예산 밖 최저가 하나만 참고로 준다');
+    check(/19,900원/.test(r.text) && !r.lite.gate.includes('UNVERIFIED_PRICE'), '예산 밖 최저가는 말해도 된다', r.text);
+    check(r.items.length === 0 && r.lite.outsideBudget, '예산 밖 상품은 카드로 안 나간다');
+  }
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":1000,"minPrice":null}' },
+      answer: { ok: false } });
+    const r = await Lite.answer({ question: '1000원짜리 무선 이어폰' }, d);
+    check(/예산 밖에서 가장 가까운 건 「QCY T13 무선 이어폰」 19,900원/.test(r.text), 'AI 실패해도 예산 밖 최저가를 안내', r.text);
+  }
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":400000,"minPrice":null}' } });
+    await Lite.answer({ question: '40만원 이하 이어폰' }, d);
+    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
+    check(!/<예산밖>/.test(prompt), '예산 안에 상품이 있으면 예산 밖 안내는 없다');
+  }
+  {
+    const I = Lite._internal;
+    check(/절반 안팎/.test(I.ANSWER_SYSTEM) && /병행수입/.test(I.ANSWER_SYSTEM), '답변 지침: 같은 모델 큰 가격 차이는 구성 확인을 권한다');
+    check(/선물 추천/.test(I.PLAN_SYSTEM) && /대표 품목/.test(I.PLAN_SYSTEM), '계획 지침: 막연한 질문은 대표 품목 2~3개로 검색');
+  }
+
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
