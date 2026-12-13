@@ -202,6 +202,85 @@ function makeDeps(o = {}) {
     check(at > src.indexOf("guard(req, res, { name: 'ai'") && at > src.indexOf('identify(req)'), 'lite 도 같은 신원 확인·속도 제한 뒤에 탄다');
   }
 
+  section('13. eval 2026-12-13 — 금액 표기');
+  {
+    const I = Lite._internal;
+    const known = new Set([379000, 1940250]);
+    check(I.formatBareWon('WH-1000XM5 는 379000입니다.', known) === 'WH-1000XM5 는 379,000원입니다.', '원 없는 금액 → 379,000원', I.formatBareWon('WH-1000XM5 는 379000입니다.', known));
+    check(/1,940,250원/.test(I.formatBareWon('아이폰 18 Pro 는 1940250', known)), '문장 끝 금액도');
+    check(I.formatBareWon('60000mAh 대용량, A1707 2016', known) === '60000mAh 대용량, A1707 2016', '용량·모델코드·연도는 그대로');
+    const d = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"소니는 249000입니다.","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '소니 얼마' }, d);
+    check(!/249/.test(r.text) && r.lite.gate.includes('UNVERIFIED_PRICE'), '원 없이 쓴 지어낸 금액도 막는다', r.text);
+    const d2 = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"「소니 WF-1000XM5」는 289000입니다.","picks":["P1"]}' } });
+    const r2 = await Lite.answer({ question: '소니 얼마' }, d2);
+    check(/289,000원입니다/.test(r2.text), 'AI 답의 데이터 금액은 쉼표·원 붙여 나간다', r2.text);
+  }
+
+  section('14. eval 2026-12-13 — 상품 이름이 잘리지 않는다');
+  {
+    const I = Lite._internal;
+    check(I.shortName('[평생 A/S] 볼티움 블루투스 무선 오픈형 공기전도 이어폰 에어코어 VTU-A600, 그래파이트 그레이, 에어코어') === '볼티움 블루투스 무선 오픈형 공기전도 이어폰 에어코어',
+      '앞 광고 괄호·옵션 나열을 떼고 낱말 경계에서 줄인다', I.shortName('[평생 A/S] 볼티움 블루투스 무선 오픈형 공기전도 이어폰 에어코어 VTU-A600, 그래파이트 그레이, 에어코어'));
+    check(I.shortName('소니 WH-1000XM5') === '소니 WH-1000XM5', '짧은 이름은 그대로');
+    check(!/…/.test(I.shortName('필립스 무선 ENC노이즈캔슬링 블루투스 이어폰 고음질 장시간 재생 방수 기능')), '«…» 를 붙이지 않는다');
+    const d = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"[P1] 또는 [P3]도 좋아요.","picks":["P1","P3"]}' } });
+    const r = await Lite.answer({ question: '이어폰 추천' }, d);
+    check(/「소니 WF-1000XM5 무선 이어폰」 또는 「QCY T13 무선 이어폰」도/.test(r.text), '혹시 쓴 [P1] 도 온전한 이름으로', r.text);
+    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
+    check(/"name":"소니 WF-1000XM5 무선 이어폰"/.test(prompt) && /"priceText":"289,000원"/.test(prompt), 'AI 에게 짧은 이름·표기 금액을 준다');
+  }
+
+  section('15. eval 2026-12-13 — 일반 지식 질문은 설명한다');
+  {
+    check(/일반 지식/.test(Lite._internal.ANSWER_SYSTEM) && /상식으로/.test(Lite._internal.ANSWER_SYSTEM), '답변 지침이 용어 설명을 허용한다');
+    const d = makeDeps({ plan: { ok: true, text: '{"search":false,"query":"","queries":[],"maxPrice":null,"minPrice":null}' },
+      answer: { ok: true, finish: 'stop', text: '{"text":"OLED 는 픽셀이 스스로 빛을 내고, LCD 는 백라이트를 씁니다.","picks":[]}' } });
+    const r = await Lite.answer({ question: 'OLED랑 LCD 차이가 뭐야' }, d);
+    check(d.calls.search.length === 0 && /백라이트/.test(r.text), '검색 없이 설명이 그대로 나간다', r.text);
+  }
+
+  section('16. eval 2026-12-13 — 비교는 상품마다 따로 찾는다');
+  {
+    const A = [{ productId: 'a1', title: 'Apple 에어팟 프로 2 USB-C', lprice: 319000, link: 'https://link.coupang.com/re/a1' },
+      { productId: 'a2', title: '에어팟 프로 2 호환 실리콘 케이스', lprice: 9900, link: 'https://link.coupang.com/re/a2' }];
+    const B = [{ productId: 'b1', title: '갤럭시 버즈3 프로 호환 실리콘 이어팁 세트', lprice: 12800, link: 'https://link.coupang.com/re/b1' },
+      { productId: 'b2', title: '삼성전자 갤럭시 버즈3 프로 블루투스 이어폰', lprice: 269000, link: 'https://link.coupang.com/re/b2' }];
+    const d = makeDeps({
+      plan: { ok: true, text: '{"search":true,"query":"에어팟 프로 2","queries":["에어팟 프로 2","갤럭시 버즈3 프로"],"maxPrice":null,"minPrice":null}' },
+      answer: { ok: true, finish: 'stop', text: '{"text":"둘을 비교해요.","picks":["P1","P2"]}' }
+    });
+    d.search = async q => { d.calls.search.push(q); return { ok: true, items: (/버즈/.test(q) ? B : A).map(x => ({ ...x })) }; };
+    const r = await Lite.answer({ question: '에어팟 프로 2랑 갤럭시 버즈3 프로 비교해줘' }, d);
+    check(d.calls.search.length === 2, '검색어 2개로 따로 검색', d.calls.search.join(' | '));
+    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
+    check(/에어팟 프로 2 USB-C/.test(prompt) && /버즈3 프로 블루투스 이어폰/.test(prompt), '두 본품이 모두 AI 에게 간다');
+    check(!/케이스/.test(prompt) && !/이어팁/.test(prompt), '본품을 찾을 땐 케이스·이어팁은 빠진다');
+    check(r.items.map(c => c.productId).join(',') === 'a1,b2', '카드도 두 본품', r.items.map(c => c.productId).join(','));
+  }
+  {
+    const I = Lite._internal;
+    const only = [{ title: '아이패드 미니 케이스' }, { title: '아이패드 미니 보조배터리 거치대' }];
+    check(I.mainOnly('아이패드 미니', only).length === 2, '부속만 있으면 비우지 않고 그대로 (AI 가 «본품 없음» 이라 말한다)');
+    check(/본품은 찾지 못했다/.test(I.ANSWER_SYSTEM), '답변 지침: 부속을 본품처럼 추천하지 않는다');
+  }
+
+  section('17. eval 2026-12-13 — 0건이면 질문 그대로 한 번 더');
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"3만원대 기계식 키보드 유선","queries":["3만원대 기계식 키보드 유선"],"maxPrice":39999,"minPrice":30000}' },
+      answer: { ok: true, finish: 'stop', text: '{"text":"「QCY T13 무선 이어폰」을 추천해요.","picks":["P3"]}' } });
+    let n = 0;
+    d.search = async q => { d.calls.search.push(q); n++; return n === 1 ? { ok: true, items: [] } : { ok: true, items: ROWS.map(x => ({ ...x })) }; };
+    const r = await Lite.answer({ question: '3만원대 기계식 키보드' }, d);
+    check(d.calls.search.length === 2 && d.calls.search[1] === '3만원대 기계식 키보드' && r.lite.retried, '두 번째는 질문 그대로', d.calls.search.join(' | '));
+    check(/3만원대.*minPrice 30000, maxPrice 39999/.test(Lite._internal.PLAN_SYSTEM), '계획 지침: «N만원대» 범위를 알려 준다');
+  }
+  {
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","maxPrice":null,"minPrice":null}' } });
+    const r = await Lite.answer({ question: '이어폰 추천' }, d);
+    check(d.calls.search.length === 1 && d.calls.search[0] === '무선 이어폰' && r.items.length > 0, 'queries 없이 query 만 와도 그대로 동작');
+  }
+
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

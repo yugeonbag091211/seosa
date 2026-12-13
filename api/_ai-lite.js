@@ -19,6 +19,7 @@
 
 const MAX_PRODUCTS = 8;
 const MAX_CARDS = 4;
+const MAX_QUERIES = 3;
 const MAX_HISTORY_TURNS = 6;
 const PLAN_TOKENS = 200;
 const ANSWER_TOKENS = 900;
@@ -51,10 +52,11 @@ const PLAN_SCHEMA = {
     properties: {
       search: { type: 'boolean' },
       query: { type: 'string' },
+      queries: { type: 'array', items: { type: 'string' } },
       maxPrice: { type: ['number', 'null'] },
       minPrice: { type: ['number', 'null'] }
     },
-    required: ['search', 'query', 'maxPrice', 'minPrice'],
+    required: ['search', 'query', 'queries', 'maxPrice', 'minPrice'],
     additionalProperties: false
   }
 };
@@ -98,15 +100,18 @@ function refsIn(text) {
 
 const PLAN_SYSTEM = [
   '너는 쇼핑 도우미의 검색 계획 담당이다. 대화와 사용자의 마지막 메시지를 읽고 JSON 하나만 출력한다.',
-  '{"search": true|false, "query": "쿠팡 검색어", "maxPrice": 숫자|null, "minPrice": 숫자|null}',
+  '{"search": true|false, "query": "쿠팡 검색어", "queries": ["검색어", ...], "maxPrice": 숫자|null, "minPrice": 숫자|null}',
   '- 상품을 찾거나·추천·비교·가격·최저가를 묻는 새 질문이면 search=true. query 는 짧은 한국어 상품 검색어(브랜드·모델·종류).',
+  '- 두세 상품을 비교하는 질문이면 queries 에 상품마다 검색어를 하나씩 넣는다 (최대 3개). 아니면 queries 는 [query] 하나.',
+  '- 검색어에는 예산·조건 말(«이하», «추천», «지금 사도 돼»)을 넣지 않는다.',
   '- 화면에 이미 나온 상품에 대한 후속 질문("그중", "첫 번째 거", "아까 그거")이면 search=false.',
   '- 쇼핑과 무관한 잡담·일반 지식 질문이면 search=false.',
-  '- 예산은 사용자가 말한 금액만 원 단위 정수로. 말하지 않았으면 null.'
+  '- 예산은 사용자가 말한 금액만 원 단위 정수로. 말하지 않았으면 null.',
+  '  «5만원 이하» → maxPrice 50000. «3만원대» → minPrice 30000, maxPrice 39999. «100만원대» → minPrice 1000000, maxPrice 1999999.'
 ].join('\n');
 
 async function plan(question, history, hasContext, deps) {
-  const fallback = { search: !hasContext, query: clean(question, 60), maxPrice: null, minPrice: null, planned: false };
+  const fallback = { search: !hasContext, query: clean(question, 60), queries: [clean(question, 60)], maxPrice: null, minPrice: null, planned: false };
   const r = await deps.chat({
     role: 'classify',
     messages: [{ role: 'system', content: PLAN_SYSTEM }, ...history,
@@ -117,9 +122,13 @@ async function plan(question, history, hasContext, deps) {
   const j = r && r.ok ? parseJson(r.text) : null;
   if (!j || typeof j.search !== 'boolean') return fallback;
   const query = clean(j.query, 60);
+  const queries = (Array.isArray(j.queries) ? j.queries : [])
+    .map(q => clean(q, 60)).filter((q, i, a) => q && a.indexOf(q) === i).slice(0, MAX_QUERIES);
+  if (!queries.length && query) queries.push(query);
   return {
-    search: j.search && !!query,
-    query: query || fallback.query,
+    search: j.search && queries.length > 0,
+    query: query || queries[0] || fallback.query,
+    queries: queries.length ? queries : fallback.queries,
     maxPrice: num(j.maxPrice) || null,
     minPrice: num(j.minPrice) || null,
     planned: true
@@ -128,9 +137,27 @@ async function plan(question, history, hasContext, deps) {
 
 /* ── 2) 상품 데이터 (코드) ─────────────────────────────────────── */
 
+/*
+ * 답변 속 상품 이름 — 쿠팡 제목은 «[평생 A/S] 볼티움 … , 그래파이트 그레이, 에어코어» 처럼 길다.
+ * 예전에는 [P1] 을 24자로 잘라 «「필립스 무선 ENC노이즈캔슬링 블루투스 이어…」» 가 됐다.
+ * 앞의 괄호 광고말을 떼고, 첫 쉼표(옵션 나열) 앞까지, 낱말 경계에서 32자 안으로 줄인다. «…» 는 붙이지 않는다.
+ */
+function shortName(title) {
+  let s = clean(title, 200).replace(/^(?:\s*[\[(【][^\])】]{0,20}[\])】]\s*)+/, '');
+  s = s.split(/\s*,\s*/)[0].replace(/\s+/g, ' ').trim();
+  if (s.length <= 32) return s;
+  const words = s.split(' ');
+  let out = '';
+  for (const w of words) {
+    if ((out ? out.length + 1 : 0) + w.length > 32) break;
+    out = out ? out + ' ' + w : w;
+  }
+  return out || s.slice(0, 32);
+}
+
 /** 모델에게 보여 줄 한 상품. 숫자는 전부 서버 값이다 — 모델은 이 값만 말할 수 있다. */
 function productLine(ref, it, today, deps) {
-  const o = { ref, title: clean(it.title, 120), price: num(it.price) };
+  const o = { ref, name: shortName(it.title), title: clean(it.title, 120), price: num(it.price), priceText: won(it.price) };
   if (num(it.listPrice) > o.price) { o.listPrice = num(it.listPrice); o.discountPct = num(it.discountPct); }
   const h = it.hist;
   if (h && num(h.low)) {
@@ -184,13 +211,16 @@ function allowedWon(lines, question) {
 
 const ANSWER_SYSTEM = [
   '너는 가격 비교 서비스 SEOSA 의 쇼핑 도우미다. 한국어로 친절하고 짧게 답한다.',
-  '아래 <상품> 목록이 네가 아는 상품·가격의 전부다. 이 목록만 근거로 답한다.',
-  '- 상품을 말할 때는 [P1] 처럼 번호를 붙인다.',
-  '- 금액은 목록에 있는 숫자를 그대로만 쓴다. 더하거나 빼거나 어림한 금액, 목록에 없는 금액은 쓰지 않는다.',
+  '아래 <상품> 목록이 네가 아는 상품·가격의 전부다. 상품과 가격은 이 목록만 근거로 답한다.',
+  '- 상품을 말할 때는 name 을 「」로 감싸 그대로 쓴다 (예: 「소니 WH-1000XM5」). [P1] 같은 번호는 text 에 쓰지 않는다 — 번호는 picks 에만.',
+  '- 금액은 목록에 있는 값만, priceText 처럼 «289,000원» 꼴로 쓴다. 더하거나 빼거나 어림한 금액, 목록에 없는 금액은 쓰지 않는다.',
+  '- 사용자가 본품을 찾는데 목록에 부품·한쪽 유닛·케이스·이어팁·호환 액세서리만 있으면, 그것을 본품처럼 추천하거나 «최저가»라고 하지 않는다. 본품은 찾지 못했다고 말하고 picks 는 비운다.',
+  '- 비교 질문이면 두 상품을 같은 기준(가격·가격 판정·기록)으로 나란히 말한다. 한쪽이 목록에 없으면 없다고 말한다.',
   '- verdict(서버의 가격 판정)와 history(가격 기록)가 있으면 «지금 사도 되는지»를 그 근거로 설명한다. 없으면 기록이 부족하다고 말한다.',
   '- 목록에 없는 스펙·성능을 단정하지 않는다. 모르면 모른다고 한다.',
   '- 링크나 URL 은 쓰지 않는다 (카드에 구매 버튼이 따로 있다).',
-  '- 목록이 비어 있으면 상품을 추천하지 말고, 더 구체적으로 물어봐 달라고 한다.',
+  '- 용어·원리 같은 일반 지식 질문(«노이즈캔슬링이 뭐야», «OLED 랑 LCD 차이»)은 목록이 없어도 상식으로 2~4문장 설명한다. 이때 금액·특정 제품 가격은 말하지 않는다.',
+  '- 상품을 찾는 질문인데 목록이 비어 있으면 상품을 추천하지 말고, 조건을 조금 바꿔 물어봐 달라고 한다.',
   'text 필드에 답변을 쓰고, picks 필드에 카드로 보여 줄 상품 번호를 추천 순으로 넣는다 (최대 4개). 추천할 게 없으면 빈 배열.',
   'text 필드에는 순수한 답변 텍스트만 넣는다. JSON 문법(따옴표, 대괄호, picks= 등)을 텍스트 안에 섞지 않는다.'
 ].join('\n');
@@ -229,6 +259,78 @@ function cleanLlmArtifacts(text) {
   // 5) 앞뒤 공백 · 연속 공백 정리
   s = s.replace(/  +/g, ' ').trim();
   return s;
+}
+
+/* ── 검색 (코드) ───────────────────────────────────────────────── */
+
+/*
+ * 본품을 찾는 검색이면 케이스·이어팁·필름 같은 부속을 먼저 뺀다 — 기존 검색의
+ * _search.filterMainProductCandidates 를 그대로 쓴다 (사전 두 벌로 두지 않는다).
+ * 다 빠지면 원래 목록을 그대로 둔다: 그때는 답변 프롬프트가 «본품 없음»을 말하게 한다.
+ * (eval 2026-12-13 Q12·Q29 — 비교·본품 질문에 이어팁·케이스가 카드로 나갔다.)
+ */
+function mainOnly(query, items) {
+  try {
+    const r = require('./_search').filterMainProductCandidates(query, items);
+    return r && r.items && r.items.length ? r.items : items;
+  } catch (_) { return items; }
+}
+
+/**
+ * 검색어 여러 개(비교 질문)를 나란히 찾고, 검색어마다 고르게 섞는다.
+ * 하나라도 되면 ok. 전부 실패해야 실패.
+ */
+async function searchAll(queries, deps) {
+  const qs = (queries || []).slice(0, MAX_QUERIES);
+  const results = await Promise.all(qs.map(q =>
+    Promise.resolve().then(() => deps.search(q, SEARCH_MS)).catch(() => null)));
+  const lists = results.map((r, i) => (r && r.ok && Array.isArray(r.items) ? mainOnly(qs[i], r.items) : null));
+  if (!lists.some(Boolean)) return { ok: false, items: [] };
+  const per = Math.max(2, Math.floor(MAX_PRODUCTS / Math.max(1, qs.length)));
+  const seen = new Set();
+  const out = [];
+  lists.forEach(list => {
+    let n = 0;
+    (list || []).forEach(it => {
+      const key = it && (it.productId || it.link || it.title);
+      if (!it || n >= per || seen.has(key)) return;
+      seen.add(key); out.push(it); n++;
+    });
+  });
+  return { ok: true, items: out };
+}
+
+/** 원 없이 쓴 금액 꼴 — «379000입니다» «1940250으로». */
+const BARE_WON = /(?<![\d,.\w-])(\d{4,9})(?=\s*(?:입니다|이에요|예요|이며|이고|으로|로|에|이|은|과|와|을|부터|까지)(?![가-힣]))/g;
+
+/** 원 없이 쓴 금액 중 데이터에 없는 것 — 사실 확인에서 지어낸 금액으로 다룬다. */
+function bareUnknownWon(text, known) {
+  const out = [];
+  String(text || '').replace(BARE_WON, (m, d) => { const n = Number(d); if (n >= 1000 && !known.has(n)) out.push(n); return m; });
+  return out;
+}
+
+/*
+ * «379000입니다» 처럼 원·쉼표 없이 쓴 금액을 «379,000원» 으로 고친다.
+ * 상품 데이터에 있는 금액과 정확히 같은 숫자만 — 모델코드·용량(60000mAh)은 건드리지 않는다.
+ */
+function formatBareWon(text, known) {
+  return String(text || '').replace(/(?<![\d,.\w-])(\d{4,9})(?![\d,.]|\s*(?:원|[a-zA-Z가-힣%㎡]))/g, (m, d) => {
+    const n = Number(d);
+    return known.has(n) ? won(n) : m;
+  }).replace(BARE_WON, (m, d) => {
+    const n = Number(d);
+    return known.has(n) ? won(n) : m;
+  });
+}
+
+/*
+ * 혹시 모델이 [P3] 을 text 에 썼다면 짧은 이름으로 바꾼다 (자르지 않는 shortName).
+ * 기존 derefRefs 는 24자에서 잘라 «…» 를 붙였다.
+ */
+function nameRefs(text, lines) {
+  const names = new Map(lines.map(o => [o.ref, o.name]));
+  return String(text || '').replace(/\[?\b(P[1-9])\b\]?/g, (m, ref) => (names.has(ref) ? `「${names.get(ref)}」` : m));
 }
 
 /* ── 본체 ──────────────────────────────────────────────────────── */
@@ -273,9 +375,15 @@ async function answer(input, depsIn) {
   let searchFailed = false;
   if (p.search) {
     trace.searched = true;
-    const r = await deps.search(p.query, SEARCH_MS);
-    if (r && r.ok) {
-      raw = Array.isArray(r.items) ? r.items : [];
+    let got = await searchAll(p.queries, deps);
+    // 검색어가 너무 좁아 0건이면 질문 그대로 한 번 더 (eval 2026-12-13 Q15 «3만원대 기계식 키보드» 0건).
+    const retryQuery = clean(question, 60);
+    if (got.ok && !got.items.length && !p.queries.includes(retryQuery)) {
+      trace.retried = true;
+      got = await searchAll([retryQuery], deps);
+    }
+    if (got.ok) {
+      raw = got.items;
       try { await deps.attachHistory(raw); } catch (_) { /* 기록 없이 */ }
     } else searchFailed = true;
   }
@@ -323,7 +431,8 @@ async function answer(input, depsIn) {
   if (text) {
     text = L.stripUrls(text);
     const known = allowedWon(lines, question);
-    const bad = L.unverifiedWon(text, known).concat(wonAmounts(text).filter(n => !known.has(n)));
+    text = formatBareWon(text, known);
+    const bad = L.unverifiedWon(text, known).concat(wonAmounts(text).filter(n => !known.has(n)), bareUnknownWon(text, known));
     if (bad.length) { trace.gate.push('UNVERIFIED_PRICE'); text = ''; }
   }
   if (!text) {
@@ -331,9 +440,8 @@ async function answer(input, depsIn) {
     text = fallbackText(lines, reason);
     picks = lines.slice(0, Math.min(3, MAX_CARDS)).map(o => o.ref);
   }
-  const named = items.map((it, i) => ({ ...it, ref: 'P' + (i + 1) }));
   text = cleanLlmArtifacts(text);
-  text = L.stripRefs(L.derefRefs(text, named));
+  text = L.stripRefs(nameRefs(text, lines));
 
   const cards = picks.map(ref => cardFor(byRef.get(ref))).filter(Boolean);
   const FACT = require('./_ai-fact-gate');
@@ -351,5 +459,6 @@ async function answer(input, depsIn) {
 
 module.exports = {
   enabled, shouldUse, answer,
-  _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
+  _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts,
+    shortName, formatBareWon, bareUnknownWon, nameRefs, mainOnly, searchAll, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
 };
