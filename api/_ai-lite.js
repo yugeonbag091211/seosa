@@ -107,6 +107,7 @@ const PLAN_SYSTEM = [
   '- «새 제품», «중고 말고», «정품» 같은 상태 말도 넣지 않는다. 사용자가 중고를 원할 때만 «중고»를 넣는다.',
   '- 화면에 이미 나온 상품에 대한 후속 질문("그중", "첫 번째 거", "아까 그거")이면 search=false.',
   '- 쇼핑과 무관한 잡담·일반 지식 질문이면 search=false.',
+  '- «선물 추천»처럼 품목이 정해지지 않은 질문이면 search=true 로 두고, queries 에 무난한 대표 품목 검색어 2~3개를 넣는다 (예: «핸드크림 선물세트», «머그컵 세트», «무선 충전기»). 받는 사람·예산이 나와 있으면 그에 맞춘다.',
   '- 예산은 사용자가 말한 금액만 원 단위 정수로. 말하지 않았으면 null.',
   '  «5만원 이하» → maxPrice 50000. «3만원대» → minPrice 30000, maxPrice 39999. «100만원대» → minPrice 1000000, maxPrice 1999999.'
 ].join('\n');
@@ -244,13 +245,19 @@ const ANSWER_SYSTEM = [
   '- verdict(서버의 가격 판정)와 history(가격 기록)가 있으면 «지금 사도 되는지»를 그 근거로 설명한다. 없으면 기록이 부족하다고 말한다.',
   '- 목록에 없는 스펙·성능을 단정하지 않는다. 모르면 모른다고 한다.',
   '- 링크나 URL 은 쓰지 않는다 (카드에 구매 버튼이 따로 있다).',
+  '- <예산밖> 이 있으면 예산 안에는 상품이 없다는 뜻이다. 예산 밖 가장 싼 상품의 이름과 금액을 알려 주고, 예산을 바꿔도 되는지 묻는다. picks 는 비운다.',
+  '- 같은 모델로 보이는 상품의 가격 차이가 크면(가장 싼 것이 다른 것의 절반 안팎) 가장 싼 것을 «최저가»라고 단정하지 말고, 정품·병행수입·벌크·라이트 같은 구성 차이를 확인하라고 말한다.',
+  '- 품목이 정해지지 않은 질문(«선물 추천»)이면 찾은 품목 중 무난한 것 2~3개를 고르고, 받는 사람이나 예산을 알려 주면 더 맞춰 준다고 덧붙인다.',
   '- 용어·원리 같은 일반 지식 질문(«노이즈캔슬링이 뭐야», «OLED 랑 LCD 차이»)은 목록이 없어도 상식으로 2~4문장 설명한다. 이때 금액·특정 제품 가격은 말하지 않는다.',
   '- 상품을 찾는 질문인데 목록이 비어 있으면 상품을 추천하지 말고, 조건을 조금 바꿔 물어봐 달라고 한다.',
   'text 필드에 답변을 쓰고, picks 필드에 카드로 보여 줄 상품 번호를 추천 순으로 넣는다 (최대 4개). 추천할 게 없으면 빈 배열.',
   'text 필드에는 순수한 답변 텍스트만 넣는다. JSON 문법(따옴표, 대괄호, picks= 등)을 텍스트 안에 섞지 않는다.'
 ].join('\n');
 
-function fallbackText(lines, reason) {
+function fallbackText(lines, reason, outside) {
+  if (!lines.length && outside) {
+    return `예산 안에서는 상품을 찾지 못했어요. 예산 밖에서 가장 가까운 건 「${outside.name}」 ${outside.priceText}예요. 예산을 바꿔도 괜찮으면 알려 주세요.`;
+  }
   if (!lines.length) {
     return reason === 'search-failed'
       ? '지금은 상품 검색이 잘 되지 않아요. 잠시 뒤 다시 물어봐 주세요.'
@@ -423,6 +430,16 @@ async function answer(input, depsIn) {
   // 예산은 코드가 먼저 거른다 — 모델에게 예산 밖 상품을 보여 주지 않는다.
   const inBudget = it => (!p.maxPrice || num(it.lprice) <= p.maxPrice) && (!p.minPrice || num(it.lprice) >= p.minPrice);
   const pool = contextItems.concat(raw.filter(inBudget)).slice(0, MAX_PRODUCTS);
+
+  // 예산 안이 비었으면 예산 밖 가장 싼 상품 하나를 «참고»로만 준다 — 카드로는 안 나간다
+  // (eval 2026-12-13 Q28 «1000원짜리 무선 이어폰»: 기존은 «제일 싼 게 15,900원» 을 알려 줬다).
+  let outside = null;
+  if (!pool.length && (p.maxPrice || p.minPrice)) {
+    const rest = raw.filter(it => num(it.lprice) && !inBudget(it))
+      .sort((a, b) => (p.maxPrice ? num(a.lprice) - num(b.lprice) : num(b.lprice) - num(a.lprice)));
+    if (rest[0]) outside = { name: shortName(rest[0].title), price: num(rest[0].lprice), priceText: won(rest[0].lprice) };
+  }
+  trace.outsideBudget = !!outside;
   const items = pool.map(it => L.normItem(L.fromSearchResult(it)));
   const lines = items.map((it, i) => productLine('P' + (i + 1), it, today, deps));
   trace.products = lines.length;
@@ -436,7 +453,8 @@ async function answer(input, depsIn) {
     messages: [
       { role: 'system', content: ANSWER_SYSTEM },
       ...history,
-      { role: 'user', content: `<상품>\n${lines.map(o => JSON.stringify(o)).join('\n') || '(없음)'}\n</상품>\n\n${question}` }
+      { role: 'user', content: `<상품>\n${lines.map(o => JSON.stringify(o)).join('\n') || '(없음)'}\n</상품>\n`
+        + (outside ? `<예산밖>\n${JSON.stringify(outside)}\n</예산밖>\n` : '') + `\n${question}` }
     ],
     maxTokens: ANSWER_TOKENS, temperature: 0.3, perCallMs: ANSWER_MS, budgetMs: ANSWER_MS,
     jsonSchema: ANSWER_SCHEMA
@@ -463,13 +481,14 @@ async function answer(input, depsIn) {
   if (text) {
     text = L.stripUrls(text);
     const known = allowedWon(lines, question);
+    if (outside) known.add(outside.price);
     text = formatBareWon(text, known);
     const bad = L.unverifiedWon(text, known).concat(wonAmounts(text).filter(n => !known.has(n)), bareUnknownWon(text, known));
     if (bad.length) { trace.gate.push('UNVERIFIED_PRICE'); text = ''; }
   }
   if (!text) {
     // 모델이 실패했거나 근거 없는 금액을 말했다 — 데이터만으로 답한다.
-    text = fallbackText(lines, reason);
+    text = fallbackText(lines, reason, outside);
     picks = lines.slice(0, Math.min(3, MAX_CARDS)).map(o => o.ref);
   }
   text = cleanLlmArtifacts(text);
