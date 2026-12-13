@@ -104,6 +104,7 @@ const PLAN_SYSTEM = [
   '- 상품을 찾거나·추천·비교·가격·최저가를 묻는 새 질문이면 search=true. query 는 짧은 한국어 상품 검색어(브랜드·모델·종류).',
   '- 두세 상품을 비교하는 질문이면 queries 에 상품마다 검색어를 하나씩 넣는다 (최대 3개). 아니면 queries 는 [query] 하나.',
   '- 검색어에는 예산·조건 말(«이하», «추천», «지금 사도 돼»)을 넣지 않는다.',
+  '- «새 제품», «중고 말고», «정품» 같은 상태 말도 넣지 않는다. 사용자가 중고를 원할 때만 «중고»를 넣는다.',
   '- 화면에 이미 나온 상품에 대한 후속 질문("그중", "첫 번째 거", "아까 그거")이면 search=false.',
   '- 쇼핑과 무관한 잡담·일반 지식 질문이면 search=false.',
   '- 예산은 사용자가 말한 금액만 원 단위 정수로. 말하지 않았으면 null.',
@@ -142,7 +143,30 @@ async function plan(question, history, hasContext, deps) {
  * 예전에는 [P1] 을 24자로 잘라 «「필립스 무선 ENC노이즈캔슬링 블루투스 이어…」» 가 됐다.
  * 앞의 괄호 광고말을 떼고, 첫 쉼표(옵션 나열) 앞까지, 낱말 경계에서 32자 안으로 줄인다. «…» 는 붙이지 않는다.
  */
+/*
+ * 상품 상태 표시 — shortName 이 뒤를 자르면서 «중고»·«아랍어 버전» 같은 말이 사라졌다
+ * (eval 2026-12-13 2차 Q8·Q12: 중고 에어팟을 새 제품처럼 말함). 잘린 이름 뒤에 괄호로 붙인다.
+ */
+const CONDITION_TAGS = [
+  ['중고', /중고|used/i],
+  ['리퍼', /리퍼|refurb/i],
+  ['반품', /반품/],
+  ['전시품', /전시/],
+  ['해외판', /해외|병행|직구|(?:아랍어|영문|영어|중국어|일본어)\s*버전|글로벌\s*버전/],
+  ['부품', /한쪽|왼쪽\s*(?:이어폰|유닛)|오른쪽\s*(?:이어폰|유닛)|유닛\b/]
+];
+function conditionTags(title) {
+  const t = String(title || '');
+  return CONDITION_TAGS.filter(([, re]) => re.test(t)).map(([tag]) => tag);
+}
+
 function shortName(title) {
+  const base = cutName(title);
+  const tags = conditionTags(title).filter(tag => base.indexOf(tag) < 0);
+  return tags.length ? `${base} (${tags.join('·')})` : base;
+}
+
+function cutName(title) {
   let s = clean(title, 200).replace(/^(?:\s*[\[(【][^\])】]{0,20}[\])】]\s*)+/, '');
   s = s.split(/\s*,\s*/)[0].replace(/\s+/g, ' ').trim();
   if (s.length <= 32) return s;
@@ -213,7 +237,8 @@ const ANSWER_SYSTEM = [
   '너는 가격 비교 서비스 SEOSA 의 쇼핑 도우미다. 한국어로 친절하고 짧게 답한다.',
   '아래 <상품> 목록이 네가 아는 상품·가격의 전부다. 상품과 가격은 이 목록만 근거로 답한다.',
   '- 상품을 말할 때는 name 을 「」로 감싸 그대로 쓴다 (예: 「소니 WH-1000XM5」). [P1] 같은 번호는 text 에 쓰지 않는다 — 번호는 picks 에만.',
-  '- 금액은 목록에 있는 값만, priceText 처럼 «289,000원» 꼴로 쓴다. 더하거나 빼거나 어림한 금액, 목록에 없는 금액은 쓰지 않는다.',
+  '- name 의 괄호 표시(중고·리퍼·해외판·부품 등)는 사용자에게 꼭 알린다. 중고를 새 제품처럼, 부품을 본품처럼 말하지 않는다.',
+  '- 금액은 목록에 있는 값만, priceText 와 같은 꼴(예: 289,000원)로 쓴다. 금액에 따옴표·꺾쇠를 두르지 않는다. 더하거나 빼거나 어림한 금액, 목록에 없는 금액은 쓰지 않는다.',
   '- 사용자가 본품을 찾는데 목록에 부품·한쪽 유닛·케이스·이어팁·호환 액세서리만 있으면, 그것을 본품처럼 추천하거나 «최저가»라고 하지 않는다. 본품은 찾지 못했다고 말하고 picks 는 비운다.',
   '- 비교 질문이면 두 상품을 같은 기준(가격·가격 판정·기록)으로 나란히 말한다. 한쪽이 목록에 없으면 없다고 말한다.',
   '- verdict(서버의 가격 판정)와 history(가격 기록)가 있으면 «지금 사도 되는지»를 그 근거로 설명한다. 없으면 기록이 부족하다고 말한다.',
@@ -328,6 +353,13 @@ function formatBareWon(text, known) {
  * 혹시 모델이 [P3] 을 text 에 썼다면 짧은 이름으로 바꾼다 (자르지 않는 shortName).
  * 기존 derefRefs 는 24자에서 잘라 «…» 를 붙였다.
  */
+/** «17,910원» → 17,910원, «상품명» → 「상품명」 (2차 평가: 모든 금액에 «» 가 붙어 나갔다). */
+function fixQuotes(text) {
+  return String(text || '')
+    .replace(/«\s*(\d[\d,]*\s*원)\s*»/g, '$1')
+    .replace(/«([^«»\n]{1,80})»/g, '「$1」');
+}
+
 function nameRefs(text, lines) {
   const names = new Map(lines.map(o => [o.ref, o.name]));
   return String(text || '').replace(/\[?\b(P[1-9])\b\]?/g, (m, ref) => (names.has(ref) ? `「${names.get(ref)}」` : m));
@@ -441,7 +473,7 @@ async function answer(input, depsIn) {
     picks = lines.slice(0, Math.min(3, MAX_CARDS)).map(o => o.ref);
   }
   text = cleanLlmArtifacts(text);
-  text = L.stripRefs(nameRefs(text, lines));
+  text = fixQuotes(L.stripRefs(nameRefs(text, lines)));
 
   const cards = picks.map(ref => cardFor(byRef.get(ref))).filter(Boolean);
   const FACT = require('./_ai-fact-gate');
@@ -460,5 +492,5 @@ async function answer(input, depsIn) {
 module.exports = {
   enabled, shouldUse, answer,
   _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts,
-    shortName, formatBareWon, bareUnknownWon, nameRefs, mainOnly, searchAll, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
+    shortName, conditionTags, fixQuotes, formatBareWon, bareUnknownWon, nameRefs, mainOnly, searchAll, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
 };

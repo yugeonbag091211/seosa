@@ -281,6 +281,23 @@ function makeDeps(o = {}) {
     check(d.calls.search.length === 1 && d.calls.search[0] === '무선 이어폰' && r.items.length > 0, 'queries 없이 query 만 와도 그대로 동작');
   }
 
+  section('18. eval 2026-12-13 2차 — 상태 표시·꺾쇠·상태 검색어');
+  {
+    const I = Lite._internal;
+    check(I.shortName('Apple 에어팟 프로 2 액티브 노이즈 캔슬링 블루투스 이어폰 중고 C타입') === 'Apple 에어팟 프로 2 액티브 노이즈 캔슬링 블루투스 (중고)',
+      '잘린 이름에 (중고) 가 남는다', I.shortName('Apple 에어팟 프로 2 액티브 노이즈 캔슬링 블루투스 이어폰 중고 C타입'));
+    check(/\(해외판\)$/.test(I.shortName('삼성전자 갤럭시 버즈3 프로 노이즈 캔슬링 블루투스 무선 이어폰 아랍어 버전')), '아랍어 버전 → (해외판)');
+    check(/\(부품\)$/.test(I.shortName('(새제품) 에어팟 프로 2세대 C타입 왼쪽 이어폰 유닛 프로2 한쪽 단품')), '한쪽 유닛 → (부품)');
+    check(I.shortName('닌텐도스위치 본체 단품 중고 조이콘') === '닌텐도스위치 본체 단품 중고 조이콘', '이름에 이미 있으면 다시 붙이지 않는다');
+    check(I.shortName('소니 WH-1000XM5') === '소니 WH-1000XM5', '상태 말 없으면 그대로');
+    check(I.fixQuotes('「A」는 «17,910원», «Allilio 공기청정기»는') === '「A」는 17,910원, 「Allilio 공기청정기」는', '금액 꺾쇠는 벗기고 이름 꺾쇠는 「」로');
+    const d = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"「소니 WF-1000XM5 무선 이어폰」은 «289,000원»이에요.","picks":["P1"]}' } });
+    const r = await Lite.answer({ question: '소니 얼마' }, d);
+    check(/289,000원이에요/.test(r.text) && !/«|»/.test(r.text), '최종 답에 꺾쇠가 남지 않는다', r.text);
+    check(/새 제품.*넣지 않는다/.test(I.PLAN_SYSTEM), '계획 지침: «새 제품» 같은 상태 말은 검색어에서 뺀다');
+    check(/괄호 표시\(중고/.test(I.ANSWER_SYSTEM), '답변 지침: 중고·해외판 표시를 알린다');
+  }
+
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
