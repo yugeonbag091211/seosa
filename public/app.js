@@ -3849,7 +3849,34 @@ var Drop = {
         + '">' + Fmt.esc(it.badge) + '</span>'
       : '';
 
+    /*
+     * 인기 신호 (dheat) — 2026-12-14, mydealz DESIGN.md의 hot/cold pill 참고.
+     *
+     * mydealz는 커뮤니티 투표로 "얼마나 핫한가"를 빨강/파랑 온도계로 보여준다.
+     * SEOSA엔 투표가 없고, 대신 서버가 이미 계산해 둔 hotScore(0~100,
+     * api/_hotdeal.js)가 있다 — 30일/전체/90일 평균 대비 할인폭과 최저가
+     * 근접도를 합친 값이다. 이 수치를 그대로 보여주면 숫자 하나가 더
+     * 늘어날 뿐이라, 세 단계의 점으로만 압축한다.
+     *
+     * 색은 새로 쓰지 않는다 — 이 카드에서 초록(--down)은 이미 "가격이
+     * 내렸다"는 뜻 하나다. 점을 채운 개수로 "그중에서도 얼마나 센가"를
+     * 더할 뿐, 새 색이나 온도계 모양(빨강/파랑)은 들여오지 않는다.
+     * 임계값(40/65/85)은 실측 분포가 아니라 축적(최대 95점 안팎) 기준의
+     * 1차 추정이다 — 데이터가 쌓이면 조정한다.
+     */
+    var hs = Number(it.hotScore) || 0;
+    var heatTier = hs >= 85 ? 3 : hs >= 65 ? 2 : hs >= 40 ? 1 : 0;
+    var heat = heatTier
+      ? '<span class="dheat" aria-hidden="true" title="SEOSA 인기 지수 '
+        + heatTier + '/3단계 — 평소 가격 대비 할인폭과 최저가 근접도로 계산해요.">'
+        + '<i class="dh-dot' + (heatTier >= 1 ? ' on' : '') + '"></i>'
+        + '<i class="dh-dot' + (heatTier >= 2 ? ' on' : '') + '"></i>'
+        + '<i class="dh-dot' + (heatTier >= 3 ? ' on' : '') + '"></i>'
+        + '</span>'
+      : '';
+
     return '<div class="dcard" data-act="ledger-open" role="button" tabindex="0"'
+      + (it.verified ? ' data-verified="1"' : '')
       + ' aria-label="' + Fmt.esc(it.title) + ' 가격 추이 보기"'
       + ' title="' + Fmt.esc(tip) + '"'
       + ' data-title="' + Fmt.esc(it.title) + '"'
@@ -3867,7 +3894,7 @@ var Drop = {
       + '<div class="dmain">'
       +   '<div class="dname">' + Fmt.esc(it.title) + '</div>'
       +   '<div class="dprice">' + Fmt.won(price) + '<span class="w">원</span>'
-      +     '<span class="dchg">↓' + pct + '%</span></div>'
+      +     '<span class="dchg">↓' + pct + '%</span>' + heat + '</div>'
       +   '<div class="dmall">' + Fmt.esc(m.name) + badge + atl + '</div>'
       /*
        * 액션 줄. 카드 전체가 「가격 추이 열기」라서 두 버튼은 각자

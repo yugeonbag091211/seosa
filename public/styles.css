@@ -56,6 +56,16 @@
   --line:#E2E5E9; --line-2:#C7CCD3;
   /* 데이터 색 (의미색) */
   --down:#0A7A46; --down-bg:#E9F5EF;
+  /*
+   * ★ --down-bg-2 (2026-12-14, NerdWallet DESIGN.md 참고)
+   *   NerdWallet은 민트 톤을 한 단계가 아니라 사다리(50/100/200)로 두고,
+   *   "비교 테이블에서 지금 눈에 띄어야 하는 면"일수록 진한 단계를 쓴다.
+   *   SEOSA는 초록(--down)에 뜻이 하나뿐이다 — "가격이 내렸다". 그 뜻 안에서도
+   *   «SEOSA가 근거까지 확인한 딜»은 «오늘 관측상 내렸다»보다 주장이 세므로,
+   *   같은 색 계열의 한 단계 진한 면으로 구분한다(배지 점 색이 아니라 카드
+   *   표면 자체). 색 하나·뜻 하나 원칙은 유지하고 농도로만 위계를 더한다.
+   */
+  --down-bg-2:#D3ECE1;
   --up:#C0392B;   --up-bg:#FBECEA;
   /* 브랜드 — 「기록」 정체성 전용. 컨트롤에는 절대 쓰지 않는다. */
   --brand:#8A6D1C; --brand-bg:#FAF5E7;
@@ -77,6 +87,25 @@
   --serif:var(--sans);
   --shadow:0 1px 2px rgba(21,23,27,.05);
   --shadow-lg:0 12px 32px -14px rgba(21,23,27,.24);
+  /*
+   * ── Elevation 단계 (2026-12-14, NerdWallet DESIGN.md 참고) ──────────
+   *
+   * NerdWallet은 "비교 테이블이 실제 일을 한다"는 철학으로 그림자를 거의
+   * 안 쓴다 — 구분은 헤어라인/강한 보더가 하고, 그림자는 "화면 위에 진짜로
+   * 뜬 면"(드롭다운·모달·토스트)에만 쓴다. 이 디자인도 원래 같은 방향
+   * (뼈대는 선이다, line 55)이었는데 그림자값이 0 1px / 0 8px / 0 12px /
+   * 0 20px 로 자리마다 제각각이었다 — "얼마나 떠 있나"가 호출부마다
+   * 임의로 정해진 셈이다. 세 단계로 못박는다.
+   *
+   *   --elev-2  호버 — 포인터가 올라간 카드가 살짝 뜨는 정도
+   *   --elev-3  오버레이 — 스포트라이트 카드처럼 화면 위에 진짜로 얹힌 면
+   *             (드롭다운/토스트의 --shadow-lg와 같은 급이되, 더 넓고 옅다)
+   *
+   * 0단계(없음)·1단계(헤어라인)는 이미 --line 하나로 전체에 쓰이고 있어
+   * 별도 토큰이 필요 없다.
+   */
+  --elev-2:0 2px 5px rgba(21,23,27,.04),0 10px 24px -10px rgba(21,23,27,.1);
+  --elev-3:0 4px 10px rgba(21,23,27,.05),0 24px 56px -18px rgba(21,23,27,.16);
   --r:4px; --r-sm:3px; --r-lg:8px;
   /*
    * ── 여백 · 타이포 스케일 (2026-08-30 5차) ──────────────────────
@@ -116,13 +145,15 @@ html[data-theme="dark"]{
    */
   --ink:#EAEDF1; --soft:#98A0AB; --faint:#848B96;
   --line:#292E35; --line-2:#3B414B;
-  --down:#3ECF8E; --down-bg:#0F2A1E;
+  --down:#3ECF8E; --down-bg:#0F2A1E; --down-bg-2:#153826;
   --up:#F0685B;   --up-bg:#2B1512;
   --brand:#CBAA4B; --brand-bg:#251F10;
   --naver:#2FC97D; --coupang:#E8555F; --ali:#F0803C;
   --card-bg:#1B1E23;
   --shadow:0 1px 2px rgba(0,0,0,.4);
   --shadow-lg:0 12px 32px -14px rgba(0,0,0,.7);
+  --elev-2:0 2px 5px rgba(0,0,0,.3),0 10px 24px -10px rgba(0,0,0,.45);
+  --elev-3:0 4px 10px rgba(0,0,0,.35),0 24px 56px -18px rgba(0,0,0,.55);
 }
 html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
 html[data-theme="dark"] .card,
@@ -1763,6 +1794,15 @@ html[data-theme="dark"] .cmp-table tr.best{background:rgba(61,187,130,.08)}
   padding:14px;cursor:pointer;text-align:left;
   transition:background .2s var(--ease),border-color .2s var(--ease)}
 .dcard:hover{background:var(--bg);border-color:var(--line)}
+/*
+ * ★ 검증된 딜(data-verified)은 표면 자체를 한 단계 진한 민트로 올린다
+ *   (2026-12-14, NerdWallet의 민트 사다리 참고 — --down-bg-2 정의 주석 참고).
+ *   배지 점 색만으로는 다섯 장이 한 줄에 있을 때 눈에 잘 안 띄었다.
+ *   검증 전 카드는 그대로 중성(--surface)에 남아 "아직 보증 전"이라는
+ *   신호를 유지한다.
+ */
+.dcard[data-verified]{background:var(--down-bg)}
+.dcard[data-verified]:hover{background:var(--down-bg-2);border-color:transparent}
 .dthumb{width:56px;height:56px;flex:0 0 auto;border-radius:8px;background:var(--bg);
   display:flex;align-items:center;justify-content:center;overflow:hidden}
 .dthumb img{width:100%;height:100%;object-fit:contain}
@@ -1775,6 +1815,16 @@ html[data-theme="dark"] .cmp-table tr.best{background:rgba(61,187,130,.08)}
   display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
 .dprice .w{font-size:.68rem;font-weight:500;color:var(--soft);margin-left:-3px}
 .dchg{font-size:.72rem;font-weight:700;color:var(--down);letter-spacing:-.01em}
+/*
+ * ★ 인기 신호 점 (dheat) — mydealz의 hot/cold 온도계 아이디어를 차용하되
+ *   새 색은 쓰지 않는다. 점 셋 중 채워진 개수로 hotScore 단계를 보여준다
+ *   (Drop.rowHTML 주석 참고). 배경 없이 점만 써서 가격·변동률 다음에
+ *   오는 세 번째 신호라는 자리를 지킨다 — 채운 알약이면 변동률(초록)과
+ *   무게가 같아져 버린다.
+ */
+.dheat{display:inline-flex;align-items:center;gap:2px;margin-left:1px}
+.dh-dot{width:4px;height:4px;border-radius:50%;background:var(--down);opacity:.25}
+.dh-dot.on{opacity:1}
 .dmall{margin-top:4px;font-size:.68rem;color:var(--faint);
   display:flex;align-items:center;gap:6px;min-width:0}
 .dmall .atl{color:var(--soft);font-weight:600;white-space:nowrap;
@@ -3215,7 +3265,7 @@ html{scroll-padding-top:86px}
 .hero-art{display:none!important}
 .hero-spotlight{position:absolute;z-index:3;right:5%;top:50%;width:min(41%,520px);transform:translateY(-50%)}
 .hero-spotlight[hidden]{display:none!important}
-.hero-spotlight .spotlight-card{display:grid;grid-template-columns:minmax(170px, .9fr) 1fr;gap:0;padding:12px;background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 20px 56px rgba(21,23,27,.1);backdrop-filter:blur(12px)}
+.hero-spotlight .spotlight-card{display:grid;grid-template-columns:minmax(170px, .9fr) 1fr;gap:0;padding:12px;background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--elev-3);backdrop-filter:blur(12px)}
 .hero-spotlight .spotlight-card>.thumb{aspect-ratio:1/1.02;border-radius:calc(var(--r-lg) - 4px);background:var(--surface)}
 .hero-spotlight .spotlight-card>.thumb img{max-width:88%;max-height:88%}
 .hero-spotlight .spotlight-card>.info{padding:16px 18px;justify-content:center;gap:7px}
@@ -3251,7 +3301,7 @@ main.wrap{max-width:1180px;padding-top:28px}
 /* Product tiles keep every existing action and price field, with the image leading. */
 /* ★ 카드: radius 10px(데이터면), 기본 그림자 없음(선으로 구분), hover는 미묘하게 */
 .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:11px;overflow:hidden;box-shadow:none;transition:box-shadow .4s var(--ease),opacity .4s var(--ease)}
-.card:hover{box-shadow:0 8px 24px rgba(21,23,27,.06)}
+.card:hover{box-shadow:var(--elev-2)}
 .card .thumb{aspect-ratio:1.28/1;border-radius:calc(var(--r) - 3px);background:var(--surface)}
 .card .thumb img{max-width:88%;max-height:88%;transition:transform .55s var(--ease)}
 .card.in:hover .thumb img{transform:scale(1.025)}
