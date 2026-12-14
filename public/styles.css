@@ -3408,3 +3408,100 @@ html[data-theme="dark"] .mobile-tabbar{background:rgba(22,24,28,.94);border-colo
   .hero-cta,.card,.card .thumb img,.primary-nav .nav-link{transition:none!important}
   .hero-spotlight .spotlight-card,.card:hover{transform:none!important}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   UI Polish v1 (2026-12-14)
+   ══════════════════════════════════════════════════════════════════ */
+
+/*
+ * ── 1. 챗 패널 입력창 현대화 ─────────────────────────────────
+ *
+ * 검색창과 같은 pill 형태로 통일한다. 기존 --r(4px)로 각졌던
+ * 입력창이 나머지 reference UI(999px pill)와 어울리지 않았다.
+ * 보내기 버튼도 pill로, 살짝 더 넉넉한 패딩.
+ */
+.chat-input{padding:14px 18px 16px;gap:8px}
+.chat-input input{border-radius:999px;padding:11px 16px;font-size:.88rem;
+  background:var(--surface,#f5f2f0);border-color:transparent}
+.chat-input input:focus{border-color:var(--ink);background:#fff}
+.chat-input button{border-radius:999px;padding:0 18px;font-size:.78rem;min-height:42px}
+.cs-chip{border-radius:999px;padding:7px 13px;font-size:.74rem;
+  transition:border-color .2s var(--ease),color .2s var(--ease),background .2s var(--ease)}
+.cs-chip:hover{background:var(--surface,#f5f2f0);border-color:var(--line-2);color:var(--ink)}
+
+/*
+ * ── 2. 챗 미니 카드 개선 ─────────────────────────────────────
+ *
+ * reference UI의 카드(.card)는 20px radius + 부드러운 그림자인데
+ * 미니 카드(.mini)만 옛 스타일(4px)이었다. 통일한다.
+ * 가격 영역 패딩도 조금 넉넉하게.
+ */
+.mini{border-radius:14px;overflow:hidden;
+  transition:transform .3s var(--ease),border-color .2s var(--ease),box-shadow .3s var(--ease)}
+.mini:hover{border-color:var(--line-2);transform:translateY(-1px);box-shadow:0 6px 20px rgba(36,28,22,.06)}
+.mini .mt{border-radius:10px 10px 0 0;border-bottom-color:var(--line)}
+.mini .mb{padding:9px 10px 10px}
+.mini .mname{font-size:.72rem;height:auto;min-height:1.75rem;max-height:2.6rem}
+.mini .mprice{font-size:.96rem;margin-top:4px}
+
+/*
+ * ── 3. 다크모드 — 챗 패널 보완 ──────────────────────────────
+ *
+ * reference UI의 다크모드가 카드·헤더·히어로만 덮고 있었다.
+ * 챗 패널 입력창과 미니 카드 배경이 빠져 있어 흰색이 번쩍였다.
+ */
+html[data-theme="dark"] .chat-input input{
+  background:var(--surface,#1e2024);border-color:transparent;color:var(--ink)}
+html[data-theme="dark"] .chat-input input:focus{
+  background:var(--card-bg,#22242a);border-color:var(--ink)}
+html[data-theme="dark"] .cs-chip{
+  background:var(--card-bg,#22242a);border-color:var(--line);color:var(--soft)}
+html[data-theme="dark"] .cs-chip:hover{
+  background:var(--surface,#1e2024);border-color:var(--line-2);color:var(--ink)}
+html[data-theme="dark"] .mini{
+  background:var(--card-bg,#22242a);border-color:var(--line)}
+html[data-theme="dark"] .mini .mt{
+  background:var(--surface,#1e2024);border-color:var(--line)}
+html[data-theme="dark"] .mini:hover{
+  border-color:var(--line-2);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+html[data-theme="dark"] .bubble.b-user{
+  background:var(--surface,#1e2024);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .panel{
+  background:var(--bg,#16181c);box-shadow:-12px 0 48px -16px rgba(0,0,0,.5)}
+html[data-theme="dark"] .panel-head{border-color:var(--line)}
+html[data-theme="dark"] .chat-input{border-color:var(--line)}
+
+/*
+ * ── 4. 모바일 하단 탭바 활성 상태 ──────────────────────────
+ *
+ * 탭바에 활성 상태(.act)가 없었다. 현재 어느 탭에 있는지
+ * 아이콘 색과 라벨 색으로 알려 준다.
+ */
+.mobile-tabbar button.act,.mobile-tabbar a.act{color:var(--ink)}
+.mobile-tabbar button.act small,.mobile-tabbar a.act small{color:var(--ink);font-weight:700}
+.mobile-tabbar button.act span,.mobile-tabbar a.act span{
+  color:var(--ink);position:relative}
+.mobile-tabbar button.act span::after,.mobile-tabbar a.act span::after{
+  content:'';position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:50%;background:var(--ink)}
+
+/*
+ * ── 5. 히어로 스포트라이트 카드 모바일 개선 ──────────────────
+ *
+ * ≤480px에서 스포트라이트 카드의 그리드가 너무 좁아 가격과
+ * 버튼이 잘렸다. 세로 스택으로 전환한다.
+ */
+@media(max-width:480px){
+  .hero-spotlight .spotlight-card{
+    grid-template-columns:1fr;border-radius:16px;padding:6px}
+  .hero-spotlight .spotlight-card>.thumb{
+    aspect-ratio:1.6/1;border-radius:12px}
+  .hero-spotlight .spotlight-card>.info{
+    padding:10px 8px 8px;gap:5px}
+  .hero-spotlight .spotlight-card .p-title{
+    font-size:.84rem;line-height:1.4}
+  .hero-spotlight .spotlight-card .price{font-size:1.1rem}
+  .hero-spotlight .spotlight-card .card-actions{gap:5px;margin-top:6px}
+  .hero-spotlight .spotlight-card .card-actions .buy{
+    min-height:38px;font-size:.72rem;border-radius:999px}
+}
