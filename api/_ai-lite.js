@@ -1,6 +1,6 @@
 'use strict';
 /*
- * AI lite 엔진 — «코드는 앞뒤만, 가운데는 AI» (2026-12-06, AI 단순화 1단계).
+ * AI lite 엔진 — «코드는 앞뒤만, 가운데는 AI» (2026-12-06).
  *
  *   [코드] 질문 → 쿠팡 검색 + 가격 기록·판정 붙이기 (+ 화면 상품 서버 검증)
  *      ↓
@@ -8,8 +8,8 @@
  *      ↓
  *   [코드] 사실 확인: 고른 상품이 준 목록에 있나 · 금액이 데이터에 있나 · 링크는 서버 값만
  *
- * 기존 api/ai.js(7천 줄 규칙 엔진)는 그대로 두고 옆에 둔다. AI_LITE_ENABLED=1 이고
- * 요청이 engine:'lite' 일 때만 탄다 — 운영 기본값은 꺼짐. 비교 평가 뒤에 넓힌다.
+ * 프로덕션 기본 엔진. engine:'legacy' 명시 시에만 기존 api/ai.js 로 전환.
+ * 롤백: Vercel env AI_LITE_ENABLED=0 → 전부 기존 엔진.
  *
  * 틀리면 안 되는 세 가지만 코드가 지킨다.
  *   1) 가격 — 답변의 원 단위 금액은 상품 데이터·사용자 질문에 있는 값만. 아니면 AI 문장을 버린다.
@@ -27,14 +27,19 @@ const PLAN_MS = 8000;
 const ANSWER_MS = 25000;
 const SEARCH_MS = 9000;
 
+/**
+ * lite 엔진 활성 여부.
+ * 프로덕션 기본값: true (항상 켜짐).
+ * 롤백: Vercel env AI_LITE_ENABLED=0 → 기존 엔진으로 전환.
+ */
 function enabled(env = process.env) {
-  return env.AI_LITE_ENABLED === '1';
+  return env.AI_LITE_ENABLED !== '0';
 }
 
 /**
  * 이 요청을 lite 로 보낼까.
- * 2단계: AI_LITE_ENABLED=1 이면 기본 lite — engine:'legacy' 로 명시 전환.
- * 롤백: Vercel env 에서 AI_LITE_ENABLED=0 → 전부 기존 엔진.
+ * 기본: lite — engine:'legacy' 명시 시에만 기존 엔진.
+ * 롤백: Vercel env AI_LITE_ENABLED=0 → 전부 기존 엔진.
  */
 function shouldUse(body, env = process.env) {
   if (!enabled(env) || !body) return false;
