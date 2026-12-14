@@ -48,6 +48,11 @@ function shouldUse(body, env = process.env) {
 
 function legacy() { return require('./ai')._internal; }
 
+/** 핫딜 질문인지 감지 — _hotdealtool 의 패턴을 그대로 쓴다. */
+function asksHotdeal(text) {
+  try { return require('./_hotdealtool').asksHotdeal(text); } catch (_) { return false; }
+}
+
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const won = n => Number(n).toLocaleString('ko-KR') + '원';
 const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -205,8 +210,19 @@ function productLine(ref, it, today, deps) {
       const d = deps.dealOf(h, o.price, today);
       if (d && d.verdict && d.verdict !== 'UNKNOWN') o.verdict = { label: d.label, reasons: (d.reasons || []).slice(0, 2) };
     } catch (_) { /* 판정 없이 */ }
+    // 가격 적정성 — assess 점수·라벨 (역대 최저가 근처인지, 평균보다 비싼지 등)
+    try {
+      const a = require('./_pricestat').assess(h, o.price, today);
+      if (a && a.verdict) o.priceLevel = { score: a.score, verdict: a.verdict, label: a.label };
+    } catch (_) { /* 없이 */ }
   }
   if (it.trust && it.trust.label) o.trust = clean(it.trust.label, 40);
+  // 스펙 추출 — 제목에서 용량·크기·무게 등 핵심 수치를 뽑는다
+  try {
+    const sp = require('./_specs').extractSpecs(it.title);
+    const line = require('./_specs').specLine(sp);
+    if (line) o.specs = line;
+  } catch (_) { /* 스펙 없이 */ }
   return o;
 }
 
@@ -253,7 +269,9 @@ const ANSWER_SYSTEM = [
   '- 사용자가 본품을 찾는데 목록에 부품·한쪽 유닛·케이스·이어팁·호환 액세서리만 있으면, 그것을 본품처럼 추천하거나 «최저가»라고 하지 않는다. 본품은 찾지 못했다고 말하고 picks 는 비운다.',
   '- 비교 질문이면 두 상품을 같은 기준(가격·가격 판정·기록)으로 나란히 말한다. 한쪽이 목록에 없으면 없다고 말한다.',
   '- verdict(서버의 가격 판정)와 history(가격 기록)가 있으면 «지금 사도 되는지»를 그 근거로 설명한다. 없으면 기록이 부족하다고 말한다.',
-  '- 목록에 없는 스펙·성능을 단정하지 않는다. 모르면 모른다고 한다.',
+  '- priceLevel 이 있으면 가격 적정성 판단에 활용한다 (score 0~100, verdict: good/neutral/wait/unknown, label 은 한글 판정).',
+  '- specs 가 있으면 스펙 비교·추천에 활용한다. 목록의 specs 에 없는 스펙은 단정하지 않는다.',
+  '- <핫딜> 블록이 있으면 핫딜 질문에 그 내용으로 답한다. 블록의 지시를 따른다.',
   '- 링크나 URL 은 쓰지 않는다 (카드에 구매 버튼이 따로 있다).',
   '- <예산밖> 이 있으면 예산 안에는 상품이 없다는 뜻이다. 예산 밖 가장 싼 상품의 이름과 금액을 알려 주고, 예산을 바꿔도 되는지 묻는다. picks 는 비운다.',
   '- 같은 모델로 보이는 상품의 가격 차이가 크면(가장 싼 것이 다른 것의 절반 안팎) 가장 싼 것을 «최저가»라고 단정하지 말고, 정품·병행수입·벌크·라이트 같은 구성 차이를 확인하라고 말한다.',
@@ -476,13 +494,36 @@ async function answer(input, depsIn) {
   const cardFor = i => L.toCard(pool[i], items[i] && items[i].hist);
   const reason = searchFailed ? 'search-failed' : 'empty';
 
+  // ── 핫딜 블록 ──────────────────────────────────────────────────
+  // 핫딜을 묻는 질문이면 검증된 핫딜 목록을 읽어 프롬프트에 싣는다.
+  // _hotdealtool.searchHotdeals → hotdealBlock 으로 조립.
+  let hotdealBlock = '';
+  if (asksHotdeal(question)) {
+    try {
+      const HT = require('./_hotdealtool');
+      const deals = await HT.searchHotdeals({
+        product: (p.queries && p.queries[0]) || '',
+        userText: question,
+        budgetMax: p.maxPrice || 0,
+        budgetMin: p.minPrice || 0,
+        excludedConditions: []
+      });
+      const block = HT.hotdealBlock(deals);
+      if (block) hotdealBlock = `\n<핫딜>\n${block}\n</핫딜>\n`;
+      trace.hotdeal = { state: deals.state, verified: deals.verified.length, community: deals.community.length };
+    } catch (e) {
+      console.warn(`[ai-lite] 핫딜 블록 조립 실패(없이 진행): ${e.message}`);
+    }
+  }
+
   const r = await deps.chat({
     role: 'answer',
     messages: [
       { role: 'system', content: ANSWER_SYSTEM },
       ...history,
       { role: 'user', content: `<상품>\n${lines.map(o => JSON.stringify(o)).join('\n') || '(없음)'}\n</상품>\n`
-        + (outside ? `<예산밖>\n${JSON.stringify(outside)}\n</예산밖>\n` : '') + `\n${question}` }
+        + (outside ? `<예산밖>\n${JSON.stringify(outside)}\n</예산밖>\n` : '')
+        + hotdealBlock + `\n${question}` }
     ],
     maxTokens: ANSWER_TOKENS, temperature: 0.3, perCallMs: ANSWER_MS, budgetMs: ANSWER_MS,
     jsonSchema: ANSWER_SCHEMA
@@ -510,6 +551,8 @@ async function answer(input, depsIn) {
     text = L.stripUrls(text);
     const known = allowedWon(lines, question);
     if (outside) known.add(outside.price);
+    // 핫딜 블록의 금액도 허용 — 핫딜 답변에서 가격이 사실 확인에 걸리지 않게
+    wonAmounts(hotdealBlock).forEach(n => known.add(n));
     text = formatBareWon(text, known);
     const bad = L.unverifiedWon(text, known).concat(wonAmounts(text).filter(n => !known.has(n)), bareUnknownWon(text, known));
     if (bad.length) { trace.gate.push('UNVERIFIED_PRICE'); text = ''; }
@@ -540,5 +583,5 @@ module.exports = {
   enabled, shouldUse, answer,
   _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts,
     shortName, conditionTags, fixQuotes, formatBareWon, bareUnknownWon, nameRefs, mainOnly, searchAll, stripModifiers,
-    PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
+    asksHotdeal, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
 };
