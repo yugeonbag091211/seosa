@@ -278,7 +278,7 @@ function hotdealBlock(result) {
  * 핫딜을 묻는 말인가 — "핫딜", "특가", "할인 중인 거", "세일".
  * ★ 좁게 잡는다. "할인율 알려줘" 처럼 그 상품의 할인을 묻는 말은 핫딜 목록이 아니다.
  */
-const HOTDEAL_ASK_RE = /(핫\s*딜|hotdeal|특가|떨이|세일\s*(?:중|하는|상품|제품)|할인\s*(?:중인|하는)\s*(?:거|것|상품|제품)|지금\s*(?:싼|저렴한)\s*(?:거|것|상품|제품))/i;
+const HOTDEAL_ASK_RE = /(핫\s*딜|hotdeal|특가|떨이|세일\s*(?:중|하는|상품|제품)|할인\s*(?:중인|하는)\s*(?:거|것|상품|제품|.{1,8})|(?:지금|제일|가장)\s*(?:싼|저렴한)\s*(?:거|것|상품|제품|.{1,8}))/i;
 
 function asksHotdeal(text) {
   return HOTDEAL_ASK_RE.test(String(text || ''));
