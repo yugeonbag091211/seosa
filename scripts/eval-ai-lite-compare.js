@@ -4,9 +4,9 @@
  * 기존 AI 와 lite AI 를 같은 질문으로 나란히 돌려 본다 (AI 단순화 1단계 평가 도구).
  *
  * 운영(또는 Preview) 사이트에 HTTP 로 묻는다. 같은 질문을 두 번 보낸다:
- *   기존 — 그냥 질문
- *   lite — 질문 + engine:'lite'   (서버에 AI_LITE_ENABLED=1 이 있어야 lite 로 간다)
- * 사이트 화면은 engine 을 보내지 않으므로 AI_LITE_ENABLED=1 을 켜도 실제 사용자는 기존 AI 그대로다.
+ *   기존 — 질문 + engine:'legacy'  (명시적으로 legacy 엔진 사용)
+ *   lite — 질문 + engine:'lite'    (명시적으로 lite 엔진 사용)
+ * PR #313 이후 기본 엔진이 lite 이므로 engine 필드를 양쪽 다 명시한다.
  *
  *   node scripts/eval-ai-lite-compare.js                       # https://seosa.ai.kr, 기본 질문 전부
  *   node scripts/eval-ai-lite-compare.js --base https://<preview>.vercel.app --limit 10
@@ -110,7 +110,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ask(question, engine) {
   const started = Date.now();
   const body = { question, chatHistory: [{ role: 'user', text: question }] };
-  if (engine === 'lite') body.engine = 'lite';
+  if (engine) body.engine = engine;   // 'lite' 또는 'legacy' 명시
   try {
     const res = await fetch(`${BASE}/api/ai`, {
       method: 'POST',
