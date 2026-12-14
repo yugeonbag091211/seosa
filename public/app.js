@@ -7127,6 +7127,28 @@ document.addEventListener('click', function(e) {
 
   var fn = Actions[el.dataset.act];
   if (fn) fn(el, e);
+
+  /*
+   * ── 모바일 탭바 활성 상태 ─────────────────────────────────
+   *
+   * 탭바 버튼을 눌렀거나, 탭바 밖에서 같은 data-act 를 가진 행동을
+   * 했으면(예: 헤더의 logo → data-act="home") 해당 탭을 켜고 나머지를 끈다.
+   * open-wish 는 패널이라 탭 전환이 아니므로 현재 탭을 그대로 둔다.
+   */
+  var tabActs = { 'home': 1, 'search-focus': 1, 'search': 1, 'scroll-today': 1 };
+  var act = el.dataset.act;
+  if (tabActs[act]) {
+    var tabbar = document.querySelector('.mobile-tabbar');
+    if (tabbar) {
+      var btns = tabbar.querySelectorAll('button,a');
+      for (var i = 0; i < btns.length; i++) {
+        var ba = btns[i].dataset.act;
+        // search 와 search-focus 는 같은 탭
+        var match = (ba === act) || (ba === 'search-focus' && act === 'search');
+        btns[i].classList.toggle('act', match);
+      }
+    }
+  }
 });
 
 /*

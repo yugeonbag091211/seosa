@@ -3157,16 +3157,28 @@ select:focus-visible,textarea:focus-visible,
 }
 @media(max-width:480px){.grid.mobile-product-rail{--rail-bleed:14px}}
 
-/* ── SEOSA reference UI: shared shell, home, search and mobile navigation ── */
+/* ── SEOSA reference UI: shared shell, home, search and mobile navigation ──
+ *
+ * ★ 색상 복원 (2026-12-14 Hallmark audit)
+ *   이전 reference UI가 웜 크림(#fbfaf9)으로 덮어씌워서
+ *   원래 Ledger가 의도적으로 피했던 "AI 생성 사이트" 톤이 되돌아왔었다.
+ *   원래 Ledger의 쿨-뉴트럴 색상 체계를 복원한다.
+ *   레이아웃(그리드·pill 검색·히어로)은 그대로 유지한다.
+ *
+ *   radius는 계층을 만든다:
+ *   · 카드(데이터 면): 10px — 각지지도 않고 알약도 아닌 중간
+ *   · 1차 행동 버튼: 999px pill 유지 (CTA·구매·검색)
+ *   · 2차 버튼·칩: 8px
+ */
 :root{
-  --bg:#fbfaf9;--page:#f4f1ef;--surface:#f5f2f0;--surface-2:#ece8e5;
-  --ink:#171615;--soft:#625f5c;--faint:#77716d;--line:#e9e5e2;--line-2:#d6d0cc;
-  --r:14px;--r-lg:22px;--sec-gap:64px;--ease:cubic-bezier(.22,.61,.36,1)
+  --bg:#FFFFFF;--page:#F4F5F7;--surface:#F4F5F7;--surface-2:#E8EAEE;
+  --ink:#15171B;--soft:#585E68;--faint:#68707A;--line:#E2E5E9;--line-2:#C7CCD3;
+  --r:10px;--r-lg:16px;--sec-gap:64px;--ease:cubic-bezier(.22,.61,.36,1)
 }
 html,body{background:var(--bg)}
 html{scroll-padding-top:86px}
 .wrap{max-width:1480px;padding-inline:32px}
-#hdr{position:sticky;top:0;z-index:150;background:rgba(251,250,249,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(233,229,226,.8)}
+#hdr{position:sticky;top:0;z-index:150;background:rgba(255,255,255,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
 #hdr .bar{min-height:74px;display:grid;grid-template-columns:auto auto minmax(220px,500px) auto;align-items:center;gap:22px}
 #hdr .logo{gap:7px}
 #hdr .logo .logo-word{display:inline-block;font-size:1.42rem;font-weight:800;letter-spacing:-.055em}
@@ -3176,7 +3188,7 @@ html{scroll-padding-top:86px}
 .primary-nav .nav-link{border:0;background:transparent;color:var(--ink);font:inherit;font-size:.89rem;font-weight:600;text-decoration:none;padding:11px 14px;border-radius:999px;cursor:pointer;transition:background .25s var(--ease),color .25s var(--ease)}
 .primary-nav .nav-link:hover,.primary-nav .nav-link:focus-visible{background:var(--surface-2);outline:none}
 .hsearch{width:100%;max-width:none}
-.hsearch .search-field{height:48px;border:1px solid var(--line-2);border-radius:999px;background:#fff;box-shadow:0 4px 16px rgba(40,29,21,.045);padding-inline:16px}
+.hsearch .search-field{height:48px;border:1px solid var(--line-2);border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(21,23,27,.04);padding-inline:16px}
 .hsearch .search-field input{font-size:.96rem;font-weight:500}
 .hsearch .search-go{width:40px;height:40px;border-radius:50%;background:transparent}
 .nav-right{gap:8px}.nav-right .nav-ico{width:23px;height:23px}
@@ -3184,10 +3196,11 @@ html{scroll-padding-top:86px}
 .icon-btn:hover,.wish-btn:hover{background:var(--surface-2)}
 .nav-right .menu-btn{display:none}
 
-.hero-band{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(112deg,#fbfaf9 8%,#f7f3f1 58%,#eee8e4 100%)}
+/* ★ 히어로 그라데이션: 웜→쿨로 전환. 원래 Ledger의 --page 톤 사용 */
+.hero-band{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(112deg,#FFFFFF 8%,#F6F7F9 58%,#EEF0F3 100%)}
 .hero-band::before,.hero-band::after{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:50%;background:rgba(255,255,255,.44)}
 .hero-band::before{width:78vw;height:78vw;right:-28vw;top:-58vw}
-.hero-band::after{width:70vw;height:70vw;right:-42vw;top:10vw;background:rgba(232,224,219,.42)}
+.hero-band::after{width:70vw;height:70vw;right:-42vw;top:10vw;background:rgba(226,229,233,.32)}
 .hero-carousel{position:relative;max-width:1480px;min-height:430px;margin:0 auto;padding:20px 32px 34px}
 .hc-viewport{height:auto;min-height:380px;overflow:hidden}
 .hc-slide{height:auto;min-height:380px}
@@ -3196,45 +3209,50 @@ html{scroll-padding-top:86px}
 .hero-band .hero-copy{flex:0 1 55%;width:55%;max-width:650px;min-width:0;padding:10px 0;position:relative;z-index:2}
 .hero-title{font-size:clamp(2.7rem,4.5vw,4.6rem);line-height:1.08;letter-spacing:-.065em;font-weight:750}
 .hero-sub{max-width:520px;font-size:1rem;line-height:1.75;color:var(--soft);margin-top:18px}
-.hero-cta{margin-top:22px;border-radius:999px;padding:13px 22px;min-height:48px;background:#211e1b;color:#fff;border:0;font-weight:650;box-shadow:0 8px 24px rgba(31,26,22,.12);transition:transform .3s var(--ease),background .3s var(--ease)}
-.hero-cta:hover{transform:translateY(-2px);background:#080807}
+/* CTA: pill 유지(1차 행동), 그림자는 쿨 뉴트럴 */
+.hero-cta{margin-top:22px;border-radius:999px;padding:13px 22px;min-height:48px;background:#15171B;color:#fff;border:0;font-weight:650;box-shadow:0 6px 20px rgba(21,23,27,.1);transition:transform .3s var(--ease),background .3s var(--ease)}
+.hero-cta:hover{transform:translateY(-1px);background:#080807}
 .hero-art{display:none!important}
 .hero-spotlight{position:absolute;z-index:3;right:5%;top:50%;width:min(41%,520px);transform:translateY(-50%)}
 .hero-spotlight[hidden]{display:none!important}
-.hero-spotlight .spotlight-card{display:grid;grid-template-columns:minmax(170px, .9fr) 1fr;gap:0;padding:12px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);border-radius:24px;box-shadow:0 24px 70px rgba(56,42,32,.13);backdrop-filter:blur(12px)}
-.hero-spotlight .spotlight-card>.thumb{aspect-ratio:1/1.02;border-radius:17px;background:#f5f2f0}
+.hero-spotlight .spotlight-card{display:grid;grid-template-columns:minmax(170px, .9fr) 1fr;gap:0;padding:12px;background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 20px 56px rgba(21,23,27,.1);backdrop-filter:blur(12px)}
+.hero-spotlight .spotlight-card>.thumb{aspect-ratio:1/1.02;border-radius:calc(var(--r-lg) - 4px);background:var(--surface)}
 .hero-spotlight .spotlight-card>.thumb img{max-width:88%;max-height:88%}
 .hero-spotlight .spotlight-card>.info{padding:16px 18px;justify-content:center;gap:7px}
 .hero-spotlight .spotlight-card .price-row{order:1}.hero-spotlight .spotlight-card .p-title{order:2;font-size:1.02rem;line-height:1.45}
 .hero-spotlight .spotlight-card .pmove{order:3}.hero-spotlight .spotlight-card .mall-line{order:4}.hero-spotlight .spotlight-card .canonical,.hero-spotlight .spotlight-card .ship-row,.hero-spotlight .spotlight-card .cond-row,.hero-spotlight .spotlight-card .trust,.hero-spotlight .spotlight-card .spark{display:none}
 .hero-spotlight .spotlight-card .card-actions{order:5;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .hero-spotlight .spotlight-card .card-actions .alert-btn{display:none}
-.hero-spotlight .spotlight-card .card-actions .buy{flex:1;min-width:110px;min-height:40px;border-radius:999px;background:#211e1b;color:white}
+.hero-spotlight .spotlight-card .card-actions .buy{flex:1;min-width:110px;min-height:40px;border-radius:999px;background:var(--ink);color:#fff}
 .hero-spotlight .spotlight-card .heart{top:9px;right:9px}
 .hc-arrow{border-radius:50%;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.8);box-shadow:0 5px 18px rgba(0,0,0,.08)}
-.hc-dots{bottom:14px}.hc-dot{width:7px;height:7px;border-radius:50%;background:#c7c1bc}.hc-dot.on{background:#24201d}
+.hc-dots{bottom:14px}.hc-dot{width:7px;height:7px;border-radius:50%;background:var(--line-2)}.hc-dot.on{background:var(--ink)}
 
 main.wrap{max-width:1180px;padding-top:28px}
 .hero{margin:0 0 26px;padding:0;background:transparent;border:0}
 .hero .catnav{margin:0 0 12px}.hero .chips{gap:9px;justify-content:flex-start}
-.hero .chips button,.mb-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 15px;font-size:.83rem}
+/* 칩: 2차 요소이므로 pill이 아닌 rounded rect */
+.hero .chips button,.mb-chip{border:1px solid var(--line);background:#fff;border-radius:var(--r);padding:9px 15px;font-size:.83rem}
 .hero .chips button:hover,.mb-chip:hover{border-color:var(--line-2);background:var(--surface)}
 .seo-quicklinks{border:0;margin:8px 0 14px;padding:0;gap:9px 18px}
 .seo-quicklinks .ql-label{color:var(--soft);font-weight:650}
 .seo-quicklinks a{border:0;padding:2px 0;text-decoration:underline;text-decoration-color:#d4cec9;text-underline-offset:3px}
 .hero-ai{border:0;background:transparent;color:var(--soft);padding:4px 0;text-align:left;font-size:.82rem}
 .block{margin-top:var(--sec-gap)}
-.sec-eyebrow{font-size:.66rem;letter-spacing:.13em;color:var(--faint)}
+/* ★ eyebrow: ALL-CAPS + wide tracking은 AI 생성 패턴. sentence case + tighter */
+.sec-eyebrow{font-size:.7rem;letter-spacing:.04em;color:var(--faint);text-transform:none}
 .sec-head{margin-bottom:18px;align-items:end}
 .sec-title{font-size:1.75rem;letter-spacing:-.045em}
 .sec-sub{margin-top:6px;color:var(--soft);font-size:.9rem;line-height:1.55}
-.sec-more,.tbtn{border-radius:999px;padding:9px 15px}
+/* "더보기" 같은 2차 버튼: rounded rect, 1차 행동과 구분 */
+.sec-more,.tbtn{border-radius:var(--r);padding:9px 15px}
 #recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 
 /* Product tiles keep every existing action and price field, with the image leading. */
-.card{background:rgba(255,255,255,.86);border:1px solid var(--line);border-radius:20px;padding:11px;overflow:hidden;box-shadow:0 4px 16px rgba(36,28,22,.025);transition:transform .4s var(--ease),box-shadow .4s var(--ease),opacity .4s var(--ease)}
-.card:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(36,28,22,.08)}
-.card .thumb{aspect-ratio:1.28/1;border-radius:15px;background:linear-gradient(145deg,#f6f3f1,#f0ece9)}
+/* ★ 카드: radius 10px(데이터면), 기본 그림자 없음(선으로 구분), hover는 미묘하게 */
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:11px;overflow:hidden;box-shadow:none;transition:box-shadow .4s var(--ease),opacity .4s var(--ease)}
+.card:hover{box-shadow:0 8px 24px rgba(21,23,27,.06)}
+.card .thumb{aspect-ratio:1.28/1;border-radius:calc(var(--r) - 3px);background:var(--surface)}
 .card .thumb img{max-width:88%;max-height:88%;transition:transform .55s var(--ease)}
 .card.in:hover .thumb img{transform:scale(1.025)}
 .card .info{display:flex;flex-direction:column;gap:6px;padding:13px 5px 6px}
@@ -3244,24 +3262,24 @@ main.wrap{max-width:1180px;padding-top:28px}
 .card .cond-row{order:0;margin-top:0}
 .card .pmove{order:3;min-height:0}.card .mall-line{order:4;margin-top:3px}.card .ship-row{order:5}.card .trust{order:6}.card .spark{order:7}.card .card-actions{order:8;margin-top:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .card .card-actions .alert-btn,.card .card-actions .buy{min-height:36px;border-radius:999px;padding:7px 8px;font-size:.7rem}
-.card .card-actions .buy{background:#211e1b;color:#fff;border-color:#211e1b}
+.card .card-actions .buy{background:var(--ink);color:#fff;border-color:var(--ink)}
 /* Filled purchase buttons must not inherit the legacy text-link underline. */
 .card .card-actions .buy::after{content:none}
-.card .heart,.card .share-btn{width:34px;height:34px;top:8px;right:8px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.card .heart,.card .share-btn{width:34px;height:34px;top:8px;right:8px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(21,23,27,.06)}
 .card .share-btn{right:48px}
-.card .save{border-radius:999px;background:#f9eae7;color:#b83c2d;padding:3px 8px}
+.card .save{border-radius:var(--r);background:var(--up-bg);color:var(--up);padding:3px 8px}
 
 /* Search is a two-column workspace: live filters at left, four result columns at right. */
 #results.search-results-page{max-width:1480px;margin:0 auto;padding:18px 32px 76px}
 #results .result-banner{border:0;padding:6px 0 18px;margin:0 0 20px}
 #results .result-banner h3{font-size:clamp(1.45rem,2vw,2rem);letter-spacing:-.045em}
 #results .search-results-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;align-items:start}
-#results .search-sidebar{position:sticky;top:94px;min-width:0;padding:20px 18px;background:rgba(255,255,255,.84);border:1px solid var(--line);border-radius:20px;box-shadow:0 5px 24px rgba(36,28,22,.035)}
+#results .search-sidebar{position:sticky;top:94px;min-width:0;padding:20px 18px;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:none}
 #results .filter-bar{display:flex!important;flex-direction:column;align-items:stretch;gap:5px;padding:0 0 16px;margin:0 0 14px;border-bottom:1px solid var(--line)}
 #results .filter-bar .filter-label{font-size:.96rem;font-weight:700;color:var(--ink);margin:0 0 5px}
 #results .filter-btn{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-radius:10px;background:transparent;text-align:left;padding:9px 10px;color:var(--soft)}
-#results .filter-btn.act{background:#231f1c;color:#fff}
-#results .facet-toggle{width:100%;justify-content:space-between;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#f5f2f0;color:var(--ink);font-weight:650}
+#results .filter-btn.act{background:var(--ink);color:#fff}
+#results .facet-toggle{width:100%;justify-content:space-between;margin:0 0 10px;padding:10px 12px;border-radius:var(--r);background:var(--surface);color:var(--ink);font-weight:650}
 #results .facet-bar{display:none!important;flex-direction:column;gap:14px;margin:0;padding:2px 0 0;background:transparent;border:0}
 #results .facet-bar.open{display:flex!important}
 #results .facet-row{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
@@ -3274,7 +3292,7 @@ main.wrap{max-width:1180px;padding-top:28px}
 #results .sort-bar{display:flex;align-items:center;gap:8px;margin:0 0 18px;flex-wrap:wrap}
 #results .sort-label{margin-right:3px;font-size:.78rem;color:var(--soft)}
 #results .sort-btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 13px}
-#results .sort-btn.act{background:#231f1c;color:#fff;border-color:#231f1c}
+#results .sort-btn.act{background:var(--ink);color:#fff;border-color:var(--ink)}
 #results #resGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 #results .ctx-ai{margin:0 0 12px;border-radius:12px;background:var(--surface);color:var(--soft)}
 #results .aff-note{margin:0 0 16px}
@@ -3304,7 +3322,7 @@ main.wrap{max-width:1180px;padding-top:28px}
   #results .filter-bar::-webkit-scrollbar{display:none}
   #results .filter-bar .filter-label{display:none}
   #results .filter-btn{width:auto;flex:0 0 auto;border:1px solid var(--line);background:#fff}
-  #results .filter-btn.act{background:#231f1c;color:#fff}
+  #results .filter-btn.act{background:var(--ink);color:#fff}
   #results .facet-toggle{width:auto;display:inline-flex!important}
   #results .facet-bar.open{padding:14px;background:#fff;border:1px solid var(--line);border-radius:16px}
   #results #resGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -3347,7 +3365,7 @@ main.wrap{max-width:1180px;padding-top:28px}
   #recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:0 12px;margin-inline:calc(var(--rail-bleed,16px) * -1);padding:0 var(--rail-bleed,16px) 10px;scroll-snap-type:x proximity;scroll-padding-inline:var(--rail-bleed,16px);overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   #recGrid::-webkit-scrollbar,#forYouGrid::-webkit-scrollbar,#histRecGrid::-webkit-scrollbar,#monthGrid::-webkit-scrollbar,#viewedGrid::-webkit-scrollbar{display:none}
   #recGrid>.card,#forYouGrid>.card,#histRecGrid>.card,#monthGrid>.card,#viewedGrid>.card{flex:0 0 min(78vw,314px);max-width:314px;scroll-snap-align:start}
-  .card{padding:9px;border-radius:18px}.card .thumb{aspect-ratio:1.22/1;border-radius:13px}.card .info{padding:11px 3px 4px;gap:5px}.card .p-title{font-size:.88rem}.card .price{font-size:1.1rem}
+  .card{padding:9px;border-radius:var(--r)}.card .thumb{aspect-ratio:1.22/1;border-radius:calc(var(--r) - 3px)}.card .info{padding:11px 3px 4px;gap:5px}.card .p-title{font-size:.88rem}.card .price{font-size:1.1rem}
   #results.search-results-page{padding:10px 16px 90px}
   #results .result-banner{margin-bottom:10px;padding:6px 0 12px}
   #results .search-sidebar{padding:4px 0}
@@ -3355,7 +3373,7 @@ main.wrap{max-width:1180px;padding-top:28px}
   #results .sort-bar{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:6px;margin-bottom:12px}
   #results .sort-bar::-webkit-scrollbar{display:none}#results .sort-btn{white-space:nowrap;flex:0 0 auto}
   #results #resGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  #results #resGrid .card{padding:7px;border-radius:16px;min-width:0}
+  #results #resGrid .card{padding:7px;border-radius:var(--r);min-width:0}
   #results #resGrid .card .thumb{aspect-ratio:1/1}
   #results #resGrid .card .info{padding:9px 2px 3px;gap:4px}
   #results #resGrid .card .p-title{font-size:.78rem;line-height:1.38;min-height:2.7em}
@@ -3381,9 +3399,9 @@ main.wrap{max-width:1180px;padding-top:28px}
   #results #resGrid .card .price{font-size:.89rem}
 }
 html[data-theme="dark"] #hdr{background:rgba(22,24,28,.9);border-color:var(--line)}
-html[data-theme="dark"] .hero-band{background:linear-gradient(112deg,#17191d 8%,#1c1d21 58%,#252321 100%)}
-html[data-theme="dark"] .hero-band::before{background:rgba(255,255,255,.025)}
-html[data-theme="dark"] .hero-band::after{background:rgba(201,185,167,.04)}
+html[data-theme="dark"] .hero-band{background:linear-gradient(112deg,#16181C 8%,#1A1C20 58%,#1E2024 100%)}
+html[data-theme="dark"] .hero-band::before{background:rgba(255,255,255,.02)}
+html[data-theme="dark"] .hero-band::after{background:rgba(226,229,233,.03)}
 html[data-theme="dark"] .hsearch .search-field,
 html[data-theme="dark"] .hero-spotlight .spotlight-card,
 html[data-theme="dark"] .card,
@@ -3393,12 +3411,12 @@ html[data-theme="dark"] #results .sort-btn,
 html[data-theme="dark"] #results .price-input,
 html[data-theme="dark"] #results .facet-btn{background:var(--card-bg);color:var(--ink);border-color:var(--line)}
 html[data-theme="dark"] .card .thumb,
-html[data-theme="dark"] .hero-spotlight .spotlight-card>.thumb{background:linear-gradient(145deg,#202329,#191b20)}
+html[data-theme="dark"] .hero-spotlight .spotlight-card>.thumb{background:var(--surface)}
 html[data-theme="dark"] .hero .chips button,
 html[data-theme="dark"] .mb-chip{background:var(--card-bg);color:var(--ink);border-color:var(--line)}
 html[data-theme="dark"] .hero-spotlight .spotlight-card .card-actions .buy,
 html[data-theme="dark"] .card .card-actions .buy,
-html[data-theme="dark"] .hero-cta{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+html[data-theme="dark"] .hero-cta{background:#E8EAEE;color:#15171B;border-color:#E8EAEE}
 html[data-theme="dark"] #results .filter-btn.act,
 html[data-theme="dark"] #results .sort-btn.act{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 html[data-theme="dark"] #results .facet-toggle,
@@ -3407,4 +3425,101 @@ html[data-theme="dark"] .mobile-tabbar{background:rgba(22,24,28,.94);border-colo
 @media(prefers-reduced-motion:reduce){
   .hero-cta,.card,.card .thumb img,.primary-nav .nav-link{transition:none!important}
   .hero-spotlight .spotlight-card,.card:hover{transform:none!important}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   UI Polish v1 (2026-12-14)
+   ══════════════════════════════════════════════════════════════════ */
+
+/*
+ * ── 1. 챗 패널 입력창 현대화 ─────────────────────────────────
+ *
+ * 검색창과 같은 pill 형태로 통일한다. 기존 --r(4px)로 각졌던
+ * 입력창이 나머지 reference UI(999px pill)와 어울리지 않았다.
+ * 보내기 버튼도 pill로, 살짝 더 넉넉한 패딩.
+ */
+.chat-input{padding:14px 18px 16px;gap:8px}
+.chat-input input{border-radius:999px;padding:11px 16px;font-size:.88rem;
+  background:var(--surface,#F4F5F7);border-color:transparent}
+.chat-input input:focus{border-color:var(--ink);background:#fff}
+.chat-input button{border-radius:999px;padding:0 18px;font-size:.78rem;min-height:42px}
+.cs-chip{border-radius:999px;padding:7px 13px;font-size:.74rem;
+  transition:border-color .2s var(--ease),color .2s var(--ease),background .2s var(--ease)}
+.cs-chip:hover{background:var(--surface,#F4F5F7);border-color:var(--line-2);color:var(--ink)}
+
+/*
+ * ── 2. 챗 미니 카드 개선 ─────────────────────────────────────
+ *
+ * reference UI의 카드(.card)는 20px radius + 부드러운 그림자인데
+ * 미니 카드(.mini)만 옛 스타일(4px)이었다. 통일한다.
+ * 가격 영역 패딩도 조금 넉넉하게.
+ */
+.mini{border-radius:var(--r);overflow:hidden;
+  transition:transform .3s var(--ease),border-color .2s var(--ease),box-shadow .3s var(--ease)}
+.mini:hover{border-color:var(--line-2);transform:translateY(-1px);box-shadow:0 6px 20px rgba(36,28,22,.06)}
+.mini .mt{border-radius:calc(var(--r) - 3px) calc(var(--r) - 3px) 0 0;border-bottom-color:var(--line)}
+.mini .mb{padding:9px 10px 10px}
+.mini .mname{font-size:.72rem;height:auto;min-height:1.75rem;max-height:2.6rem}
+.mini .mprice{font-size:.96rem;margin-top:4px}
+
+/*
+ * ── 3. 다크모드 — 챗 패널 보완 ──────────────────────────────
+ *
+ * reference UI의 다크모드가 카드·헤더·히어로만 덮고 있었다.
+ * 챗 패널 입력창과 미니 카드 배경이 빠져 있어 흰색이 번쩍였다.
+ */
+html[data-theme="dark"] .chat-input input{
+  background:var(--surface,#1e2024);border-color:transparent;color:var(--ink)}
+html[data-theme="dark"] .chat-input input:focus{
+  background:var(--card-bg,#22242a);border-color:var(--ink)}
+html[data-theme="dark"] .cs-chip{
+  background:var(--card-bg,#22242a);border-color:var(--line);color:var(--soft)}
+html[data-theme="dark"] .cs-chip:hover{
+  background:var(--surface,#1e2024);border-color:var(--line-2);color:var(--ink)}
+html[data-theme="dark"] .mini{
+  background:var(--card-bg,#22242a);border-color:var(--line)}
+html[data-theme="dark"] .mini .mt{
+  background:var(--surface,#1e2024);border-color:var(--line)}
+html[data-theme="dark"] .mini:hover{
+  border-color:var(--line-2);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+html[data-theme="dark"] .bubble.b-user{
+  background:var(--surface,#1e2024);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .panel{
+  background:var(--bg,#16181c);box-shadow:-12px 0 48px -16px rgba(0,0,0,.5)}
+html[data-theme="dark"] .panel-head{border-color:var(--line)}
+html[data-theme="dark"] .chat-input{border-color:var(--line)}
+
+/*
+ * ── 4. 모바일 하단 탭바 활성 상태 ──────────────────────────
+ *
+ * 탭바에 활성 상태(.act)가 없었다. 현재 어느 탭에 있는지
+ * 아이콘 색과 라벨 색으로 알려 준다.
+ */
+.mobile-tabbar button.act,.mobile-tabbar a.act{color:var(--ink)}
+.mobile-tabbar button.act small,.mobile-tabbar a.act small{color:var(--ink);font-weight:700}
+.mobile-tabbar button.act span,.mobile-tabbar a.act span{
+  color:var(--ink);position:relative}
+.mobile-tabbar button.act span::after,.mobile-tabbar a.act span::after{
+  content:'';position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:50%;background:var(--ink)}
+
+/*
+ * ── 5. 히어로 스포트라이트 카드 모바일 개선 ──────────────────
+ *
+ * ≤480px에서 스포트라이트 카드의 그리드가 너무 좁아 가격과
+ * 버튼이 잘렸다. 세로 스택으로 전환한다.
+ */
+@media(max-width:480px){
+  .hero-spotlight .spotlight-card{
+    grid-template-columns:1fr;border-radius:16px;padding:6px}
+  .hero-spotlight .spotlight-card>.thumb{
+    aspect-ratio:1.6/1;border-radius:12px}
+  .hero-spotlight .spotlight-card>.info{
+    padding:10px 8px 8px;gap:5px}
+  .hero-spotlight .spotlight-card .p-title{
+    font-size:.84rem;line-height:1.4}
+  .hero-spotlight .spotlight-card .price{font-size:1.1rem}
+  .hero-spotlight .spotlight-card .card-actions{gap:5px;margin-top:6px}
+  .hero-spotlight .spotlight-card .card-actions .buy{
+    min-height:38px;font-size:.72rem;border-radius:999px}
 }
