@@ -45,10 +45,12 @@ function makeDeps(o = {}) {
 }
 
 (async () => {
-  section('1. 기본은 꺼져 있다');
-  check(!Lite.shouldUse({ engine: 'lite' }, {}), 'AI_LITE_ENABLED 없으면 engine:lite 요청도 안 탄다');
-  check(!Lite.shouldUse({}, { AI_LITE_ENABLED: '1' }), '켜져 있어도 engine:lite 를 요청해야 탄다 (1단계)');
-  check(Lite.shouldUse({ engine: 'lite' }, { AI_LITE_ENABLED: '1' }), '둘 다 맞으면 탄다');
+  section('1. shouldUse — 2단계: 기본 lite');
+  check(!Lite.shouldUse({ engine: 'lite' }, {}), 'AI_LITE_ENABLED 없으면 안 탄다');
+  check(Lite.shouldUse({}, { AI_LITE_ENABLED: '1' }), '켜져 있으면 engine 미지정도 lite');
+  check(Lite.shouldUse({ engine: 'lite' }, { AI_LITE_ENABLED: '1' }), 'engine:lite 명시도 탄다');
+  check(!Lite.shouldUse({ engine: 'legacy' }, { AI_LITE_ENABLED: '1' }), 'engine:legacy 면 기존 엔진');
+  check(!Lite.shouldUse(null, { AI_LITE_ENABLED: '1' }), 'body 없으면 안 탄다');
 
   section('2. 정상 흐름 — 검색 → AI → 카드');
   {
@@ -324,6 +326,24 @@ function makeDeps(o = {}) {
     const I = Lite._internal;
     check(/절반 안팎/.test(I.ANSWER_SYSTEM) && /병행수입/.test(I.ANSWER_SYSTEM), '답변 지침: 같은 모델 큰 가격 차이는 구성 확인을 권한다');
     check(/선물 추천/.test(I.PLAN_SYSTEM) && /대표 품목/.test(I.PLAN_SYSTEM), '계획 지침: 막연한 질문은 대표 품목 2~3개로 검색');
+  }
+
+  section('20. stripModifiers — 추천·가성비 수식어 제거');
+  {
+    const I = Lite._internal;
+    check(I.stripModifiers('목 아파 안마기 추천해줘') === '안마기', 'stripModifiers: 증상+추천 제거', I.stripModifiers('목 아파 안마기 추천해줘'));
+    check(I.stripModifiers('캠핑 의자 가성비 추천') === '캠핑 의자', 'stripModifiers: 가성비+추천 제거', I.stripModifiers('캠핑 의자 가성비 추천'));
+    check(I.stripModifiers('러닝화 추천 10만원대') === '러닝화 10만원대', 'stripModifiers: 추천만 제거, 예산은 보존', I.stripModifiers('러닝화 추천 10만원대'));
+    check(I.stripModifiers('에어팟 프로 2') === '에어팟 프로 2', 'stripModifiers: 수식어 없으면 그대로', I.stripModifiers('에어팟 프로 2'));
+    check(I.stripModifiers('재택 모니터 추천 가성비') === '재택 모니터', 'stripModifiers: 여러 수식어 제거', I.stripModifiers('재택 모니터 추천 가성비'));
+  }
+
+  section('21. ANSWER_SYSTEM — 일반 지식 fallback 확장');
+  {
+    const I = Lite._internal;
+    check(/구매 시기/.test(I.ANSWER_SYSTEM), '답변 지침: 구매 시기 질문은 상식으로 답한다');
+    check(/종류 비교/.test(I.ANSWER_SYSTEM) || /종류 차이/.test(I.ANSWER_SYSTEM), '답변 지침: 종류 비교 질문은 상식으로 답한다');
+    check(/고르는 법/.test(I.ANSWER_SYSTEM), '답변 지침: 고르는 법 질문은 상식으로 답한다');
   }
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);

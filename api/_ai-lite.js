@@ -31,9 +31,14 @@ function enabled(env = process.env) {
   return env.AI_LITE_ENABLED === '1';
 }
 
-/** 이 요청을 lite 로 보낼까. 1단계는 명시 요청만 — 사용자 일부 자동 배정은 2단계. */
+/**
+ * 이 요청을 lite 로 보낼까.
+ * 2단계: AI_LITE_ENABLED=1 이면 기본 lite — engine:'legacy' 로 명시 전환.
+ * 롤백: Vercel env 에서 AI_LITE_ENABLED=0 → 전부 기존 엔진.
+ */
 function shouldUse(body, env = process.env) {
-  return enabled(env) && !!body && body.engine === 'lite';
+  if (!enabled(env) || !body) return false;
+  return body.engine !== 'legacy';
 }
 
 function legacy() { return require('./ai')._internal; }
@@ -248,8 +253,8 @@ const ANSWER_SYSTEM = [
   '- <예산밖> 이 있으면 예산 안에는 상품이 없다는 뜻이다. 예산 밖 가장 싼 상품의 이름과 금액을 알려 주고, 예산을 바꿔도 되는지 묻는다. picks 는 비운다.',
   '- 같은 모델로 보이는 상품의 가격 차이가 크면(가장 싼 것이 다른 것의 절반 안팎) 가장 싼 것을 «최저가»라고 단정하지 말고, 정품·병행수입·벌크·라이트 같은 구성 차이를 확인하라고 말한다.',
   '- 품목이 정해지지 않은 질문(«선물 추천»)이면 찾은 품목 중 무난한 것 2~3개를 고르고, 받는 사람이나 예산을 알려 주면 더 맞춰 준다고 덧붙인다.',
-  '- 용어·원리 같은 일반 지식 질문(«노이즈캔슬링이 뭐야», «OLED 랑 LCD 차이»)은 목록이 없어도 상식으로 2~4문장 설명한다. 이때 금액·특정 제품 가격은 말하지 않는다.',
-  '- 상품을 찾는 질문인데 목록이 비어 있으면 상품을 추천하지 말고, 조건을 조금 바꿔 물어봐 달라고 한다.',
+  '- 용어·원리·구매 시기·종류 비교·고르는 법 같은 일반 지식 질문(«노이즈캔슬링이 뭐야», «OLED 랑 LCD 차이», «맥북 언제 사는 게 싸», «기계식 키보드 축 차이»)은 목록이 없어도 상식으로 2~4문장 설명한다. 이때 금액·특정 제품 가격은 말하지 않는다.',
+  '- 상품을 찾는 질문인데 목록이 비어 있으면, 먼저 질문이 «구매 시기»·«종류 차이»·«고르는 법» 처럼 일반 조언으로 답할 수 있는지 본다. 답할 수 있으면 상식으로 답하고(금액은 빼고), 그래도 구체적 상품이 필요하면 조건을 바꿔 물어봐 달라고 덧붙인다.',
   'text 필드에 답변을 쓰고, picks 필드에 카드로 보여 줄 상품 번호를 추천 순으로 넣는다 (최대 4개). 추천할 게 없으면 빈 배열.',
   'text 필드에는 순수한 답변 텍스트만 넣는다. JSON 문법(따옴표, 대괄호, picks= 등)을 텍스트 안에 섞지 않는다.'
 ].join('\n');
@@ -372,6 +377,16 @@ function nameRefs(text, lines) {
   return String(text || '').replace(/\[?\b(P[1-9])\b\]?/g, (m, ref) => (names.has(ref) ? `「${names.get(ref)}」` : m));
 }
 
+/*
+ * 검색 재시도용 — «목 아파 안마기 추천해줘» → «안마기», «캠핑 의자 가성비 추천» → «캠핑 의자».
+ * 추천·가성비·인기 같은 수식어와 증상·이유 말을 빼고 상품 키워드만 남긴다.
+ */
+const MODIFIER_RE = /(?:추천|가성비|인기|베스트|최고|좋은|괜찮은|무난한|사도\s*돼|사도\s*될까|사야\s*하나|사줘|해줘|해\s*주세요|알려\s*줘|알려줘|좀|부탁|해주세요|있을까|없을까|뭐가\s*좋|어때|어떄|어디서|싸게|저렴한?|비싼?|좋을까|살\s*만한|쓸\s*만한|쓸만한|살만한|지금|요즘|요새|올해|이번|목\s*아파|허리\s*아파|다리\s*아파|피곤|스트레스)\s*/g;
+
+function stripModifiers(q) {
+  return String(q || '').replace(MODIFIER_RE, '').replace(/\s+/g, ' ').trim();
+}
+
 /* ── 본체 ──────────────────────────────────────────────────────── */
 
 function defaultDeps() {
@@ -420,6 +435,14 @@ async function answer(input, depsIn) {
     if (got.ok && !got.items.length && !p.queries.includes(retryQuery)) {
       trace.retried = true;
       got = await searchAll([retryQuery], deps);
+    }
+    // 2차 재시도: 수식어(추천·가성비·인기 등)를 빼고 핵심 키워드만 (eval Q21 안마기·Q37 캠핑의자·Q38 러닝화).
+    if (got.ok && !got.items.length) {
+      const core = stripModifiers(retryQuery);
+      if (core && core !== retryQuery && !p.queries.includes(core)) {
+        trace.retried2 = true;
+        got = await searchAll([core], deps);
+      }
     }
     if (got.ok) {
       raw = got.items;
@@ -511,5 +534,6 @@ async function answer(input, depsIn) {
 module.exports = {
   enabled, shouldUse, answer,
   _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts,
-    shortName, conditionTags, fixQuotes, formatBareWon, bareUnknownWon, nameRefs, mainOnly, searchAll, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
+    shortName, conditionTags, fixQuotes, formatBareWon, bareUnknownWon, nameRefs, mainOnly, searchAll, stripModifiers,
+    PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
 };
