@@ -22,6 +22,7 @@
  */
 
 const supabase = require('./_supabase');
+const PublicCache = require('./_public-cache');
 const { safeBuyLink, firstSafeBuyLink } = require('./_affiliate');
 const { applyCors, cachePublic, fail } = require('./_http');
 const { guard } = require('./_ratelimit');
@@ -961,7 +962,9 @@ module.exports = async function handler(req, res) {
      *   바뀌지 않았으므로 /api/hotdeals, ?id=, view=external 소비자는 그대로다.
      */
     if (String(q.view || '') === 'today-drop') {
-      const drops = await loadTodayDropsMemo(limit);
+      if (await PublicCache.serve('todayDrop60', req, res)) return;
+      const drops = req[PublicCache.REFRESH] ? await loadTodayDrops(limit) : await loadTodayDropsMemo(limit);
+      if (req[PublicCache.REFRESH] && drops.partial) throw new Error('Partial snapshot rejected');
       // 원장은 수집기가 도는 주기로만 바뀐다. 기존 목록과 같은 120초를 쓴다.
       // 시간 상한에 걸려 일부만 읽은 응답은 짧게 — 다음 요청이 온전한 목록을 다시 만든다.
       cachePublic(res, drops.partial ? 30 : 120);

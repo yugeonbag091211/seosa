@@ -1,4 +1,5 @@
 const supabase = require('./_supabase');
+const PublicCache = require('./_public-cache');
 const { TODAY_PICKS, toClientProduct, roundRobin, preferLive, relevantRows, freshRows } = require('./_shop');
 const { safeBuyLink } = require('./_affiliate');
 /*
@@ -206,20 +207,23 @@ module.exports = async function handler(req, res) {
 
   if (!guard(req, res, { name: 'init', limit: 60, windowMs: 60 * 1000 })) return;
 
+  if (await PublicCache.serve('init', req, res)) return;
   try {
-    const { data: stats } = await supabase
+    const { data: stats, error: statsError } = await supabase
       .from('search_stats')
       .select('keyword, count')
       .order('count', { ascending: false })
       .limit(10);
 
+    if (req[PublicCache.REFRESH] && statsError) throw new Error('Snapshot stats query failed');
     const month = kstMonth();
-    const { data: monthly } = await supabase
+    const { data: monthly, error: monthlyError } = await supabase
       .from('monthly_curation')
       .select('*')
       .eq('month', month)
       .maybeSingle();
 
+    if (req[PublicCache.REFRESH] && monthlyError) throw new Error('Snapshot monthly query failed');
     // 정렬을 뷰에 맡기지 않는다. order 없이 limit 을 걸면 어떤 8행이 올지
     // 보장되지 않아서 "오늘의 가격 하락 TOP"이 TOP 이 아니게 된다.
     /*
@@ -252,6 +256,7 @@ module.exports = async function handler(req, res) {
       .order('drop_pct', { ascending: false })
       .limit(DROP_FETCH);
     if (dropErr) {
+      if (req[PublicCache.REFRESH]) throw new Error('Snapshot drop query failed');
       const info = DbError.classifyDbError(dropErr);
       console.warn(`[init] 시세판 조회 실패 [${info.kind}] — 섹션을 비우고 진행합니다`
         + `${info.transient ? ' (일시 장애: 데이터가 없는 것이 아니다)' : ''}: ${dropErr.message}`);
@@ -261,12 +266,13 @@ module.exports = async function handler(req, res) {
     // 그 컬럼이 없다. 이달의 키워드로 products를 조회해 붙여준다.
     const monthKeywords = (monthly && Array.isArray(monthly.keywords)) ? monthly.keywords.filter(Boolean) : [];
     if (monthKeywords.length) {
-      const { data: monthProducts } = await supabase
+      const { data: monthProducts, error: monthProductsError } = await supabase
         .from('products')
         .select('*')
         .in('keyword', monthKeywords)
         .limit(200);
 
+      if (req[PublicCache.REFRESH] && monthProductsError) throw new Error('Snapshot month products query failed');
       monthly.products = roundRobin(preferLive(freshRows(relevantRows(monthProducts))), monthKeywords, SECTION_SIZE)
         .map(toClientProduct);
     } else if (monthly) {
@@ -299,12 +305,13 @@ module.exports = async function handler(req, res) {
 
     for (let attempt = 0; attempt < picks.length && !recProducts.length; attempt++) {
       tried.add(recKeyword);
-      const { data: rows } = await supabase
+      const { data: rows, error: recError } = await supabase
         .from('products')
         .select('*')
         .eq('keyword', recKeyword)
         .limit(100);
 
+      if (req[PublicCache.REFRESH] && recError) throw new Error('Snapshot recommendation query failed');
       recProducts = preferLive(freshRows(relevantRows(rows))).slice(0, SECTION_SIZE);
       if (recProducts.length) break;
 
@@ -370,6 +377,7 @@ module.exports = async function handler(req, res) {
           return todayDropConfirmed(r, sameVendorRows(points, vendorIdOf(r)), today);
         });
       } catch (e) {
+        if (req[PublicCache.REFRESH]) throw e;
         console.warn(`[init] 시세판 최신성 확인 실패(기존대로 노출): ${e.message}`);
         fresh = drops;
       }
