@@ -5,7 +5,7 @@ const { attachPriceChange } = require('./_facets');
 const { applyCors, cachePublic, noStore, fail } = require('./_http');
 const { guard } = require('./_ratelimit');
 const SEARCH = require('./_search');
-const { normalizeText, splitTokens, rankItems, sortByRelevance, suggestKeywords, productIntentContext } = SEARCH;
+const { normalizeText, splitTokens, rankItems, sortByRelevance, suggestKeywords } = SEARCH;
 /*
  * 형태소 분석기(키위)는 이 파일에서만 불러온다. _search.js 자신은 이 모듈의
  * 존재를 모르고, setMorphProvider 로 함수만 전달받는다 — 그래야 ai.js·
@@ -13,11 +13,6 @@ const { normalizeText, splitTokens, rankItems, sortByRelevance, suggestKeywords,
  * 들어가지 않는다 (api/_morph-analyzer.js 상단 설명 참고).
  */
 const MorphAnalyzer = require('./_morph-analyzer');
-const { filterPhysicalSearchResults } = require('./_physical-search-filter');
-const { filterByProductType } = require('./_search-type-guard');
-const { lookupProductKinds } = require('./_product-kind-store');
-const { filterByCategory } = require('./_search-category-guard');
-const { lookupCategories } = require('./_category-store');
 const { sanitizeItemLinks } = require('./_affiliate');
 const { summarizeSearchProvenance } = require('./_search-provenance');
 
@@ -187,121 +182,9 @@ async function handler(req, res) {
      */
     await attachPriceChange(items);
 
-    /*
-     * 관련도 점수.
-     *
-     * ── 이 줄이 없어서 생긴 일 ──────────────────────────────────────
-     *
-     * 이 주석은 원래 "관련도(_search.rankItems 가 붙인 relevance) → 신뢰도 →
-     * 가격 순" 이라고 적혀 있었는데, 정작 rankItems 를 부르는 곳이 없었다.
-     * relevance 가 아무 상품에도 붙지 않으니 sortByRelevance 의 첫 비교는
-     * 언제나 0 !== 0 (거짓) 이었고, 실제 순서는 신뢰도 → 가격 이었다.
-     *
-     * 즉 _search.js 가 막으려고 만들어진 문제가 그대로 살아 있었다.
-     * 실측(2026-08-29, "LG전자 LG그램 14ZD95U"):
-     *     4위  8,000원  파인피아 … 14ZD95U 보호필름
-     *     5위  9,730원  LG 그램 충전기 아답터
-     *     6위 42,500원  LG LP65WGC20P-EK  (아예 다른 제품)
-     * "LG전자" 나 "그램" 토큰 하나만 걸려도 통과하는 _shop.matchesKeyword 를
-     * 지나온 것들이다.
-     *
-     * ── 왜 버리지 않고 점수만 매기는가 ──────────────────────────────
-     *
-     * minScore: 0 이라 한 건도 떨어지지 않는다. 지금까지 보이던 상품이 갑자기
-     * 사라지는 쪽이 섞여 보이는 쪽보다 나쁘고, 이 변경의 목적은 "무엇을 지울까"
-     * 가 아니라 "무엇을 먼저 볼까" 이기 때문이다. 관련도가 낮은 것은 아래로
-     * 내려갈 뿐 목록에는 남는다.
-     */
-    // rankItems normalizes text itself; retain original model separators so
-    // SM-S942N is checked as a complete code, not only the S942N fragment.
-    //
-    // ★ "노트북" 같은 맨 기기명 검색에 크몽·인프런 강의가 섞여 최저가를
-    //   왜곡하는 문제(PR #259, 2026-11-20)를 rankItems 전에 걷어낸다.
-    //   "노트북 강의"·"노트북 거치대"처럼 다른 낱말이 더 붙으면 건드리지
-    //   않는다 — _physical-search-filter.PHYSICAL_DEVICE_QUERIES 참고.
-    const visibleItems = filterPhysicalSearchResults(rawKeyword, items);
-    // ★ "마우스" 검색에 마우스패드·손목받침 같은 "부속"이 본품과 같은 자리에
-    //   섞이는 문제(PR #261, 2026-11-20)를 여기서 걷어낸다. 저장(saveProducts)
-    //   은 위에서 이미 원본 그대로 끝났으므로, 이 가드는 "화면에 무엇을 먼저
-    //   보여줄까"만 바꾸고 DB에 쌓이는 값·홈 추천에는 손대지 않는다.
-    //   _search-type-guard.filterByProductType 참고 (적용 실패 시 그대로 통과).
-    const typeGuard = filterByProductType(rawKeyword, visibleItems);
-
-    /*
-     * ★ GPT 1회 분류 — 사전(ACCESSORY_TIER)에 없는 새 부속 단어를 잡는 두 번째
-     *   안전망 (2026-11-25, 2026-11-25 배치 분리). "팜레스트"를 추가했던 것처럼
-     *   사전은 계속 새 단어를 놓친다. 이건 그 사전을 매번 고치는 대신, 상품마다
-     *   GPT에게 "본품이냐 부속이냐" 한 번 물어서 product_id 에 영구 캐싱해 둔
-     *   값을 여기서 꺼내 쓴다.
-     *
-     *   ★ GPT 호출은 여기서 하지 않는다. 처음엔 모르는 상품을 만나면 이 자리에서
-     *   바로 GPT에게 물어봤는데, 그러면 손님이 그 응답을 기다리는 동안 검색이
-     *   1.8~2.9초 더 걸렸다(Codex 실측). 그래서 "GPT에게 묻고 저장"하는 일은
-     *   따로 도는 배치 작업(scripts/classify-product-kinds-batch.js)으로
-     *   옮겼고, 여기서는 그 작업이 이미 저장해 둔 값만 DB에서 읽는다
-     *   (api/_product-kind-store.js 의 lookupProductKinds — 수십 ms 수준).
-     *   아직 배치가 못 본 새 상품은 "모른다"로 남고 기존 사전 가드만 적용된다
-     *   — 다음 배치 실행 때 분류되어 그 다음 검색부터 반영된다.
-     *
-     *   기본은 꺼져 있다(PRODUCT_KIND_CLASSIFY_ENABLED=1). 운영에서 확인한 뒤
-     *   켜는 롤아웃 방식 — api/_coupang.js 의 COUPANG_CHANNEL_ROLLOUT 과 같은
-     *   패턴이다. 켜져 있어도 시간 제한 안에 못 끝나면 그냥 건너뛴다 —
-     *   이것 때문에 검색이 느려지거나 깨지지 않는다.
-     */
-    let kindFiltered = typeGuard.kept;
-    if (process.env.PRODUCT_KIND_CLASSIFY_ENABLED === '1') {
-      try {
-        const kinds = await lookupProductKinds(
-          typeGuard.kept.map(it => it.productId),
-          { timeBudgetMs: Number(process.env.PRODUCT_KIND_CLASSIFY_BUDGET_MS) || 1200 }
-        );
-        if (kinds.size) {
-          const wantsAccessory = (() => {
-            try {
-              return productIntentContext(rawKeyword, typeGuard.kept.map(it => String(it.title || ''))).intent
-                === 'ACCESSORY_INTENT';
-            } catch (e) { return false; }
-          })();
-          if (!wantsAccessory) {
-            const kept = typeGuard.kept.filter(it => kinds.get(String(it.productId)) !== 'accessory');
-            // 모두 걸러지면(가드 오판 가능성) 적용하지 않는다 — _search-type-guard.js와 같은 안전장치.
-            if (kept.length) kindFiltered = kept;
-          }
-        }
-      } catch (e) {
-        console.warn(`[search:${rawKeyword}] GPT 분류 안전망 실패(생략하고 계속): ${e.message}`);
-      }
-    }
-
-    /*
-     * ★ 카테고리 안전망 (2026-11-26, PR #277) — "그래픽카드" 검색에 "트럼프카드"
-     *   맨투맨이 글자만 겹쳐서(tokenQuality 조각 매칭) 섞여 들어온 사고의
-     *   두 번째 방어선이다. 위 kindFiltered(본품/부속)와 똑같은 패턴: 상품마다
-     *   GPT로 한 번 매긴 대분류 카테고리(products.category)를 배치가 미리
-     *   저장해 두면, 여기서는 그 값만 읽는다(GPT 호출 없음, 수십 ms).
-     *
-     *   검색어의 "기대 카테고리"를 사전(QUERY_CATEGORY_HINTS)에서 못 찾거나
-     *   상품의 카테고리를 아직 모르면 그대로 둔다 — 안전 기본값. 기본은 꺼져
-     *   있다(SEARCH_CATEGORY_GUARD_ENABLED=1) — product_kind 와 같은 롤아웃
-     *   방식이다.
-     */
-    let categoryFiltered = kindFiltered;
-    if (process.env.SEARCH_CATEGORY_GUARD_ENABLED === '1') {
-      try {
-        const categories = await lookupCategories(
-          kindFiltered.map(it => it.productId),
-          { timeBudgetMs: Number(process.env.SEARCH_CATEGORY_GUARD_BUDGET_MS) || 1200 }
-        );
-        if (categories.size) {
-          const guard2 = filterByCategory(rawKeyword, kindFiltered, categories);
-          if (guard2.applied) categoryFiltered = guard2.kept;
-        }
-      } catch (e) {
-        console.warn(`[search:${rawKeyword}] 카테고리 안전망 실패(생략하고 계속): ${e.message}`);
-      }
-    }
-
-    const relevance = rankItems(rawKeyword, categoryFiltered, { minScore: 0 });
+    // 일반 검색은 쿠팡 후보를 관련도 순으로만 정렬한다. 본품/부속/카테고리
+    // 분류는 표시 개수를 줄이는 하드 필터로 사용하지 않는다. AI 경로는 별개다.
+    const relevance = rankItems(rawKeyword, items, { minScore: 0, keepProviderCandidates: true });
 
     /*
      * 순서.

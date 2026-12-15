@@ -1814,7 +1814,11 @@ function rankItems(keyword, items, opts = {}) {
    */
   const digitOnlyLink = s => s.r.score === 0 && wordTokens.length > 0
     && !wordTokens.some(token => morphAlignedIndexOf(s.titleInfo, token));
-  let kept = scored.filter(s => s.r.score >= minScore && !digitOnlyLink(s));
+  // Public provider search can rank without removing low-coverage candidates.
+  // All other consumers keep the existing strict behavior by default.
+  let kept = opts.keepProviderCandidates === true
+    ? scored
+    : scored.filter(s => s.r.score >= minScore && !digitOnlyLink(s));
   if (!kept.length) kept = scored.filter(s => s.r.score >= minScore);
   if (!kept.length) {
     return { items: [], dropped: scored.length + intentDropped, removed, allBelow: true };
