@@ -72,7 +72,7 @@ const KEYWORD_PROBE_ROWS = 100;
  * 판단 근거를 못 얻으면(조회 실패·전멸) 기존대로 전부 내보낸다. 근거 없이
  * 내비게이션을 지우지는 않는다.
  */
-async function chipKeywords(keywords, activeKeyword) {
+async function chipKeywords(keywords, activeKeyword, strict = false) {
   if (!keywords.length) return keywords;
 
   // 상품 카드를 그리는 게 아니라 "살아 있는 키워드"만 세면 되므로 필요한 컬럼만 받는다.
@@ -84,6 +84,7 @@ async function chipKeywords(keywords, activeKeyword) {
     .limit(keywords.length * KEYWORD_PROBE_ROWS);
 
   if (error) {
+    if (strict) throw new Error('Snapshot chip query failed');
     console.warn(`[init] 칩 키워드 신선도 조회 실패(전체 노출): ${error.message}`);
     return keywords;
   }
@@ -126,7 +127,7 @@ async function chipKeywords(keywords, activeKeyword) {
  *
  * 판단 근거를 못 얻으면 원래대로 전부 내보낸다. 근거 없이 지우지 않는다.
  */
-async function popularChips(stats) {
+async function popularChips(stats, strict = false) {
   /*
    * 형태부터 거른다 — 아래 "실적" 검사보다 먼저.
    *
@@ -153,6 +154,7 @@ async function popularChips(stats) {
     .limit(keywords.length * KEYWORD_PROBE_ROWS);
 
   if (error) {
+    if (strict) throw new Error('Snapshot popular query failed');
     console.warn(`[init] 인기 검색어 실적 조회 실패(전체 노출): ${error.message}`);
     return rows;
   }
@@ -296,7 +298,7 @@ module.exports = async function handler(req, res) {
      *   큐레이션으로 보충한다 (api/_picks.js). popularChips 가 형태·실적을
      *   이미 걸렀으므로 여기 오는 키워드는 전부 상품이 있는 말이다.
      */
-    const popularRows = await popularChips(stats);
+    const popularRows = await popularChips(stats, !!req[PublicCache.REFRESH]);
     const picks = demandPicks(popularRows, TODAY_PICKS);
 
     let recKeyword = picks[Math.floor(Math.random() * picks.length)];
@@ -371,7 +373,7 @@ module.exports = async function handler(req, res) {
           mall: r.mall || '',
           // 새 파싱을 만들지 않는다 — 컬럼이 없으면 link 에서 뽑는 공식 helper.
           vendorItemId: vendorIdOf(r)
-        })));
+        })), { strict: !!req[PublicCache.REFRESH] });
         fresh = drops.filter(r => {
           const points = hist.get(`${r.product_id}|${r.mall || ''}`) || [];
           return todayDropConfirmed(r, sameVendorRows(points, vendorIdOf(r)), today);
@@ -426,7 +428,7 @@ module.exports = async function handler(req, res) {
     }
 
     // 칩 목록과 셀렉션 루프가 같은 기준(freshRows)을 쓰도록 맞춘다.
-    const dailyKeywords = await chipKeywords(picks, recKeyword);
+    const dailyKeywords = await chipKeywords(picks, recKeyword, !!req[PublicCache.REFRESH]);
 
     const dailyProducts = recProducts.map(toClientProduct);
 
@@ -440,7 +442,7 @@ module.exports = async function handler(req, res) {
       ...dailyProducts,
       ...((monthly && monthly.products) || []),
       ...dropRows
-    ]);
+    ], { strict: !!req[PublicCache.REFRESH] });
 
     // 방문자마다 같은 쿼리가 네 번 나간다. 개인화된 값이 없으므로 Edge 에 잠깐 세워둔다.
     cachePublic(res, 300);

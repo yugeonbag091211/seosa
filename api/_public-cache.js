@@ -10,7 +10,11 @@ const ROUTES = Object.freeze({
 let client;
 function day(now) { return new Date(now + 9 * 3600000).toISOString().slice(0, 10); }
 function enabled() { return process.env.SEOSA_R2_PUBLIC_CACHE_ENABLED === '1'; }
-function namespace() { return process.env.VERCEL_ENV === 'production' || process.env.SEOSA_PUBLIC_CACHE_TARGET === 'production' ? 'production' : 'preview'; }
+function namespace() {
+  // In a deployment its own environment always wins over a CLI target.
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === 'production' ? 'production' : 'preview';
+  return process.env.SEOSA_PUBLIC_CACHE_TARGET === 'production' ? 'production' : 'preview';
+}
 function key(route) {
   if (!Object.hasOwn(ROUTES, route)) throw new Error('Unknown public cache route');
   return 'public-cache/v1/' + namespace() + '/' + route + '.json';

@@ -20,6 +20,8 @@ async function main() {
   // Never run against production without an explicit target and separate writer flag.
   if (!['preview', 'production'].includes(process.env.SEOSA_PUBLIC_CACHE_TARGET)) throw new Error('Specify snapshot target');
   if (process.env.SEOSA_PUBLIC_CACHE_TARGET === 'production' && process.env.SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION !== '1') throw new Error('Production publishing not approved');
+  if (process.env.VERCEL_ENV) throw new Error('Run the publisher only from an explicit CLI or collection job');
+  process.env.SEOSA_DB_READONLY = '1';
   for (const route of Object.keys(cache.ROUTES)) {
     const { body, generatedAt } = await capture(route);
     await cache.publish(route, body, generatedAt);

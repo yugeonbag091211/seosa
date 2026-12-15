@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const cache = require('../api/_public-cache');
 async function run() {
+  delete process.env.SEOSA_PUBLIC_CACHE_MAX_AGE_SECONDS;
   const now = Date.parse('2026-12-16T01:00:00Z');
   const home = { popular: [], priceDrop: [], daily: { products: [{ title: 'test' }] } };
   const drop = { view: 'today-drop', items: [], total: 0, nextCursor: null, stats: { kstDate: cache.day(now), todayPartial: false } };
