@@ -33,6 +33,7 @@ for (let i = 0; i < 30; i++) {
 const all = H.catalog.map(({ _keys, ...row }) => row);
 const requests = [];
 const originalSearchAll = shop.searchAll;
+let publicFixture = null;
 
 shop.searchAll = async (keyword, options = {}) => {
   requests.push({
@@ -41,7 +42,7 @@ shop.searchAll = async (keyword, options = {}) => {
   });
   if (options.coupangOpts && options.coupangOpts.source === 'search') {
     const requested = (options.coupangLimit || 6);
-    const items = all.slice(0, requested);
+    const items = (publicFixture || all).slice(0, requested);
     return { items, allItems: items, from: 'api', blocked: false, failed: false };
   }
   return originalSearchAll(keyword, options);
@@ -67,6 +68,19 @@ const search = require('../api/search');
   assert.equal(result.length, 10, 'one search should show all 10 matching provider results');
   assert.equal(requests.length, 1, 'one HTTP search must not trigger repeated searchAll calls');
   assert.equal(requests[0].coupangLimit, 10, 'Coupang per-request limit must stay <= 10');
+
+  // Provider titles need not contain the literal query; accessories and low-score
+  // candidates remain visible, while the other rankItems callers stay strict.
+  const gpuTitles = ['MSI RTX 3060 그래픽카드', 'MSI 지포스 RTX 5060 Ti',
+    'AFOX 라데온 RX 580', 'MSI RTX 3050', 'AFOX GeForce GT730',
+    '그래픽카드 지지대', 'ADATA DDR4 램', 'MSI RTX 5070', 'RTX 4060', 'GTX 1060'];
+  publicFixture = all.slice(0, 10).map((row, i) => ({ ...row, title: gpuTitles[i] }));
+  await search({ method: 'GET', headers: {}, query: { keyword: '그래픽카드' } }, response);
+  assert.equal(status, 200);
+  assert.equal(result.length, 10, 'public search must retain provider candidates');
+  assert.deepEqual(new Set(result.map(x => x.title)), new Set(gpuTitles));
+  assert.equal(requests.length, 2, 'no extra provider calls to fill results');
+  publicFixture = null;
 
   const before = requests.length;
   const reply = await H.ask({ question: '무선 이어폰 추천해 줘' }, {
