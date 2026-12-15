@@ -185,8 +185,8 @@ async function fetchCoupang(keyword, limit = 6, opts = {}) {
     // 저장 가능 여부를 판정하는 데 쓴다 (searchAll 주석 참고).
     _source: r.from
   }));
-  // 검색어와 무관한 상품은 여기서 끊는다. 통과시키면 그대로 products 에 저장되고
-  // 홈 섹션에까지 올라간다 (로그에는 성공으로만 남는다).
+  // 일반 검색은 쿠팡 후보를 그대로 노출하되, 기존 수집/저장 필터는 유지한다.
+  // 모델명만 있는 상품이 검색어 문자열을 포함하지 않는다고 숨겨지면 안 된다.
   const rel = relevantItems(keyword, items);
   if (rel.allMismatch) {
     console.warn(
@@ -200,7 +200,8 @@ async function fetchCoupang(keyword, limit = 6, opts = {}) {
   // 캐시로 상품을 채웠으면 오류로 취급하지 않는다 (사용자에겐 정상 결과다).
   const error = items.length && r.from !== 'api' ? null : r.error;
   return {
-    items: rel.kept,
+    items: opts.source === 'search' ? items : rel.kept,
+    ...(opts.source === 'search' ? { recordableItems: rel.kept } : {}),
     error,
     from: r.from,
     blocked: !!r.blocked,
@@ -273,6 +274,7 @@ async function searchAll(keyword, {
   const answered = freshAnswered || coupang.from === 'stale-cache';
   return {
     items, errors,
+    ...(coupangOpts.source === 'search' ? { allItems: coupang.recordableItems || items } : {}),
     from: coupang.from || 'none',
     blocked: !!coupang.blocked,
     mismatch: !items.length && !!coupang.mismatch,
