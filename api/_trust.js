@@ -244,7 +244,7 @@ function evaluateTrust(input = {}) {
  *
  * @returns {Map<"pid|mall|vid", Array<{price, recorded_date, recorded_at}>>}
  */
-async function loadRecentHistory(keys) {
+async function loadRecentHistory(keys, opts = {}) {
   const map = new Map();
   const ids = [...new Set(keys.map(k => k.productId).filter(Boolean))];
   if (!ids.length) return map;
@@ -279,6 +279,7 @@ async function loadRecentHistory(keys) {
       if (!page.data || page.data.length < PAGE) break;
     }
     if (error) {
+      if (opts.strict) throw new Error('Snapshot history query failed');
       // 이력을 못 읽으면 신뢰도를 낮게 잡는 게 아니라, 이력 근거 없이 계산한다.
       console.warn(`[trust] 가격 기록 조회 실패(이력 근거 없이 계산): ${error.message}`);
       return map;
@@ -345,8 +346,9 @@ async function attachTrust(items, opts = {}) {
 
   let history = new Map();
   try {
-    history = await loadRecentHistory(keys);
+    history = await loadRecentHistory(keys, opts);
   } catch (e) {
+    if (opts.strict) throw e;
     console.warn(`[trust] 이력 조회 예외(이력 근거 없이 계산): ${e.message}`);
   }
 
