@@ -66,9 +66,9 @@ function s3() {
     credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true, maxAttempts: 1,
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
 }
-async function read(route) {
+async function readObject(objectKey) {
   const { GetObjectCommand } = require('@aws-sdk/client-s3');
-  const r = await s3().send(new GetObjectCommand({ Bucket: BUCKET, Key: key(route) }), { abortSignal: AbortSignal.timeout(800) });
+  const r = await s3().send(new GetObjectCommand({ Bucket: BUCKET, Key: objectKey }), { abortSignal: AbortSignal.timeout(800) });
   if (!Number.isFinite(r.ContentLength) || r.ContentLength > MAX_BYTES || r.ContentLength < 1) {
     if (r.Body && typeof r.Body.destroy === 'function') r.Body.destroy();
     return null;
@@ -76,11 +76,12 @@ async function read(route) {
   const chunks = []; let bytes = 0;
   for await (const chunk of r.Body) {
     const b = Buffer.from(chunk); bytes += b.length;
-    if (bytes > MAX_BYTES) return null;
+    if (bytes > MAX_BYTES) { if (typeof r.Body.destroy === 'function') r.Body.destroy(); return null; }
     chunks.push(b);
   }
-  return decode(route, JSON.parse(Buffer.concat(chunks).toString('utf8')));
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
+async function read(route) { return decode(route, await readObject(key(route))); }
 async function serve(route, req, res, reader = read) {
   if (!enabled() || !matches(route, req)) return false;
   let timer;
@@ -99,9 +100,50 @@ async function serve(route, req, res, reader = read) {
 async function publish(route, body, generatedAt) {
   if (process.env.SEOSA_PUBLIC_CACHE_PUBLISH !== '1') throw new Error('Snapshot publishing is disabled');
   const value = envelope(route, body, generatedAt);
+  await putObject(key(route), value, 15000);
+}
+async function putObject(objectKey, value, timeoutMs = 800) {
   const raw = Buffer.from(JSON.stringify(value));
   if (raw.length > MAX_BYTES) throw new Error('Public snapshot exceeds size limit');
   const { PutObjectCommand } = require('@aws-sdk/client-s3');
-  await s3().send(new PutObjectCommand({ Bucket: BUCKET, Key: key(route), Body: raw, ContentType: 'application/json', CacheControl: 'private, no-store' }), { abortSignal: AbortSignal.timeout(15000) });
+  await s3().send(new PutObjectCommand({ Bucket: BUCKET, Key: objectKey, Body: raw, ContentType: 'application/json', CacheControl: 'private, no-store' }), { abortSignal: AbortSignal.timeout(timeoutMs) });
 }
-module.exports = { ROUTES, REFRESH, day, key, matches, envelope, decode, serve, publish };
+function runtimeWriteEnabled() {
+  return enabled() && process.env.SEOSA_R2_PUBLIC_CACHE_READTHROUGH === '1' &&
+    ['production', 'preview'].includes(process.env.VERCEL_ENV) &&
+    !!process.env.R2_ACCOUNT_ID && !!process.env.R2_ACCESS_KEY_ID &&
+    !!process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET === BUCKET;
+}
+// Fixed-key demand fill. Capture only the existing strict public handler; no user
+// credentials are copied. A failed capture returns to the original live path.
+const inflight = new Map();
+const retryAfter = new Map();
+async function serveOrFill(route, req, res, handler) {
+  if (await serve(route, req, res)) return true;
+  if (!runtimeWriteEnabled() || !matches(route, req) || (retryAfter.get(route) || 0) > Date.now()) return false;
+  let pending = inflight.get(route);
+  if (!pending) {
+    pending = (async () => {
+      const started = Date.now();
+      let code = 200, body;
+      const out = { setHeader() {}, status(n) { code = n; return this; }, json(v) { body = v; return this; }, end() { return this; } };
+      try {
+        await handler({ method: 'GET', headers: {}, query: { ...ROUTES[route].query }, [REFRESH]: true }, out);
+        if (code !== 200) return null;
+        const value = envelope(route, body, started);
+        if (!decode(route, value)) return null;
+        try { await putObject(key(route), value); } catch (_) { retryAfter.set(route, Date.now() + 30000); }
+        return decode(route, value);
+      } catch (_) { return null; }
+    })().finally(() => inflight.delete(route));
+    inflight.set(route, pending);
+  }
+  const hit = await pending;
+  if (!hit || hit.remaining < 1) { retryAfter.set(route, Date.now() + 30000); return false; }
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=' + Math.min(ROUTES[route].ttl, hit.remaining));
+  res.setHeader('X-Seosa-Public-Cache', 'fill');
+  res.json(hit.body);
+  return true;
+}
+module.exports = { ROUTES, REFRESH, day, key, matches, envelope, decode, serve, publish, serveOrFill,
+  enabled, namespace, runtimeWriteEnabled, readObject, putObject };

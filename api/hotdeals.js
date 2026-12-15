@@ -903,7 +903,7 @@ async function loadTodayDropsMemo(limit, opts) {
 module.exports = async function handler(req, res) {
   if (!applyCors(req, res, 'public')) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET만 지원' });
-  if (!guard(req, res, { name: 'hotdeals', limit: 60, windowMs: 60 * 1000 })) return;
+  if (!req[PublicCache.REFRESH] && !guard(req, res, { name: 'hotdeals', limit: 60, windowMs: 60 * 1000 })) return;
 
   const q = req.query || {};
   try {
@@ -963,7 +963,7 @@ module.exports = async function handler(req, res) {
      *   바뀌지 않았으므로 /api/hotdeals, ?id=, view=external 소비자는 그대로다.
      */
     if (String(q.view || '') === 'today-drop') {
-      if (await PublicCache.serve('todayDrop60', req, res)) return;
+      if (await PublicCache.serveOrFill('todayDrop60', req, res, module.exports)) return;
       const drops = req[PublicCache.REFRESH] ? await loadTodayDrops(limit, { strict: true }) : await loadTodayDropsMemo(limit);
       if (req[PublicCache.REFRESH] && drops.partial) throw new Error('Partial snapshot rejected');
       // 원장은 수집기가 도는 주기로만 바뀐다. 기존 목록과 같은 120초를 쓴다.

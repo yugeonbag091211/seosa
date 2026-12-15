@@ -64,6 +64,10 @@ jobs:
           node --check scripts/collect-hotdeals.js
           node scripts/test-public-cache.js
           node scripts/test-public-cache-events.js
+          node --check api/_product-page.js
+          node --check api/history.js
+          node --check api/_public-detail-cache.js
+          node scripts/test-public-detail-cache.js
       - run: npm ci
       - name: npm test
         run: npm test

@@ -30,6 +30,7 @@
 
 const supabase = require('./_supabase');
 const R2History = require('./_r2history');
+const PublicDetailCache = require('./_public-detail-cache');
 const SEO = require('./_seo');
 const { toClientProduct, freshRows, relevantRows, preferLive } = require('./_shop');
 const { safeBuyLink } = require('./_affiliate');
@@ -148,9 +149,9 @@ async function loadProduct(pid, mall) {
  * 좁히는 판정은 _price.sameVendorRows 한 곳에 있다 (폴백 규칙까지 거기 적혀
  * 있다). 이 경로만 다른 규칙을 쓰면 모달과 상품 페이지가 또 갈린다.
  */
-async function loadPoints(pid, mall, vendorItemId) {
+async function loadPoints(pid, mall, vendorItemId, cacheStatus) {
   // 과거 기록은 R2 아카이브, 신규 기록은 DB — _r2history.withArchive 주석 참고(기본값은 DB 만).
-  const { data, error } = await R2History.withArchive(pid, mall, since => {
+  const { data, error, archive } = await R2History.withArchive(pid, mall, since => {
     let q = supabase
       .from('price_history')
       // vendor_item_id 도 받는다 — 옵션 계열을 가르는 데 쓴다.
@@ -160,6 +161,7 @@ async function loadPoints(pid, mall, vendorItemId) {
     return q.order('recorded_date', { ascending: false }).limit(MAX_ROWS);
   });
   if (error) throw new Error(error.message);
+  if (cacheStatus && archive === 'db-only') cacheStatus.complete = false;
   const historyRows = data || [];
   const byDate = new Map();
   /* 의심 관측(확인 전 급변)은 화면 근거에서 뺀다 — _price.acceptedObservations. */
@@ -186,15 +188,16 @@ async function loadPoints(pid, mall, vendorItemId) {
  * /api/alternatives 와 «같은 규칙» 을 쓰게 되므로, 페이지와 API 가 서로
  * 다른 후보를 내놓는 일도 없어진다.
  */
-async function loadSiblings(row, limit) {
+async function loadSiblings(row, limit, cacheStatus) {
   if (!row || !row.keyword) return [];
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('products')
       .select('product_id, mall, keyword, title, lprice, image, link, collected_at')
       .eq('keyword', row.keyword)
       .neq('product_id', row.product_id)
       .limit(40);
+    if (error && cacheStatus) cacheStatus.complete = false;
     const usable = preferLive(freshRows(relevantRows(data || []))).filter(r => r.link);
 
     const R = require('./_radar');
@@ -215,6 +218,7 @@ async function loadSiblings(row, limit) {
      */
     return out;
   } catch (e) {
+    if (cacheStatus) cacheStatus.complete = false;
     return [];
   }
 }
@@ -260,15 +264,15 @@ function isIndexableProduct(row, days) {
  * 페이지·JSON 이 공유하는 뷰 모델. 없으면 null.
  * @returns {{row, product, points, stat, deal, life, price, indexable, today}}
  */
-async function buildView(pid, mall) {
+async function buildView(pid, mall, cacheStatus) {
   const row = await loadProduct(pid, mall);
   if (!row) return null;
 
   // 옵션(vendor_item_id)까지 좁힌다 — loadPoints 주석의 근거 참고.
-  const points = await loadPoints(row.product_id, row.mall, row.vendor_item_id);
+  const points = await loadPoints(row.product_id, row.mall, row.vendor_item_id, cacheStatus);
   // vendorItemId 는 toClientProduct 가 이미 싣는다.
   const product = toClientProduct(row);
-  try { await attachTrust([product]); } catch (e) { /* 신뢰도 없이 그린다 */ }
+  try { await attachTrust([product], cacheStatus ? { onIncomplete: () => { cacheStatus.complete = false; } } : {}); } catch (e) { if (cacheStatus) cacheStatus.complete = false; /* 신뢰도 없이 그린다 */ }
 
   const today = kstToday();
   const stat = statsFrom(points);
@@ -776,16 +780,21 @@ async function productHandler(req, res) {
   const q = req.query || {};
   const pid = cleanPid(q.pid);
   if (!pid) return res.status(400).json({ error: '상품 식별자 없음' });
-  const v = await buildView(pid, String(q.mall || '').trim());
+  const spec = PublicDetailCache.routeSpec('product', req);
+  if (await PublicDetailCache.serve(spec, res)) return;
+  const started = Date.now(), cacheStatus = { complete: true };
+  const v = await buildView(pid, String(q.mall || '').trim(), cacheStatus);
   if (!v) return res.status(404).json({ error: '상품 없음' });
   cachePublic(res, 300);
-  return res.json({
+  const body = {
     product: v.product,
     points: v.points,
     deal: { verdict: v.deal.verdict, label: v.deal.label, reasons: v.deal.reasons.slice(0, 4), cautions: v.deal.cautions.slice(0, 3) },
     indexable: v.indexable,
     canonical: null
-  });
+  };
+  await PublicDetailCache.store(spec, body, started, cacheStatus.complete && v.row.mall === '쿠팡');
+  return res.json(body);
 }
 
 /** HTML — /p/{pid} */
@@ -795,20 +804,25 @@ async function pageHandler(req, res) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   if (!pid) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(render404('')); }
 
-  const v = await buildView(pid, String(q.m || '').trim());
+  const spec = PublicDetailCache.routeSpec('page', req);
+  if (await PublicDetailCache.serve(spec, res)) return;
+  const started = Date.now(), cacheStatus = { complete: true };
+  const v = await buildView(pid, String(q.m || '').trim(), cacheStatus);
   if (!v) {
     // 없는 상품 주소가 캐시에 오래 남으면 나중에 수집돼도 404 가 이어진다. 짧게.
     cachePublic(res, 60);
     return res.status(404).end(render404(pid));
   }
   const [siblings, ctx] = await Promise.all([
-    loadSiblings(v.row),
+    loadSiblings(v.row, undefined, cacheStatus),
     // 실패하면 빈 맥락 — breadcrumb 은 «홈 › 상품», brand 없음 (틀린 값보다 없는 값).
-    require('./_seo-pages').productContext(v.row).catch(() => ({}))
+    require('./_seo-pages').productContext(v.row).catch(() => { cacheStatus.complete = false; return {}; })
   ]);
   if (!v.indexable) res.setHeader('X-Robots-Tag', 'noindex');
   cachePublic(res, PAGE_CACHE_S);
-  return res.status(200).end(renderPage(v, siblings, ctx));
+  const html = renderPage(v, siblings, ctx);
+  await PublicDetailCache.store(spec, { html, indexable: v.indexable }, started, cacheStatus.complete && v.row.mall === '쿠팡' && v.points.length > 0);
+  return res.status(200).end(html);
 }
 
 /**

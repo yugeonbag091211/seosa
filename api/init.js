@@ -207,9 +207,9 @@ function toDropRow(p) {
 module.exports = async function handler(req, res) {
   if (!applyCors(req, res, 'public')) return;
 
-  if (!guard(req, res, { name: 'init', limit: 60, windowMs: 60 * 1000 })) return;
+  if (!req[PublicCache.REFRESH] && !guard(req, res, { name: 'init', limit: 60, windowMs: 60 * 1000 })) return;
 
-  if (await PublicCache.serve('init', req, res)) return;
+  if (await PublicCache.serveOrFill('init', req, res, module.exports)) return;
   try {
     const { data: stats, error: statsError } = await supabase
       .from('search_stats')

@@ -22,6 +22,7 @@ async function main() {
   if (process.env.SEOSA_PUBLIC_CACHE_TARGET === 'production' && process.env.SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION !== '1') throw new Error('Production publishing not approved');
   if (process.env.VERCEL_ENV) throw new Error('Run the publisher only from an explicit CLI or collection job');
   process.env.SEOSA_DB_READONLY = '1';
+  process.env.SEOSA_DB_READONLY_RPC = 'price_history_prior_obs';
   let failed = false;
   for (const route of Object.keys(cache.ROUTES)) {
     try {
