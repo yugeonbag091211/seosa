@@ -42,6 +42,8 @@ concurrency:
 
 jobs:
   collect:
+    outputs:
+      public_cache_refresh: ${{ steps.collect.outputs.public_cache_refresh }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -74,6 +76,7 @@ jobs:
       # GitHub Secret이 없으면 빈 문자열이 전달되고 제휴몰 source만 자동 비활성화된다.
       # 값 자체는 코드/로그에 남기지 않는다.
       - name: Collect verified hot deals
+        id: collect
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           # 어제까지 기록의 하루 캐시 파일 (위 «Restore …» · 아래 «Save …» 와 짝)
@@ -101,3 +104,39 @@ jobs:
           grep -E '"msg":"(grouped|evaluated|expired_ended|upserted|dry_run_no_write|failed)"' /tmp/hotdeals.log \
             | tail -8 >> $GITHUB_STEP_SUMMARY || echo '{"msg":"no log"}' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
+
+  # No new scheduled wakeups. Run only after a meaningful existing collection.
+  refresh-public-cache:
+    needs: collect
+    if: github.ref == 'refs/heads/main' && vars.SEOSA_PUBLIC_CACHE_PUBLISH_ENABLED == '1' && needs.collect.outputs.public_cache_refresh == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: seosa-r2-public-cache-publisher
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Refresh public snapshots (read-only Neon, private R2)
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: seosa-price-history
+          SEOSA_PUBLIC_CACHE_PUBLISH: '1'
+          SEOSA_PUBLIC_CACHE_TARGET: production
+          SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION: '1'
+          SEOSA_DB_READONLY: '1'
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::error::Snapshot publisher credentials missing; live fallback stays available"
+            exit 1
+          fi
+          node scripts/publish-public-cache.js

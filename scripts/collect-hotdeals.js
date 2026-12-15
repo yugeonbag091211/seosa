@@ -686,6 +686,7 @@ async function sweepStale() {
     .lt('last_checked_at', cut)
     .in('lifecycle', ['NEW', 'ACTIVE', 'COOLING']);
   if (error) log('sweep_failed', { error: error.message });
+  return !error;
 }
 
 /**
@@ -733,6 +734,7 @@ async function main() {
 
   const summary = { scanned: 0, evaluated: 0, kept: 0, rejected: 0, noDailyDrop: 0, byStatus: {}, dropReasons: {} };
   let outcome = 'done';
+  let snapshotWrite = null;
   try {
     const products = await loadProducts();
     summary.scanned = products.length;
@@ -920,7 +922,8 @@ async function main() {
         outcome = 'failed';
         process.exitCode = 1;
       }
-      await sweepStale();
+      const swept = await sweepStale();
+      snapshotWrite = { evaluated: true, upserted: w.ok, expired, swept };
     }
   } catch (e) {
     log('failed', { error: e.message });
@@ -929,6 +932,10 @@ async function main() {
   } finally {
     await releaseLock(lock, outcome, summary);
     log('done', { ms: Date.now() - startedAt, outcome });
+    if (snapshotWrite) {
+      const cacheEvents = require('./_public-cache-events');
+      cacheEvents.markRefresh(cacheEvents.hotRefreshEligible({ ...snapshotWrite, outcome, dryRun: DRY }));
+    }
   }
 }
 

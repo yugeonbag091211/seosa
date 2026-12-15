@@ -56,6 +56,14 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
+      - name: Public R2 cache safety (no secrets or network)
+        run: |
+          node --check api/_public-cache.js
+          node --check scripts/publish-public-cache.js
+          node --check scripts/collect-all-prices.js
+          node --check scripts/collect-hotdeals.js
+          node scripts/test-public-cache.js
+          node scripts/test-public-cache-events.js
       - run: npm ci
       - name: npm test
         run: npm test
