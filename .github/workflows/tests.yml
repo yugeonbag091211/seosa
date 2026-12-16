@@ -72,6 +72,9 @@ jobs:
       - run: npm ci
       - name: Public API route regression
         run: |
+          node scripts/test-public-cache-sdk.js
+          node scripts/test-hotdeal-parallel-failure.js
+          node scripts/test-alert-option-identity.js
           node scripts/test-product-page.js
           node scripts/test-price-batch.js
           node scripts/test-hotdeal-api.js

@@ -769,13 +769,17 @@ async function loadTodayDrops(limit, opts) {
   const endCtrl = new AbortController();
   const endTimer = setTimeout(() => endCtrl.abort(), Math.max(0, deadline - Date.now()));
   try {
-    const dealsP = fetchVerifiedDeals(new Date().toISOString(), endCtrl.signal).catch(e => {
-      if (endCtrl.signal.aborted) return [];   // 시간이 모자라면 검증 배지만 못 붙인다
-      throw e;
-    });
+    // Settle the parallel read immediately. If the main ledger query fails
+    // first, a second rejection must not escape as an unhandled rejection.
+    const dealsP = fetchVerifiedDeals(new Date().toISOString(), endCtrl.signal).then(
+      value => ({ value }),
+      error => ({ error, aborted: endCtrl.signal.aborted })
+    );
     const today_ = await fetchTodayRows(dayStart, Math.min(deadline - reserve, t0 + (o.todayBudgetMs || TODAY_BUDGET_MS)));
     const prior = await fetchPriorRows(dayStart, today_.rows, deadline - reserve);
-    const deals = await dealsP;
+    const verified = await dealsP;
+    if (verified.error && !verified.aborted) throw verified.error;
+    const deals = verified.value || [];
 
     /*
      * 옵션 열이 빈 행은 link 로 옵션 키를 만든다 (LEDGER_SCAN_COLS 주석). 그 link 를 못 읽으면
