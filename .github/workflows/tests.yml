@@ -68,6 +68,7 @@ jobs:
           node --check api/history.js
           node --check api/_public-detail-cache.js
           node scripts/test-public-detail-cache.js
+          node scripts/test-public-cache-io.js
       - run: npm ci
       - name: Public API route regression
         run: |

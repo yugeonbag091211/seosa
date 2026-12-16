@@ -3,6 +3,13 @@
 const BUCKET = 'seosa-price-history';
 const MAX_BYTES = 2 * 1024 * 1024;
 const REFRESH = Symbol('public snapshot refresh');
+const CAPTURE = Symbol('public live response capture');
+function internal(req) { return !!(req[REFRESH] || req[CAPTURE]); }
+function incomplete(req, error, message) {
+  if (!error) return;
+  if (req[CAPTURE]) req[CAPTURE].complete = false;
+  if (req[REFRESH]) throw new Error(message || 'Incomplete public snapshot');
+}
 const ROUTES = Object.freeze({
   init: { ttl: 300, query: {} },
   todayDrop60: { ttl: 120, query: { view: 'today-drop', limit: '60' } }
@@ -25,7 +32,7 @@ function ttl(route) {
   return Number.isInteger(n) && n > 0 ? Math.min(n, 1800) : ROUTES[route].ttl;
 }
 function matches(route, req) {
-  if (!Object.hasOwn(ROUTES, route) || !req || req.method !== 'GET' || req[REFRESH]) return false;
+  if (!Object.hasOwn(ROUTES, route) || !req || req.method !== 'GET' || internal(req)) return false;
   const headers = req.headers || {};
   if (Object.keys(headers).some(k => /^(authorization|cookie)$/i.test(k) && headers[k])) return false;
   const q = req.query || {}, expected = ROUTES[route].query;
@@ -132,11 +139,11 @@ async function putObject(objectKey, value, timeoutMs = 800) {
 function runtimeWriteEnabled() {
   return enabled() && process.env.SEOSA_R2_PUBLIC_CACHE_READTHROUGH === '1' &&
     ['production', 'preview'].includes(process.env.VERCEL_ENV) &&
-    !!process.env.R2_ACCOUNT_ID && !!process.env.R2_ACCESS_KEY_ID &&
+    /^[0-9a-f]{32}$/i.test(process.env.R2_ACCOUNT_ID || '') && !!process.env.R2_ACCESS_KEY_ID &&
     !!process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET === BUCKET;
 }
-// Fixed-key demand fill. Capture only the existing strict public handler; no user
-// credentials are copied. A failed capture returns to the original live path.
+// Capture the ordinary live response exactly once. Incomplete results are returned
+// unchanged but never published. The stricter REFRESH mode is reserved for jobs.
 const inflight = new Map();
 const retryAfter = new Map();
 async function serveOrFill(route, req, res, handler) {
@@ -146,25 +153,42 @@ async function serveOrFill(route, req, res, handler) {
   if (!pending) {
     pending = (async () => {
       const started = Date.now();
-      let code = 200, body;
-      const out = { setHeader() {}, status(n) { code = n; return this; }, json(v) { body = v; return this; }, end() { return this; } };
+      const mark = { complete: true };
+      let code = 200, body, sent = false, cacheControl;
+      const out = {
+        setHeader(k, v) { if (String(k).toLowerCase() === 'cache-control') cacheControl = v; },
+        status(n) { code = n; return this; },
+        json(v) { body = v; sent = true; return this; },
+        end() { return this; }
+      };
       try {
-        await handler({ method: 'GET', headers: {}, query: { ...ROUTES[route].query }, [REFRESH]: true }, out);
-        if (code !== 200) return null;
-        const value = envelope(route, body, started);
-        if (!decode(route, value)) return null;
-        try { await putObject(key(route), value); } catch (_) { retryAfter.set(route, Date.now() + 30000); }
-        return decode(route, value);
+        await handler({ method: 'GET', headers: {}, query: { ...ROUTES[route].query }, [CAPTURE]: mark }, out);
       } catch (_) { return null; }
+      if (!sent) return null;
+      const result = { code, body, cacheControl, cached: false };
+      if (code !== 200 || !mark.complete) return result;
+      try {
+        const value = envelope(route, body, started);
+        if (!decode(route, value)) return result;
+        const written = await putObject(key(route), value);
+        const hit = decode(route, value);
+        if (written && hit && hit.remaining > 0) {
+          result.cached = true;
+          result.cacheControl = 'public, max-age=0, s-maxage=' + Math.min(ROUTES[route].ttl, hit.remaining);
+        }
+      } catch (_) {
+        retryAfter.set(route, Date.now() + 30000);
+      }
+      return result;
     })().finally(() => inflight.delete(route));
     inflight.set(route, pending);
   }
-  const hit = await pending;
-  if (!hit || hit.remaining < 1) { retryAfter.set(route, Date.now() + 30000); return false; }
-  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=' + Math.min(ROUTES[route].ttl, hit.remaining));
-  res.setHeader('X-Seosa-Public-Cache', 'fill');
-  res.json(hit.body);
+  const result = await pending;
+  if (!result) { retryAfter.set(route, Date.now() + 30000); return false; }
+  if (result.cacheControl) res.setHeader('Cache-Control', result.cacheControl);
+  if (result.cached) res.setHeader('X-Seosa-Public-Cache', 'fill');
+  res.status(result.code).json(result.body);
   return true;
 }
-module.exports = { ROUTES, REFRESH, day, key, matches, envelope, decode, serve, publish, serveOrFill,
+module.exports = { ROUTES, REFRESH, CAPTURE, internal, incomplete, day, key, matches, envelope, decode, serve, publish, serveOrFill,
   enabled, namespace, runtimeWriteEnabled, readObject, putObject, writeCondition };

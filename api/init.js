@@ -72,7 +72,7 @@ const KEYWORD_PROBE_ROWS = 100;
  * 판단 근거를 못 얻으면(조회 실패·전멸) 기존대로 전부 내보낸다. 근거 없이
  * 내비게이션을 지우지는 않는다.
  */
-async function chipKeywords(keywords, activeKeyword, strict = false) {
+async function chipKeywords(keywords, activeKeyword, strict = false, onIncomplete) {
   if (!keywords.length) return keywords;
 
   // 상품 카드를 그리는 게 아니라 "살아 있는 키워드"만 세면 되므로 필요한 컬럼만 받는다.
@@ -84,6 +84,7 @@ async function chipKeywords(keywords, activeKeyword, strict = false) {
     .limit(keywords.length * KEYWORD_PROBE_ROWS);
 
   if (error) {
+    if (onIncomplete) onIncomplete();
     if (strict) throw new Error('Snapshot chip query failed');
     console.warn(`[init] 칩 키워드 신선도 조회 실패(전체 노출): ${error.message}`);
     return keywords;
@@ -127,7 +128,7 @@ async function chipKeywords(keywords, activeKeyword, strict = false) {
  *
  * 판단 근거를 못 얻으면 원래대로 전부 내보낸다. 근거 없이 지우지 않는다.
  */
-async function popularChips(stats, strict = false) {
+async function popularChips(stats, strict = false, onIncomplete) {
   /*
    * 형태부터 거른다 — 아래 "실적" 검사보다 먼저.
    *
@@ -154,6 +155,7 @@ async function popularChips(stats, strict = false) {
     .limit(keywords.length * KEYWORD_PROBE_ROWS);
 
   if (error) {
+    if (onIncomplete) onIncomplete();
     if (strict) throw new Error('Snapshot popular query failed');
     console.warn(`[init] 인기 검색어 실적 조회 실패(전체 노출): ${error.message}`);
     return rows;
@@ -207,9 +209,10 @@ function toDropRow(p) {
 module.exports = async function handler(req, res) {
   if (!applyCors(req, res, 'public')) return;
 
-  if (!req[PublicCache.REFRESH] && !guard(req, res, { name: 'init', limit: 60, windowMs: 60 * 1000 })) return;
+  if (!PublicCache.internal(req) && !guard(req, res, { name: 'init', limit: 60, windowMs: 60 * 1000 })) return;
 
   if (await PublicCache.serveOrFill('init', req, res, module.exports)) return;
+  const onIncomplete = () => PublicCache.incomplete(req, true);
   try {
     const { data: stats, error: statsError } = await supabase
       .from('search_stats')
@@ -217,7 +220,7 @@ module.exports = async function handler(req, res) {
       .order('count', { ascending: false })
       .limit(10);
 
-    if (req[PublicCache.REFRESH] && statsError) throw new Error('Snapshot stats query failed');
+    PublicCache.incomplete(req, statsError, 'Snapshot stats query failed');
     const month = kstMonth();
     const { data: monthly, error: monthlyError } = await supabase
       .from('monthly_curation')
@@ -225,7 +228,7 @@ module.exports = async function handler(req, res) {
       .eq('month', month)
       .maybeSingle();
 
-    if (req[PublicCache.REFRESH] && monthlyError) throw new Error('Snapshot monthly query failed');
+    PublicCache.incomplete(req, monthlyError, 'Snapshot monthly query failed');
     // 정렬을 뷰에 맡기지 않는다. order 없이 limit 을 걸면 어떤 8행이 올지
     // 보장되지 않아서 "오늘의 가격 하락 TOP"이 TOP 이 아니게 된다.
     /*
@@ -258,7 +261,7 @@ module.exports = async function handler(req, res) {
       .order('drop_pct', { ascending: false })
       .limit(DROP_FETCH);
     if (dropErr) {
-      if (req[PublicCache.REFRESH]) throw new Error('Snapshot drop query failed');
+      PublicCache.incomplete(req, dropErr, 'Snapshot drop query failed');
       const info = DbError.classifyDbError(dropErr);
       console.warn(`[init] 시세판 조회 실패 [${info.kind}] — 섹션을 비우고 진행합니다`
         + `${info.transient ? ' (일시 장애: 데이터가 없는 것이 아니다)' : ''}: ${dropErr.message}`);
@@ -274,7 +277,7 @@ module.exports = async function handler(req, res) {
         .in('keyword', monthKeywords)
         .limit(200);
 
-      if (req[PublicCache.REFRESH] && monthProductsError) throw new Error('Snapshot month products query failed');
+      PublicCache.incomplete(req, monthProductsError, 'Snapshot month products query failed');
       monthly.products = roundRobin(preferLive(freshRows(relevantRows(monthProducts))), monthKeywords, SECTION_SIZE)
         .map(toClientProduct);
     } else if (monthly) {
@@ -298,7 +301,7 @@ module.exports = async function handler(req, res) {
      *   큐레이션으로 보충한다 (api/_picks.js). popularChips 가 형태·실적을
      *   이미 걸렀으므로 여기 오는 키워드는 전부 상품이 있는 말이다.
      */
-    const popularRows = await popularChips(stats, !!req[PublicCache.REFRESH]);
+    const popularRows = await popularChips(stats, !!req[PublicCache.REFRESH], onIncomplete);
     const picks = demandPicks(popularRows, TODAY_PICKS);
 
     let recKeyword = picks[Math.floor(Math.random() * picks.length)];
@@ -313,7 +316,7 @@ module.exports = async function handler(req, res) {
         .eq('keyword', recKeyword)
         .limit(100);
 
-      if (req[PublicCache.REFRESH] && recError) throw new Error('Snapshot recommendation query failed');
+      PublicCache.incomplete(req, recError, 'Snapshot recommendation query failed');
       recProducts = preferLive(freshRows(relevantRows(rows))).slice(0, SECTION_SIZE);
       if (recProducts.length) break;
 
@@ -373,13 +376,13 @@ module.exports = async function handler(req, res) {
           mall: r.mall || '',
           // 새 파싱을 만들지 않는다 — 컬럼이 없으면 link 에서 뽑는 공식 helper.
           vendorItemId: vendorIdOf(r)
-        })), { strict: !!req[PublicCache.REFRESH] });
+        })), { strict: !!req[PublicCache.REFRESH], onIncomplete });
         fresh = drops.filter(r => {
           const points = hist.get(`${r.product_id}|${r.mall || ''}`) || [];
           return todayDropConfirmed(r, sameVendorRows(points, vendorIdOf(r)), today);
         });
       } catch (e) {
-        if (req[PublicCache.REFRESH]) throw e;
+        PublicCache.incomplete(req, e, 'Snapshot drop history query failed');
         console.warn(`[init] 시세판 최신성 확인 실패(기존대로 노출): ${e.message}`);
         fresh = drops;
       }
@@ -428,7 +431,7 @@ module.exports = async function handler(req, res) {
     }
 
     // 칩 목록과 셀렉션 루프가 같은 기준(freshRows)을 쓰도록 맞춘다.
-    const dailyKeywords = await chipKeywords(picks, recKeyword, !!req[PublicCache.REFRESH]);
+    const dailyKeywords = await chipKeywords(picks, recKeyword, !!req[PublicCache.REFRESH], onIncomplete);
 
     const dailyProducts = recProducts.map(toClientProduct);
 
@@ -442,7 +445,7 @@ module.exports = async function handler(req, res) {
       ...dailyProducts,
       ...((monthly && monthly.products) || []),
       ...dropRows
-    ], { strict: !!req[PublicCache.REFRESH] });
+    ], { strict: !!req[PublicCache.REFRESH], onIncomplete });
 
     // 방문자마다 같은 쿼리가 네 번 나간다. 개인화된 값이 없으므로 Edge 에 잠깐 세워둔다.
     cachePublic(res, 300);
