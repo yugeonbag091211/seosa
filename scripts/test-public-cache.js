@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 const cache = require('../api/_public-cache');
 async function run() {
   delete process.env.SEOSA_PUBLIC_CACHE_MAX_AGE_SECONDS;
+  assert.deepEqual(cache.writeCondition(null, 100), { IfNoneMatch: '*' });
+  assert.deepEqual(cache.writeCondition({ ETag: '"old"', Metadata: {'generated-at':'90'} }, 100), { IfMatch: '"old"' });
+  assert.equal(cache.writeCondition({ ETag: '"new"', Metadata: {'generated-at':'110'} }, 100), null);
+  assert.equal(cache.writeCondition({},100), null);
   const now = Date.parse('2026-12-16T01:00:00Z');
   const home = { popular: [], priceDrop: [], daily: { products: [{ title: 'test' }] } };
   const drop = { view: 'today-drop', items: [], total: 0, nextCursor: null, stats: { kstDate: cache.day(now), todayPartial: false } };

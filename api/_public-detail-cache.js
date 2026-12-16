@@ -66,8 +66,9 @@ function decode(s, e, now = Date.now(), rev = revision()) {
 function routeSpec(route, req) { return C.enabled() && revision() ? spec(route, req) : null; }
 async function serve(s, res, reader = C.readObject) {
   if (!s) return false;
+  let timer;
   try {
-    const e = await reader(s.key);
+    const e = await Promise.race([reader(s.key), new Promise(resolve => { timer = setTimeout(() => resolve(null), 900); })]);
     const hit = decode(s,e);
     if (!hit || hit.remaining < 1) return false;
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=' + hit.remaining);
@@ -78,12 +79,12 @@ async function serve(s, res, reader = C.readObject) {
       res.status(200).end(hit.body.html);
     } else res.json(hit.body);
     return true;
-  } catch (_) { return false; }
+  } catch (_) { return false; } finally { clearTimeout(timer); }
 }
 async function store(s, body, started, eligible, writer = C.putObject) {
   if (!s || !eligible || !C.runtimeWriteEnabled()) return false;
   const e = encode(s,body,started);
   if (!e || !decode(s,e)) return false;
-  try { await writer(s.key,e); return true; } catch (_) { return false; }
+  try { return (await writer(s.key,e)) === true; } catch (_) { return false; }
 }
 module.exports = { spec, routeSpec, encode, decode, serve, store, pointsValid };

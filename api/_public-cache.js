@@ -100,13 +100,34 @@ async function serve(route, req, res, reader = read) {
 async function publish(route, body, generatedAt) {
   if (process.env.SEOSA_PUBLIC_CACHE_PUBLISH !== '1') throw new Error('Snapshot publishing is disabled');
   const value = envelope(route, body, generatedAt);
-  await putObject(key(route), value, 15000);
+  return putObject(key(route), value, 15000);
+}
+// Conditional writes prevent an older overlapping collector/request from
+// replacing a newer snapshot. Never write any archive key.
+function writeCondition(head, generatedAt) {
+  if (!head) return { IfNoneMatch: '*' };
+  const old = Number(head.Metadata && head.Metadata['generated-at']);
+  if (Number.isFinite(old) && old >= generatedAt) return null;
+  return typeof head.ETag === 'string' && head.ETag ? { IfMatch: head.ETag } : null;
 }
 async function putObject(objectKey, value, timeoutMs = 800) {
+  if (!/^public-cache\/v[12]\/(?:production|preview)\/(?:init\.json|todayDrop60\.json|(?:history|product|page)\/[a-f0-9]{64}\.json)$/.test(objectKey)) throw new Error('Invalid public snapshot key');
+  if (!Number.isSafeInteger(value.generatedAt)) throw new Error('Invalid snapshot time');
   const raw = Buffer.from(JSON.stringify(value));
   if (raw.length > MAX_BYTES) throw new Error('Public snapshot exceeds size limit');
-  const { PutObjectCommand } = require('@aws-sdk/client-s3');
-  await s3().send(new PutObjectCommand({ Bucket: BUCKET, Key: objectKey, Body: raw, ContentType: 'application/json', CacheControl: 'private, no-store' }), { abortSignal: AbortSignal.timeout(timeoutMs) });
+  const { HeadObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
+  const opts = { abortSignal: AbortSignal.timeout(timeoutMs) };
+  const location = { Bucket: BUCKET, Key: objectKey };
+  let head;
+  try { head = await s3().send(new HeadObjectCommand(location), opts); }
+  catch (e) { if (e.$metadata?.httpStatusCode !== 404 && e.name !== 'NotFound' && e.name !== 'NoSuchKey') throw e; }
+  const condition = writeCondition(head, value.generatedAt);
+  if (!condition) return false;
+  try {
+    await s3().send(new PutObjectCommand({ ...location, ...condition, Body: raw, ContentType: 'application/json',
+      CacheControl: 'private, no-store', Metadata: { 'generated-at': String(value.generatedAt) } }), opts);
+    return true;
+  } catch (e) { if (e.$metadata?.httpStatusCode === 412 || e.name === 'PreconditionFailed') return false; throw e; }
 }
 function runtimeWriteEnabled() {
   return enabled() && process.env.SEOSA_R2_PUBLIC_CACHE_READTHROUGH === '1' &&
@@ -146,4 +167,4 @@ async function serveOrFill(route, req, res, handler) {
   return true;
 }
 module.exports = { ROUTES, REFRESH, day, key, matches, envelope, decode, serve, publish, serveOrFill,
-  enabled, namespace, runtimeWriteEnabled, readObject, putObject };
+  enabled, namespace, runtimeWriteEnabled, readObject, putObject, writeCondition };

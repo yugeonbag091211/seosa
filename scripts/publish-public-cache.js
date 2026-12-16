@@ -27,8 +27,8 @@ async function main() {
   for (const route of Object.keys(cache.ROUTES)) {
     try {
       const { body, generatedAt } = await capture(route);
-      await cache.publish(route, body, generatedAt);
-      console.log('Published public snapshot:', route);
+      const written = await cache.publish(route, body, generatedAt);
+      console.log(written ? 'Published public snapshot:' : 'Snapshot superseded:', route);
     } catch (_) {
       failed = true;
       console.warn('Public snapshot not refreshed:', route);

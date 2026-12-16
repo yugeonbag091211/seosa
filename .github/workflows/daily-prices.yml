@@ -104,8 +104,6 @@ on:
 
 jobs:
   collect:
-    outputs:
-      public_cache_refresh: ${{ steps.collect.outputs.public_cache_refresh }}
     runs-on: ubuntu-latest
     # actions: write 는 마지막 단계(이어 붙이기)가 workflow_dispatch 를 만들 때만 쓴다.
     # GITHUB_TOKEN 이 만든 이벤트는 새 실행을 만들지 않지만 workflow_dispatch 는 예외다.
@@ -226,6 +224,30 @@ jobs:
           RESEND_FROM: ${{ secrets.RESEND_FROM }}
         run: node scripts/check-alerts.js
 
+
+      # Same runner, immediately after collection/alerts: do not create a separate
+      # delayed runner that could wake Neon again just to generate a cache.
+      - name: Refresh public snapshots (read-only Neon, private R2)
+        if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SEOSA_PUBLIC_CACHE_PUBLISH_ENABLED == '1' && steps.collect.outcome == 'success' && steps.collect.outputs.public_cache_refresh == '1'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: seosa-price-history
+          SEOSA_PUBLIC_CACHE_PUBLISH: '1'
+          SEOSA_PUBLIC_CACHE_TARGET: production
+          SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION: '1'
+          SEOSA_DB_READONLY: '1'
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::warning::Snapshot publisher credentials missing; live fallback stays available"
+            exit 1
+          fi
+          node scripts/publish-public-cache.js
+
       - name: Coverage summary
         if: always()
         run: |
@@ -266,39 +288,3 @@ jobs:
           fi
           gh workflow run daily-prices.yml --ref main -f chain=$((CHAIN + 1))
           echo "다음 실행을 만들었습니다 (chain=$((CHAIN + 1)))"
-
-  # No new scheduled wakeups. Run only after a meaningful existing collection.
-  refresh-public-cache:
-    needs: collect
-    if: github.ref == 'refs/heads/main' && vars.SEOSA_PUBLIC_CACHE_PUBLISH_ENABLED == '1' && needs.collect.outputs.public_cache_refresh == '1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    concurrency:
-      group: seosa-r2-public-cache-publisher
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci --omit=dev
-      - name: Refresh public snapshots (read-only Neon, private R2)
-        env:
-          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: seosa-price-history
-          SEOSA_PUBLIC_CACHE_PUBLISH: '1'
-          SEOSA_PUBLIC_CACHE_TARGET: production
-          SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION: '1'
-          SEOSA_DB_READONLY: '1'
-        run: |
-          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$NEON_DATABASE_URL" ]; then
-            echo "::error::Snapshot publisher credentials missing; live fallback stays available"
-            exit 1
-          fi
-          node scripts/publish-public-cache.js

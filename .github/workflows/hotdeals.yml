@@ -42,8 +42,6 @@ concurrency:
 
 jobs:
   collect:
-    outputs:
-      public_cache_refresh: ${{ steps.collect.outputs.public_cache_refresh }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -96,34 +94,13 @@ jobs:
           path: .day-cache/hotdeal-history.json.gz
           key: hotdeal-history-v1-${{ steps.kst.outputs.date }}
 
-      - name: Summary
-        if: always()
-        run: |
-          echo "## SEOSA HOT" >> $GITHUB_STEP_SUMMARY
-          echo '```json' >> $GITHUB_STEP_SUMMARY
-          grep -E '"msg":"(grouped|evaluated|expired_ended|upserted|dry_run_no_write|failed)"' /tmp/hotdeals.log \
-            | tail -8 >> $GITHUB_STEP_SUMMARY || echo '{"msg":"no log"}' >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
 
-  # No new scheduled wakeups. Run only after a meaningful existing collection.
-  refresh-public-cache:
-    needs: collect
-    if: github.ref == 'refs/heads/main' && vars.SEOSA_PUBLIC_CACHE_PUBLISH_ENABLED == '1' && needs.collect.outputs.public_cache_refresh == '1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    concurrency:
-      group: seosa-r2-public-cache-publisher
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci --omit=dev
+      # Same runner, immediately after collection/alerts: do not create a separate
+      # delayed runner that could wake Neon again just to generate a cache.
       - name: Refresh public snapshots (read-only Neon, private R2)
+        if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SEOSA_PUBLIC_CACHE_PUBLISH_ENABLED == '1' && steps.collect.outcome == 'success' && steps.collect.outputs.public_cache_refresh == '1'
+        continue-on-error: true
+        timeout-minutes: 3
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -136,7 +113,16 @@ jobs:
           SEOSA_DB_READONLY: '1'
         run: |
           if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$NEON_DATABASE_URL" ]; then
-            echo "::error::Snapshot publisher credentials missing; live fallback stays available"
+            echo "::warning::Snapshot publisher credentials missing; live fallback stays available"
             exit 1
           fi
           node scripts/publish-public-cache.js
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## SEOSA HOT" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY
+          grep -E '"msg":"(grouped|evaluated|expired_ended|upserted|dry_run_no_write|failed)"' /tmp/hotdeals.log \
+            | tail -8 >> $GITHUB_STEP_SUMMARY || echo '{"msg":"no log"}' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY

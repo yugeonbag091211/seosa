@@ -69,6 +69,14 @@ jobs:
           node --check api/_public-detail-cache.js
           node scripts/test-public-detail-cache.js
       - run: npm ci
+      - name: Public API route regression
+        run: |
+          node scripts/test-product-page.js
+          node scripts/test-price-batch.js
+          node scripts/test-hotdeal-api.js
+          node scripts/test-today-drop.js
+          node scripts/test-affiliate-integrity.js
+          node scripts/test-db-readonly.js
       - name: npm test
         run: npm test
       - name: Alert option identity safety
