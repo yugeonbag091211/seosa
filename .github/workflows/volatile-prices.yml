@@ -147,6 +147,30 @@ jobs:
           RESEND_FROM: ${{ secrets.RESEND_FROM }}
         run: node scripts/check-alerts.js
 
+
+      # Same runner, immediately after collection/alerts: do not create a separate
+      # delayed runner that could wake Neon again just to generate a cache.
+      - name: Refresh public snapshots (read-only Neon, private R2)
+        if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SEOSA_PUBLIC_CACHE_PUBLISH_ENABLED == '1' && steps.recheck.outcome == 'success' && steps.recheck.outputs.status == 'COMPLETED' && steps.recheck.outputs.saved > 0
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: seosa-price-history
+          SEOSA_PUBLIC_CACHE_PUBLISH: '1'
+          SEOSA_PUBLIC_CACHE_TARGET: production
+          SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION: '1'
+          SEOSA_DB_READONLY: '1'
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::warning::Snapshot publisher credentials missing; live fallback stays available"
+            exit 1
+          fi
+          node scripts/publish-public-cache.js
+
       # ★ «수집 0건 + SUCCESS» 를 더는 만들지 않는다. 실제 상태를 Summary 맨
       #   위에 쓰고, MISSED 는 ::error:: 로 띄운다(스크립트가 종료코드 1).
       - name: Summary

@@ -5109,13 +5109,15 @@ async function runLocked(state, lockToken) {
       }
     }
   };
+  let snapshotStateSaved = false;
   if (writer) {
     const ok = await writer.finalize(finalState);
+    snapshotStateSaved = ok === true;
     console.log(`[체크포인트] 중간 저장 ${writer.stats.writes}회(= 잠금 연장 heartbeat) / 실패 ${writer.stats.failures}회`
       + ` / 최종 저장 ${ok ? '완료' : '못 함'} / 잠금 상실 ${writer.stats.lost ? 'YES' : 'no'}`);
     if (writer.stats.lost) process.exitCode = 1;
   } else {
-    await saveState(finalState);
+    snapshotStateSaved = await saveState(finalState);
   }
 
   // ── 수집 결과 이메일 발송 (실패해도 수집 결과에 영향 없음, 여기서 절대 throw 하지 않는다) ──
@@ -5270,6 +5272,15 @@ async function runLocked(state, lockToken) {
     process.exitCode = 1;
     return;
   }
+
+  // Only actual successful writes may request a public snapshot. No-op/locked
+  // runs keep the existing collection and alert behavior without a new DB query.
+  const cacheEvents = require('./_public-cache-events');
+  cacheEvents.markRefresh(cacheEvents.dailyRefreshEligible({
+    recorded: report.recorded, saved: report.saved, stateSaved: snapshotStateSaved,
+    lockLost: !!(writer && writer.stats.lost), seedOnly: SEED_ONLY,
+    violations, exitCode: process.exitCode, blocked: coupangBlocked
+  }));
 
   // 경고도 메일 헤드라인과 같은 지표를 쓴다 — 로그와 메일이 다른 말을 하면 안 된다.
   const rate = productSuccessRate(report);

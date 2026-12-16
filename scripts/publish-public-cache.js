@@ -22,11 +22,19 @@ async function main() {
   if (process.env.SEOSA_PUBLIC_CACHE_TARGET === 'production' && process.env.SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION !== '1') throw new Error('Production publishing not approved');
   if (process.env.VERCEL_ENV) throw new Error('Run the publisher only from an explicit CLI or collection job');
   process.env.SEOSA_DB_READONLY = '1';
+  process.env.SEOSA_DB_READONLY_RPC = 'price_history_prior_obs';
+  let failed = false;
   for (const route of Object.keys(cache.ROUTES)) {
-    const { body, generatedAt } = await capture(route);
-    await cache.publish(route, body, generatedAt);
-    console.log('Published public snapshot:', route);
+    try {
+      const { body, generatedAt } = await capture(route);
+      const written = await cache.publish(route, body, generatedAt);
+      console.log(written ? 'Published public snapshot:' : 'Snapshot superseded:', route);
+    } catch (_) {
+      failed = true;
+      console.warn('Public snapshot not refreshed:', route);
+    }
   }
+  if (failed) throw new Error('One or more public snapshots failed');
 }
 if (require.main === module) main().catch(() => { console.error('Public snapshot refresh failed; live fallback remains available.'); process.exitCode = 1; });
 module.exports = { capture, main };

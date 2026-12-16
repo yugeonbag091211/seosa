@@ -56,7 +56,31 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
+      - name: Public R2 cache safety (no secrets or network)
+        run: |
+          node --check api/_public-cache.js
+          node --check scripts/publish-public-cache.js
+          node --check scripts/collect-all-prices.js
+          node --check scripts/collect-hotdeals.js
+          node scripts/test-public-cache.js
+          node scripts/test-public-cache-events.js
+          node --check api/_product-page.js
+          node --check api/history.js
+          node --check api/_public-detail-cache.js
+          node scripts/test-public-detail-cache.js
+          node scripts/test-public-cache-io.js
       - run: npm ci
+      - name: Public API route regression
+        run: |
+          node scripts/test-public-cache-sdk.js
+          node scripts/test-hotdeal-parallel-failure.js
+          node scripts/test-alert-option-identity.js
+          node scripts/test-product-page.js
+          node scripts/test-price-batch.js
+          node scripts/test-hotdeal-api.js
+          node scripts/test-today-drop.js
+          node scripts/test-affiliate-integrity.js
+          node scripts/test-db-readonly.js
       - name: npm test
         run: npm test
       - name: Alert option identity safety

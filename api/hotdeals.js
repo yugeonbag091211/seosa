@@ -769,13 +769,17 @@ async function loadTodayDrops(limit, opts) {
   const endCtrl = new AbortController();
   const endTimer = setTimeout(() => endCtrl.abort(), Math.max(0, deadline - Date.now()));
   try {
-    const dealsP = fetchVerifiedDeals(new Date().toISOString(), endCtrl.signal).catch(e => {
-      if (endCtrl.signal.aborted) return [];   // 시간이 모자라면 검증 배지만 못 붙인다
-      throw e;
-    });
+    // Settle the parallel read immediately. If the main ledger query fails
+    // first, a second rejection must not escape as an unhandled rejection.
+    const dealsP = fetchVerifiedDeals(new Date().toISOString(), endCtrl.signal).then(
+      value => ({ value }),
+      error => ({ error, aborted: endCtrl.signal.aborted })
+    );
     const today_ = await fetchTodayRows(dayStart, Math.min(deadline - reserve, t0 + (o.todayBudgetMs || TODAY_BUDGET_MS)));
     const prior = await fetchPriorRows(dayStart, today_.rows, deadline - reserve);
-    const deals = await dealsP;
+    const verified = await dealsP;
+    if (verified.error && !verified.aborted) throw verified.error;
+    const deals = verified.value || [];
 
     /*
      * 옵션 열이 빈 행은 link 로 옵션 키를 만든다 (LEDGER_SCAN_COLS 주석). 그 link 를 못 읽으면
@@ -809,6 +813,7 @@ async function loadTodayDrops(limit, opts) {
     return {
       items,
       total: merged.length,
+      snapshotComplete: !endCtrl.signal.aborted && !optionLinkFailed && cardText !== -1 && !prior.capped,
       partial: !!(today_.partial || prior.timedOut || prior.aborted || prior.skipped || prior.errors),
       stats: {
         kstDate: today,
@@ -903,7 +908,7 @@ async function loadTodayDropsMemo(limit, opts) {
 module.exports = async function handler(req, res) {
   if (!applyCors(req, res, 'public')) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET만 지원' });
-  if (!guard(req, res, { name: 'hotdeals', limit: 60, windowMs: 60 * 1000 })) return;
+  if (!PublicCache.internal(req) && !guard(req, res, { name: 'hotdeals', limit: 60, windowMs: 60 * 1000 })) return;
 
   const q = req.query || {};
   try {
@@ -963,9 +968,12 @@ module.exports = async function handler(req, res) {
      *   바뀌지 않았으므로 /api/hotdeals, ?id=, view=external 소비자는 그대로다.
      */
     if (String(q.view || '') === 'today-drop') {
-      if (await PublicCache.serve('todayDrop60', req, res)) return;
+      if (await PublicCache.serveOrFill('todayDrop60', req, res, module.exports)) return;
       const drops = req[PublicCache.REFRESH] ? await loadTodayDrops(limit, { strict: true }) : await loadTodayDropsMemo(limit);
       if (req[PublicCache.REFRESH] && drops.partial) throw new Error('Partial snapshot rejected');
+      if (req[PublicCache.CAPTURE] && (drops.partial || !drops.snapshotComplete || (drops.stats.memo && drops.stats.memo !== 'miss'))) {
+        PublicCache.incomplete(req, true);
+      }
       // 원장은 수집기가 도는 주기로만 바뀐다. 기존 목록과 같은 120초를 쓴다.
       // 시간 상한에 걸려 일부만 읽은 응답은 짧게 — 다음 요청이 온전한 목록을 다시 만든다.
       cachePublic(res, drops.partial ? 30 : 120);

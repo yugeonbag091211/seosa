@@ -74,6 +74,7 @@ jobs:
       # GitHub Secret이 없으면 빈 문자열이 전달되고 제휴몰 source만 자동 비활성화된다.
       # 값 자체는 코드/로그에 남기지 않는다.
       - name: Collect verified hot deals
+        id: collect
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           # 어제까지 기록의 하루 캐시 파일 (위 «Restore …» · 아래 «Save …» 와 짝)
@@ -92,6 +93,30 @@ jobs:
         with:
           path: .day-cache/hotdeal-history.json.gz
           key: hotdeal-history-v1-${{ steps.kst.outputs.date }}
+
+
+      # Same runner, immediately after collection/alerts: do not create a separate
+      # delayed runner that could wake Neon again just to generate a cache.
+      - name: Refresh public snapshots (read-only Neon, private R2)
+        if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SEOSA_PUBLIC_CACHE_PUBLISH_ENABLED == '1' && steps.collect.outcome == 'success' && steps.collect.outputs.public_cache_refresh == '1'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: seosa-price-history
+          SEOSA_PUBLIC_CACHE_PUBLISH: '1'
+          SEOSA_PUBLIC_CACHE_TARGET: production
+          SEOSA_PUBLIC_CACHE_ALLOW_PRODUCTION: '1'
+          SEOSA_DB_READONLY: '1'
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::warning::Snapshot publisher credentials missing; live fallback stays available"
+            exit 1
+          fi
+          node scripts/publish-public-cache.js
 
       - name: Summary
         if: always()

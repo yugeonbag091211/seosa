@@ -3,6 +3,7 @@ const { applyCors, cachePublic, readStringList } = require('./_http');
 const { guard } = require('./_ratelimit');
 const { observedKstDate, sameVendorRows, acceptedObservations } = require('./_price');
 const R2History = require('./_r2history');
+const PublicDetailCache = require('./_public-detail-cache');
 
 /*
  * 차트의 가로축 날짜는 KST 달력으로 찍는다.
@@ -142,6 +143,10 @@ async function singleHandler(req, res) {
 
   if (!title && !productId) return res.status(400).json({ error: '상품명 없음' });
 
+  const spec = PublicDetailCache.routeSpec('history', req);
+  if (await PublicDetailCache.serve(spec, res)) return;
+  const started = Date.now();
+  let cacheable = false;
   try {
     let rows = null;
 
@@ -150,7 +155,7 @@ async function singleHandler(req, res) {
        * 과거 기록은 R2 아카이브, 신규 기록은 DB — _r2history.withArchive 주석 참고.
        * 아카이브를 끈 환경(기본값)에서는 예전과 똑같이 DB 한 번만 읽는다.
        */
-      const { data, error } = await R2History.withArchive(productId, mall, since => {
+      const { data, error, archive } = await R2History.withArchive(productId, mall, since => {
         let query = baseQuery().eq('product_id', productId);
         if (mall) query = query.eq('mall', mall);
         if (since) query = query.gt('recorded_at', since);
@@ -170,6 +175,8 @@ async function singleHandler(req, res) {
       /* 의심 관측(확인 전 급변)은 화면 근거에서 뺀다 — _price.acceptedObservations. */
       const picked = acceptedObservations(sameVendorRows(data || [], vendorItemId));
       if (picked.length) rows = picked;
+      // Cache only a real, explicitly matching option, not the legacy fallback.
+      cacheable = archive !== 'db-only' && picked.some(r => String(r.vendor_item_id || '') === vendorItemId);
     }
 
     /*
@@ -197,7 +204,10 @@ async function singleHandler(req, res) {
     const points = collapseToDaily(rows, SINGLE_MAX_DAYS);
     cachePublic(res, 300);
 
-    if (!wantEnvelope(q)) return res.json(points);
+    if (!wantEnvelope(q)) {
+      await PublicDetailCache.store(spec, points, started, cacheable);
+      return res.json(points);
+    }
 
     /*
      * 구매 시점 판정을 서버에서 계산해 함께 보낸다.
@@ -231,9 +241,12 @@ async function singleHandler(req, res) {
       if (wantFair(q)) fair = fairness(points, price, today);
     } catch (e) {
       // 판정에 실패해도 가격 이력은 보내야 한다 — 차트가 비면 안 된다.
+      cacheable = false;
       console.warn(`[history] 구매 시점 판정 실패(이력만 보냄): ${e.message}`);
     }
-    res.json({ points, deal, fair });
+    const body = { points, deal, fair };
+    await PublicDetailCache.store(spec, body, started, cacheable);
+    res.json(body);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
