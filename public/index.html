@@ -192,21 +192,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR@400..700,100&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600..900&amp;display=swap&amp;text=%2C.0123456789AEOS%EA%B0%80%EA%B0%84%EA%B2%83%EA%B2%8C%EA%B2%A9%EA%B3%A0%EA%B4%80%EA%B7%B8%EA%B7%BC%EA%B8%88%EA%B8%B0%EA%B9%8C%EB%81%BC%EB%83%A5%EB%8A%94%EB%8A%98%EB%8B%A4%EB%8B%AC%EB%8D%94%EB%8D%98%EB%8D%B0%EB%94%94%EB%94%9C%EB%A0%89%EB%A5%B8%EB%A6%AC%EB%A6%B4%EB%A7%90%EB%AA%A8%EB%B0%8D%EB%B0%94%EB%B3%B8%EB%B3%BC%EB%B6%80%EC%82%B4%EC%83%81%EC%84%9C%EC%84%A0%EC%84%B8%EC%85%80%EC%85%98%EC%88%9C%EC%8A%A4%EC%8B%9C%EC%8B%AC%EC%95%84%EC%95%A1%EC%96%B4%EC%96%B5%EC%97%90%EC%98%80%EC%98%A4%EC%9A%94%EC%9B%80%EC%9C%BC%EC%9D%80%EC%9D%84%EC%9D%98%EC%9D%B4%EC%9D%BC%EC%A0%9C%EC%A1%B0%EC%A2%8B%EC%A7%80%EC%A7%81%EC%B0%BE%EC%B2%9C%EC%B5%9C%EC%B6%94%EC%B9%B4%ED%81%AC%ED%82%A4%ED%83%9D%ED%84%B0%ED%85%8C%ED%8E%B4%ED%92%88%ED%95%84%ED%95%98%ED%95%9C%ED%95%AB">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600..900&amp;display=swap&amp;text=%2C.0123456789AEOS%EA%B0%80%EA%B0%84%EA%B2%83%EA%B2%8C%EA%B2%A9%EA%B3%A0%EA%B4%80%EA%B7%B8%EA%B7%BC%EA%B8%88%EA%B8%B0%EA%B9%8C%EB%81%BC%EB%83%A5%EB%8A%94%EB%8A%98%EB%8B%A4%EB%8B%AC%EB%8D%94%EB%8D%98%EB%8D%B0%EB%94%94%EB%94%9C%EB%A0%89%EB%A5%B8%EB%A6%AC%EB%A6%B4%EB%A7%90%EB%AA%A8%EB%B0%8D%EB%B0%94%EB%B3%B8%EB%B3%BC%EB%B6%80%EC%82%B4%EC%83%81%EC%84%9C%EC%84%A0%EC%84%B8%EC%85%80%EC%85%98%EC%88%9C%EC%8A%A4%EC%8B%9C%EC%8B%AC%EC%95%84%EC%95%A1%EC%96%B4%EC%96%B5%EC%97%90%EC%98%80%EC%98%A4%EC%9A%94%EC%9B%80%EC%9C%BC%EC%9D%80%EC%9D%84%EC%9D%98%EC%9D%B4%EC%9D%BC%EC%A0%9C%EC%A1%B0%EC%A2%8B%EC%A7%80%EC%A7%81%EC%B0%BE%EC%B2%9C%EC%B5%9C%EC%B6%94%EC%B9%B4%ED%81%AC%ED%82%A4%ED%83%9D%ED%84%B0%ED%85%8C%ED%8E%B4%ED%92%88%ED%95%84%ED%95%98%ED%95%9C%ED%95%AB"></noscript>
-<!--
-  ★ defer (2026-11-29 성능).
-
-  이 태그에는 아무 속성이 없어서 브라우저가 chart.js(약 200KB)를 다 받아
-  «실행»할 때까지 문서 파싱을 멈췄다 — 첫 화면이 그만큼 늦게 떴다.
-
-  그런데 Chart 가 실제로 쓰이는 곳은 문서 전체에서 한 곳(Modal 의 가격 추이
-  그래프)뿐이고, 그건 사용자가 상품을 눌러 모달을 열어야 실행된다. 첫 화면에는
-  필요가 없다.
-
-  defer 를 붙이면 내려받기는 그대로 병렬로 하면서 실행만 파싱 뒤로 미룬다.
-  ★ 아래 /app.js 도 defer 다 — defer 끼리는 «문서 순서»로 실행되므로
-    chart.js → app.js 순서가 보장된다(Chart 가 먼저 정의된다).
--->
-<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- 상품 창의 가격 그래프. app.js 보다 먼저 실행돼야 해서 위에 둔다(defer 끼리는 문서 순서대로 실행된다). -->
+<script defer src="/price-graph.js"></script>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -1418,43 +1405,37 @@
   </div>
 </div>
 
-<!-- 가격 추이 모달 -->
+<!-- 가격 창 — 지금 가격 → 판정 → 그래프 → 접어 둔 기록 → 다음 행동 -->
 <div class="overlay" id="overlay"><div class="modal">
   <div class="modal-head"><div><div class="mt">가격의 서사</div><div class="ms" id="modalProd">상품명</div></div>
     <button class="modal-close" data-act="close-modal">×</button></div>
-  <div class="verdict" id="verdict"></div>
   <div class="modal-body">
-    <!-- 가격 신뢰도 근거 (api/_trust.js 가 계산한 값을 그대로 표시) -->
-    <div id="trustPanel"></div>
-    <div class="range-tabs" id="rangeTabs">
-      <button data-act="range" data-days="7">7일</button>
-      <button class="act" data-act="range" data-days="30">30일</button>
-      <button data-act="range" data-days="90">90일</button>
-      <button data-act="range" data-days="9999">전체</button>
-    </div>
-    <div style="position:relative;height:280px"><canvas id="chart"></canvas></div>
-    <div class="trend-summary" id="trendSummary"></div>
-    <div class="stat-row" id="stats"></div>
+    <div class="modal-now" id="modalNow"></div>
+    <div class="verdict" id="verdict"></div>
+    <div id="priceGraph"></div>
+    <details class="modal-more" id="priceMore" hidden>
+      <summary>가격 기록 자세히 보기 <span id="trustNote"></span></summary>
+      <div id="priceList"></div>
+      <div id="dealWhy"></div>
+      <!-- 가격 신뢰도 근거 (api/_trust.js 가 계산한 값을 그대로 표시) -->
+      <div id="trustPanel"></div>
+    </details>
     <!--
-      모달의 마지막 줄 — 판단을 마친 사람이 할 수 있는 두 가지.
+      모달의 마지막 줄 — 판단을 마친 사람이 할 수 있는 일.
 
       ★ 「구매하러 가기」를 여기 둔 이유 (2026-09-02 UX 감사)
         이 모달은 SEOSA 의 판정 화면이다. "지금 사도 괜찮아요"라고 말해
-        놓고 정작 살 방법이 없었다 — 닫기·기간 탭·AI 묻기가 전부였다.
-        결정을 내린 사람이 모달을 닫고 목록에서 그 상품을 다시 찾아
-        작은 「구매」 글자를 눌러야 했다.
-
-        새 버튼 언어를 만들지 않는다. 카드의 .buy(밑줄 텍스트)를 그대로
-        쓰고, AI 진입점과 같은 줄에 놓아 줄 수가 늘지 않게 한다.
+        놓고 정작 살 방법이 없었다 — 결정을 내린 사람이 모달을 닫고 목록에서
+        그 상품을 다시 찾아야 했다.
         링크가 없는 상품이면 Modal.open 이 이 버튼을 감춘다.
     -->
     <p class="aff-note is-list" data-aff-note="modal"><b>제휴 안내</b><span>이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.</span></p>
     <div class="modal-foot">
-      <button class="ctx-ai" data-act="ai-entry" data-ctx="product">이 상품, 지금 살 만한가요? 서사 AI에게 묻기 →</button>
-      <!-- 카드에서 옮겨 온 상품 액션 (Card.actionsHTML 주석 참고) -->
-      <button class="alert-btn" data-act="modal-compare">몰별 비교</button>
-      <button class="alert-btn" data-act="modal-alert">알림</button>
       <button class="buy" id="modalBuy" data-act="modal-buy" hidden>구매하러 가기</button>
+      <!-- 카드에서 옮겨 온 상품 액션 (Card.actionsHTML 주석 참고) -->
+      <button class="lact" data-act="modal-alert">가격 알림</button>
+      <button class="lact" data-act="modal-compare">몰별 비교</button>
+      <button class="lact" data-act="ai-entry" data-ctx="product">AI에게 묻기</button>
     </div>
   </div>
 </div></div>

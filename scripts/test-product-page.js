@@ -168,7 +168,9 @@ function seed() {
     ok(!r.headers['x-robots-tag'], 'X-Robots-Tag 없음(색인 가능)');
     ok(/rel="canonical" href="https:\/\/seosa\.ai\.kr\/p\/1001"/.test(r.text), 'canonical /p/1001');
     ok(/29,900/.test(r.text), '현재가 29,900 이 본문에 있다');
-    ok(/기록<\/span><b>20일/.test(r.text), '기록 일수 20일');
+    ok(/<dt>가격 기록<\/dt><dd>20일/.test(r.text), '기록 일수 20일');
+    ok(/data-price-graph="\[\[&quot;\d{4}-\d{2}-\d{2}&quot;,\d+\]/.test(r.text) && /<style id="pg-css">/.test(r.text) && /class="pg-line"/.test(r.text),
+      '가격 그래프를 서버가 먼저 그려 둔다');
     ok(/BreadcrumbList/.test(r.text) && /"WebPage"/.test(r.text), 'BreadcrumbList + WebPage JSON-LD');
     /*
      * ── Product 구조화 데이터 (2026-10-02 판단 변경) ─────────────────────
@@ -264,8 +266,10 @@ function seed() {
     ok(P.esc('<a href="x">&\'') === '&lt;a href=&quot;x&quot;&gt;&amp;&#39;', 'esc');
     ok(P.safeUrl('javascript:alert(1)') === '' && P.safeUrl('https://a.b/c') === 'https://a.b/c', 'safeUrl 은 http(s)만');
     ok(P.cleanPid('1001') === '1001' && P.cleanPid('A3F9') === 'A3F9' && P.cleanPid('1001; drop') === '' && P.cleanPid('') === '', 'cleanPid');
-    ok(P.sparkSvg([{ price: 1 }]) === '' && P.sparkSvg([{ price: 5 }, { price: 5 }]) === '', '점이 부족하거나 평탄하면 그래프 없음');
-    ok(/<svg/.test(P.sparkSvg([{ price: 1 }, { price: 2 }, { price: 3 }])), '움직임이 있으면 그린다');
+    const dated = prices => prices.map((price, i) => ({ date: '2026-12-0' + (i + 1), price }));
+    ok(P.graphHtml([], '2026-12-05') === '' && P.graphHtml(dated([5000]), '2026-12-05') === '', '확인한 날이 하루 이하면 그래프 없음');
+    ok(/<svg/.test(P.graphHtml(dated([1000, 2000, 3000]), '2026-12-05')), '움직임이 있으면 그린다');
+    ok(/확인한 2일 동안 가격이 그대로예요\./.test(P.graphHtml(dated([5000, 5000]), '2026-12-05')), '값이 그대로면 그대로라고 적는다');
   }
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL`);

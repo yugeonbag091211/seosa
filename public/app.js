@@ -412,7 +412,6 @@ var AppState = {
   modalDeal: null,
   modalPrice: 0,
   modalItem: null,   // 지금 모달에 떠 있는 상품 (AI 컨텍스트 1순위)
-  chart: null,
 
   // 알림
   alertTarget: null,
@@ -2101,10 +2100,10 @@ var Theme = {
       } catch(e) {}
       Theme.current = prefersDark ? 'dark' : 'light';
     }
-    Theme.apply(Theme.current, true);
+    Theme.apply(Theme.current);
   },
 
-  apply: function(mode, silent) {
+  apply: function(mode) {
     Theme.current = mode;
     try {
       document.documentElement.setAttribute('data-theme', mode);
@@ -2116,15 +2115,6 @@ var Theme = {
       btn.title = mode === 'dark' ? '라이트모드 전환' : '다크모드 전환';
       btn.textContent = btn.title;
     }
-
-    // 차트가 열려 있으면 색상 갱신
-    if (!silent && AppState.chart && AppState.modalHist.length) {
-      try {
-        var actBtn = document.querySelector('#rangeTabs button.act');
-        var days = actBtn ? Fmt.int(actBtn.dataset.days) : 0;
-        Modal.drawRange(days || 30);
-      } catch(e) {}
-    }
   },
 
   toggle: function() {
@@ -2132,17 +2122,6 @@ var Theme = {
     Theme.apply(next);
     try { localStorage.setItem(CONST.LS.THEME, next); } catch(e) {}
     toast(next === 'dark' ? '다크모드로 전환했어요 ☾' : '라이트모드로 전환했어요 ☀');
-  },
-
-  /** 차트용 색상 (현재 테마 기준) */
-  chartColors: function() {
-    return Theme.current === 'dark'
-      ? { line:'#F0F0EE', grid:'#2A2A2E', tick:'#65656A', tooltipBg:'#2A2A2E',
-          fillTop:'rgba(240,240,238,.14)', fillBottom:'rgba(240,240,238,0)',
-          point:'#151517', last:'#E5695E' }
-      : { line:'#101010', grid:'#EFEFEA', tick:'#A6A69E', tooltipBg:'#101010',
-          fillTop:'rgba(16,16,16,.10)', fillBottom:'rgba(16,16,16,0)',
-          point:'#fff', last:'#C9362B' };
   }
 };
 
@@ -5010,8 +4989,9 @@ var Chat = {
 
   /*
    * 카드 안 가격 흐름 (서버 card.spark — 그 옵션의 최근 관측가, 오래된 것부터).
-   * 패널 너비에 맞춰 늘어나도록 viewBox 를 고정하고 선 두께만 유지한다. 값이 한 번도
-   * 움직이지 않았으면 그리지 않는다(검색 카드의 스파크라인과 같은 규칙).
+   * 가격 창의 그래프(price-graph.js)와 같은 색이다: 관측한 값을 곧은 선으로 잇고, 끝의 점이 가장 최근 가격, 세로 폭은
+   * 가격의 10% 이상. 날짜가 없는 값이라 관측마다 같은 너비를 준다. 패널 너비에 맞춰 늘어나도록
+   * viewBox 를 고정하고 선 두께만 유지한다. 값이 한 번도 움직이지 않았으면 그리지 않는다.
    */
   sparkSvg: function(vals) {
     var pts = (Array.isArray(vals) ? vals : []).map(function(v) { return Fmt.int(v); })
@@ -5019,16 +4999,15 @@ var Chat = {
     if (pts.length < 3) return '';
     var min = Math.min.apply(null, pts), max = Math.max.apply(null, pts);
     if (max === min) return '';
-    var coords = pts.map(function(v, i) {
-      return (i / (pts.length - 1) * 100).toFixed(1) + ',' + (17 - ((v - min) / (max - min)) * 14).toFixed(1);
-    }).join(' ');
-    var last = pts[pts.length - 1], prev = pts[pts.length - 2];
-    var col = last < prev ? 'var(--down)' : last > prev ? 'var(--up)' : 'var(--faint)';
+    var span = Math.max(max - min, max * 0.1);
+    var y = function(v) { return (9 - (v - (max + min) / 2) / span * 14).toFixed(1); };
+    var coords = pts.map(function(v, i) { return (i / (pts.length - 1) * 100).toFixed(1) + ',' + y(v); }).join(' ');
     var label = '최근 관측 ' + pts.length + '회 가격 흐름 · 최저 ' + Fmt.won(min) + '원 · 최고 ' + Fmt.won(max) + '원';
+    var pen = '" fill="none" stroke="var(--accent)" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" stroke-width="';
     return '<svg class="mspark" viewBox="0 0 100 18" preserveAspectRatio="none" role="img" aria-label="' + Fmt.esc(label) + '">'
       + '<title>' + Fmt.esc(label) + '</title>'
-      + '<polyline points="' + coords + '" fill="none" stroke="' + col + '" stroke-width="1.6"'
-      + ' vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+      + '<polyline points="' + coords + pen + '2"/>'
+      + '<path d="M100 ' + y(pts[pts.length - 1]) + 'h.01' + pen + '7"/></svg>';
   },
 
   /** 답변 아래 카드 묶음. 추천 1위 카드 하나만 .is-top 으로 그린다. */
@@ -5567,16 +5546,10 @@ var Modal = {
     Track.ev('product_view');
     try { Recent.addViewed(p); } catch(e) {}
 
-    setText('modalProd', p.title + '  ·  ' + (p.mall || ''));
+    setText('modalProd', p.title);
     var ov = $('overlay');
     if (ov) ov.classList.add('open');
     Focus.enter('overlay');   // 키보드 포커스를 모달 안으로 (Focus 주석 참고)
-
-    // 기본 활성 탭과 실제로 그리는 구간은 반드시 같아야 한다 (예전엔 30일 탭 + 15일 그래프였다).
-    var DEFAULT_DAYS = 30;
-    $$('#rangeTabs button').forEach(function(b) {
-      b.classList.toggle('act', Fmt.int(b.dataset.days) === DEFAULT_DAYS);
-    });
 
     AppState.modalHist = [];
     AppState.modalDeal = null;
@@ -5598,13 +5571,9 @@ var Modal = {
 
     // 신뢰도 근거는 이력 조회를 기다릴 필요가 없다 (서버가 이미 계산해 보냈다).
     Modal.renderTrust(p.trust);
-
-    setHTML('verdict', '<span class="vi">⏳</span><div class="vt"><b>불러오는 중…</b></div>');
-    var v = $('verdict');
-    if (v) v.className = 'verdict';
-    setHTML('stats', '');
-    var ts = $('trendSummary');
-    if (ts) ts.classList.remove('show');
+    Modal.renderPrice(p);
+    Modal.say('', '불러오는 중…');
+    Modal.renderGraph(null);
 
     // productId가 있으면 상품 단위로 조회한다. 상품명으로만 조회하면
     // 같은 이름의 다른 몰/다른 상품 가격이 한 그래프에 섞인다.
@@ -5621,27 +5590,31 @@ var Modal = {
           hist = resp.points;
           deal = resp.deal || null;
         } else {
-          hist = resp || [];
+          hist = Array.isArray(resp) ? resp : [];
         }
-        AppState.modalHist = hist;
-        AppState.modalDeal = deal;
-        AppState.modalPrice = AppState.modalHist.length
-          ? AppState.modalHist[AppState.modalHist.length - 1].price
-          : Fmt.int(p.lprice);
 
         // 이미 받아온 이력이니 AI 컨텍스트도 이걸 그대로 쓴다.
         // 상품 단위 키가 있을 때만 캐시한다. 상품명으로 넣어봐야 HistCache.get 이
         // 상품명으로는 찾지 않으므로 읽히지 않고, 읽힌다면 그게 오염 경로다.
         var hk = histKey(p);
-        if (hk) HistCache.put(hk, AppState.modalHist);
+        if (hk) HistCache.put(hk, hist);
 
+        // 기다리는 사이 다른 상품을 열었으면 그 창에 이 상품의 가격을 그리지 않는다.
+        if (AppState.modalItem !== p) return;
+
+        var last = hist[hist.length - 1];
+        AppState.modalHist = hist;
+        AppState.modalDeal = deal;
+        AppState.modalPrice = last ? last.price : Fmt.int(p.lprice);
+
+        Modal.renderPrice(p, last && last.date);
         Modal.renderVerdict(AppState.modalPrice);
-        // 기록이 덮는 기간에 맞춰 탭을 정리하고, 실제로 볼 수 있는 구간을 그린다.
-        // (5일치 기록을 "30일" 탭으로 보여주면 30일 추이인 것처럼 읽힌다)
-        Modal.drawRange(Modal.syncRangeTabs());
+        Modal.renderGraph(hist);
       },
       function() {
-        setHTML('verdict', '<span class="vi">⚠️</span><div class="vt"><b>가격 데이터를 불러오지 못했어요</b></div>');
+        if (AppState.modalItem !== p) return;
+        Modal.say('', '가격 데이터를 불러오지 못했어요');
+        Modal.renderGraph([]);
       }
     );
   },
@@ -5661,75 +5634,55 @@ var Modal = {
     return { min: min, max: max, avg: avg, range: max - min };
   },
 
+  /** 맨 위 큰 숫자. 그래프 끝점과 같은 «마지막으로 확인한 가격» 이고, 어디서 언제 본 값인지 옆에 적는다. */
+  renderPrice: function(p, date) {
+    var seen = date && window.PriceGraph ? PriceGraph.when(date) + ' 확인' : '';
+    var from = [p.mallLabel || p.mall, seen].filter(Boolean).join(' · ');
+    setHTML('modalNow', AppState.modalPrice > 0
+      ? '<b>' + Fmt.won(AppState.modalPrice) + '원</b><span>' + Fmt.esc(from) + '</span>' : '');
+  },
+
+  /*
+   * 그래프(public/price-graph.js)와, 접어 둔 «자세히 보기» 속 날짜별 가격 · 판단 근거.
+   * null 은 «아직 받는 중» — 그래프 자리만 비워 둔다. 점이 둘 미만이면 자리도 접는다.
+   */
+  renderGraph: function(hist) {
+    var G = window.PriceGraph, box = $('priceGraph'), more = $('priceMore');
+    if (!box || !more) return;
+    var drawn = !!(G && G.mount(box, hist)), d = AppState.modalDeal || {};
+    box.hidden = !!hist && !drawn;
+    if (!hist) more.open = false;
+    Modal.fillMore('priceList', '날짜별 가격', drawn ? G.table(hist) : '');
+    // 서버가 판정하며 적은 근거와 주의. 하나도 빼거나 고쳐 쓰지 않는다.
+    Modal.fillMore('dealWhy', '판단 근거', [].concat(d.reasons || [], d.cautions || [], d.anomalies || []).map(function(t) {
+      return '<li><i>·</i>' + Fmt.esc(t) + '</li>';
+    }).join(''));
+  },
+
+  /** «자세히 보기» 의 한 칸. 세 칸이 모두 비면 줄 자체를 그리지 않는다. */
+  fillMore: function(id, title, body) {
+    var box = $(id), more = $('priceMore');
+    if (!box || !more) return;
+    box.innerHTML = body ? '<h3>' + Fmt.esc(title) + '</h3>' + (/^<li/.test(body) ? '<ul>' + body + '</ul>' : body) : '';
+    more.hidden = !['priceList', 'dealWhy', 'trustPanel'].some(function(k) { return $(k) && $(k).innerHTML; });
+  },
+
   /*
    * 가격 신뢰도 근거.
    *
    * 서버가 계산한 reasons 를 그대로 나열한다. 프론트에서 문장을 만들어내지
    * 않는다 — 모든 줄이 실제로 관측된 사실이어야 하기 때문이다.
-   * trust 가 없으면 패널 자체를 그리지 않는다 (기본값을 지어내지 않는다).
+   * trust 가 없으면 그리지 않는다 (기본값을 지어내지 않는다).
+   * 등급이 «높음» 이 아니면 등급과 가장 중요한 이유 하나(summary)는 접힌 채로도 보인다.
    */
   renderTrust: function(t) {
-    var box = $('trustPanel');
-    if (!box) return;
-    if (!t || !t.level) { box.innerHTML = ''; return; }
-
+    var has = !!(t && t.level);
     var KIND = { good: 'g', warn: 'w', bad: 'b' };
     var MARK = { good: '✓', warn: '!', bad: '×' };
-
-    var items = (t.reasons || []).map(function(r) {
-      var k = KIND[r.kind] || 'w';
-      return '<li class="' + k + '"><span class="ti">' + (MARK[r.kind] || '·') + '</span>'
-        + '<span>' + Fmt.esc(r.text) + '</span></li>';
-    }).join('');
-
-    box.innerHTML = '<div class="trust-panel">'
-      + '<div class="tp-head trust t-' + Fmt.esc(t.level) + '">'
-      +   '<span class="trust-dot"></span>'
-      +   '<span class="trust-label">가격 신뢰도 · ' + Fmt.esc(t.label || '') + '</span>'
-      + '</div>'
-      + (items ? '<ul>' + items + '</ul>' : '')
-      + '</div>';
-  },
-
-  /** 가격 기록이 실제로 덮는 기간(일). 점이 1개 이하면 0. */
-  spanDays: function() {
-    var h = AppState.modalHist;
-    if (!h || h.length < 2) return 0;
-    var a = Date.parse(h[0].date), b = Date.parse(h[h.length - 1].date);
-    if (!a || !b) return 0;
-    return Math.max(0, Math.round((b - a) / 86400000));
-  },
-
-  /*
-   * 기록이 덮지 못하는 구간 탭은 비활성화한다.
-   *
-   * 5일치 기록으로 "90일" 탭을 누르면 같은 5개 점이 90일 그래프인 것처럼
-   * 보인다. 실제로 있는 기간만 고를 수 있게 하고, 없으면 왜 없는지 알린다.
-   */
-  syncRangeTabs: function() {
-    var span = Modal.spanDays();
-    var tabs = $$('#rangeTabs button');
-    var firstEnabled = null;
-
-    tabs.forEach(function(b) {
-      var d = Fmt.int(b.dataset.days);
-      // '전체'(9999)는 항상 열어둔다 — 기록이 얼마든 그게 전체다.
-      var ok = d >= 9999 || span >= d;
-      b.disabled = !ok;
-      b.style.opacity = ok ? '' : '.35';
-      b.style.cursor = ok ? '' : 'not-allowed';
-      b.title = ok ? '' : '가격 기록이 ' + span + '일치라 이 구간은 아직 볼 수 없어요';
-      if (ok && !firstEnabled) firstEnabled = b;
-    });
-
-    // 활성 탭이 비활성화됐으면 실제로 볼 수 있는 가장 짧은 구간으로 옮긴다.
-    var act = document.querySelector('#rangeTabs button.act');
-    if ((!act || act.disabled) && firstEnabled) {
-      tabs.forEach(function(b) { b.classList.remove('act'); });
-      firstEnabled.classList.add('act');
-      return Fmt.int(firstEnabled.dataset.days);
-    }
-    return act ? Fmt.int(act.dataset.days) : 9999;
+    setText('trustNote', has && t.level !== 'high' ? [t.label, t.summary].filter(Boolean).join(' · ') : '');
+    Modal.fillMore('trustPanel', '가격 신뢰도' + (has && t.label ? ' · ' + t.label : ''), has ? (t.reasons || []).map(function(r) {
+      return '<li class="' + (KIND[r.kind] || 'w') + '"><i>' + (MARK[r.kind] || '·') + '</i>' + Fmt.esc(r.text) + '</li>';
+    }).join('') : '');
   },
 
   /*
@@ -5746,270 +5699,71 @@ var Modal = {
    *   숫자를 다시 만들거나 말을 바꾸면 그 순간 두 판정이 또 갈린다.
    */
   DEAL_STYLE: {
-    BUY:      { cls: 'buy-v', icon: '✦', head: '지금 구매' },
-    GOOD_BUY: { cls: 'buy-v', icon: '↘', head: '지금 사도 괜찮아요' },
-    NORMAL:   { cls: '',      icon: '⚖️', head: '평범한 가격이에요' },
-    WATCH:    { cls: '',      icon: '👀', head: '지켜볼 만해요' },
-    WAIT:     { cls: 'wait',  icon: '⏳', head: '조금 기다려보세요' },
-    DONT_BUY: { cls: 'wait',  icon: '↗', head: '지금은 비싼 편이에요' },
-    UNKNOWN:  { cls: '',      icon: '❓', head: '아직 판단하기 어려워요' }
+    BUY:      { cls: 'buy-v', head: '지금 구매' },
+    GOOD_BUY: { cls: 'buy-v', head: '지금 사도 괜찮아요' },
+    NORMAL:   { cls: '',      head: '평범한 가격이에요' },
+    WATCH:    { cls: '',      head: '지켜볼 만해요' },
+    WAIT:     { cls: 'wait',  head: '조금 기다려보세요' },
+    DONT_BUY: { cls: 'wait',  head: '지금은 비싼 편이에요' },
+    UNKNOWN:  { cls: '',      head: '아직 판단하기 어려워요' }
+  },
+
+  /** 판정 한 줄과 그 아래 문장들. */
+  say: function(cls, head, lines) {
+    var v = $('verdict');
+    if (!v) return;
+    v.className = 'verdict' + (cls ? ' ' + cls : '');
+    v.innerHTML = '<b>' + Fmt.esc(head) + '</b>' + (lines || []).filter(Boolean).map(function(t) {
+      return '<p>' + Fmt.esc(t) + '</p>';
+    }).join('');
   },
 
   renderVerdict: function(cur) {
-    var v = $('verdict');
-    if (!v) return;
-
-    cur = Fmt.int(cur);
-
     if (AppState.modalHist.length < 2) {
-      v.className = 'verdict';
-      v.innerHTML = '<span class="vi">🗓</span><div class="vt"><b>가격 추이를 수집하고 있어요</b>'
-        + '<span>가격이 확인될 때마다 기록되며, 데이터가 쌓이면 그래프가 표시됩니다.</span></div>';
-      setHTML('stats', '');
+      Modal.say('', '가격 추이를 수집하고 있어요', ['가격이 확인될 때마다 기록되며, 데이터가 쌓이면 그래프가 표시됩니다.']);
       return;
     }
 
     var d = AppState.modalDeal;
     if (d && d.verdict) {
       var s = Modal.DEAL_STYLE[d.verdict] || Modal.DEAL_STYLE.UNKNOWN;
-      v.className = 'verdict' + (s.cls ? ' ' + s.cls : '');
-
-      // 근거 한 줄 + 주의 한 줄. 서버가 만든 문장을 그대로 쓴다.
-      var lines = [];
-      if (d.reasons && d.reasons.length) lines.push(d.reasons[0]);
-      if (d.cautions && d.cautions.length) lines.push(d.cautions[0]);
-      if (d.anomalies && d.anomalies.length) lines.push(d.anomalies[0]);
-      if (!lines.length) lines.push(d.label || '');
-
-      v.innerHTML = '<span class="vi">' + s.icon + '</span>'
-        + '<div class="vt"><b>' + Fmt.esc(s.head) + '</b>'
-        + '<span>' + Fmt.esc(lines.join(' · ')) + '</span></div>';
-
-      Modal.renderStats();
+      // 판정은 서버 말 그대로, 그 아래에는 그래프를 읽은 한 문장(얼마 차이인지). 판정하지 못했을 때는 서버가 밝힌 이유.
+      // 나머지 근거와 주의는 «자세히 보기» 에 그대로 있다 (renderGraph).
+      var said = d.verdict !== 'UNKNOWN' && window.PriceGraph ? PriceGraph.sentence(AppState.modalHist) : '';
+      if (!said) {
+        // 뜻은 그대로 두고 말끝만 화면에 맞춘다. 이유를 이미 말했으므로 접은 줄의 신뢰도 한마디는 되풀이하지 않는다.
+        said = String((d.reasons || [])[0] || d.label || '').replace(/없다$/, '없어요.').replace(/않는다$/, '않아요.').replace(/부족하다$/, '부족해요.');
+        setText('trustNote', '');
+      }
+      Modal.say(s.cls, s.head, [said]);
       return;
     }
 
     // 서버 판정을 못 받았을 때만 예전 계산으로 그린다 (배포 중간·조회 실패).
-    Modal.renderVerdictLocal(cur);
+    Modal.renderVerdictLocal(Fmt.int(cur));
   },
 
-  /** 최저/평균/최고. 판정과 달리 단순 집계라 화면에서 계산해도 어긋날 일이 없다. */
-  renderStats: function() {
-    var st = Modal.stats(AppState.modalHist.map(function(h) { return h.price; }));
-    setHTML('stats',
-      '<div class="stat lo"><span>최저</span><b>' + Fmt.won(st.min) + '</b></div>'
-      + '<div class="stat"><span>평균</span><b>' + Fmt.won(st.avg) + '</b></div>'
-      + '<div class="stat hi"><span>최고</span><b>' + Fmt.won(st.max) + '</b></div>');
-  },
-
-  /** 서버 판정을 못 받았을 때의 폴백. 예전 동작 그대로 둔다. */
+  /** 서버 판정을 못 받았을 때의 폴백. 예전 기준과 문장을 그대로 둔다. */
   renderVerdictLocal: function(cur) {
-    var v = $('verdict');
-    if (!v) return;
-
     var st = Modal.stats(AppState.modalHist.map(function(h) { return h.price; }));
     var spread = st.min > 0 ? (st.range / st.min) : 0;
     var pos = st.range > 0 ? (cur - st.min) / st.range : 0;
 
     var diffPct = st.avg > 0 ? Math.round(Math.abs(cur - st.avg) / st.avg * 1000) / 10 : 0;
-    var diffWon = Math.abs(cur - st.avg);
+    var diff = '평균보다 ' + diffPct + '% (' + Fmt.won(Math.abs(cur - st.avg)) + '원) ';
+    var fell = '최저 ' + Fmt.won(st.min) + '원까지 내려간 적 있어요.';
 
     if (spread < CONST.VERDICT.STABLE_SPREAD) {
-      v.className = 'verdict';
-      v.innerHTML = '<span class="vi">⚖️</span><div class="vt"><b>가격이 안정적이에요</b>'
-        + '<span>평균 ' + Fmt.won(st.avg) + '원 · 변동 ' + (st.range > 0 ? Fmt.won(st.range) + '원 이내' : '없음') + '</span></div>';
-
+      Modal.say('', '가격이 안정적이에요', ['평균 ' + Fmt.won(st.avg) + '원 · 변동 ' + (st.range > 0 ? Fmt.won(st.range) + '원 이내' : '없음')]);
     } else if (cur > 0 && pos <= CONST.VERDICT.LOW) {
-      v.className = 'verdict buy-v';
-      v.innerHTML = '<span class="vi">✦</span><div class="vt"><b>역대 최저가 수준 · 지금이 기회</b>'
-        + '<span>평균보다 ' + diffPct + '% (' + Fmt.won(diffWon) + '원) 저렴해요.</span></div>';
-
+      Modal.say('buy-v', '역대 최저가 수준 · 지금이 기회', [diff + '저렴해요.']);
     } else if (cur > 0 && pos >= CONST.VERDICT.HIGH) {
-      v.className = 'verdict wait';
-      v.innerHTML = '<span class="vi">⏳</span><div class="vt"><b>지금은 비싼 편 · 조금 기다려보세요</b>'
-        + '<span>평균보다 ' + diffPct + '% (' + Fmt.won(diffWon) + '원) 비싸요. 최저 ' + Fmt.won(st.min) + '원까지 내려간 적 있어요.</span></div>';
-
+      Modal.say('wait', '지금은 비싼 편 · 조금 기다려보세요', [diff + '비싸요. ' + fell]);
     } else if (cur > 0 && cur <= st.avg) {
-      v.className = 'verdict buy-v';
-      v.innerHTML = '<span class="vi">↘</span><div class="vt"><b>평균보다 저렴 · 사기 좋은 시점</b>'
-        + '<span>평균보다 ' + diffPct + '% (' + Fmt.won(diffWon) + '원) 저렴해요.</span></div>';
-
+      Modal.say('buy-v', '평균보다 저렴 · 사기 좋은 시점', [diff + '저렴해요.']);
     } else {
-      v.className = 'verdict wait';
-      v.innerHTML = '<span class="vi">↗</span><div class="vt"><b>평균보다 다소 높아요</b>'
-        + '<span>평균보다 ' + diffPct + '% (' + Fmt.won(diffWon) + '원) 비싸요. 최저 ' + Fmt.won(st.min) + '원까지 내려간 적 있어요.</span></div>';
+      Modal.say('wait', '평균보다 다소 높아요', [diff + '비싸요. ' + fell]);
     }
-
-    setHTML('stats',
-      '<div class="stat lo"><span>최저</span><b>' + Fmt.won(st.min) + '</b></div>'
-      + '<div class="stat"><span>평균</span><b>' + Fmt.won(st.avg) + '</b></div>'
-      + '<div class="stat hi"><span>최고</span><b>' + Fmt.won(st.max) + '</b></div>');
-  },
-
-  drawRange: function(days, btn) {
-    if (btn) {
-      $$('#rangeTabs button').forEach(function(b) { b.classList.remove('act'); });
-      btn.classList.add('act');
-    }
-
-    var ctx = $('chart');
-    if (!ctx) return;
-
-    if (AppState.chart) {
-      try { AppState.chart.destroy(); } catch(e) {}
-      AppState.chart = null;
-    }
-
-    var hist = AppState.modalHist;
-    var summary = $('trendSummary');
-
-    var TC = Theme.chartColors();
-
-    if (!hist || !hist.length) {
-      var c = ctx.getContext('2d');
-      c.clearRect(0, 0, ctx.width, ctx.height);
-      // 캔버스는 CSS 변수를 못 읽으므로 글꼴을 직접 적는다.
-      // Noto Sans KR 웹폰트를 뺐으므로(2026-11-29) 본문과 같은 폰트 순서로 맞춘다.
-      c.font = "14px Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
-      c.fillStyle = TC.tick;
-      c.textAlign = 'center';
-      c.fillText('가격 추이는 데이터가 쌓이면 표시됩니다.', ctx.width / 2, 130);
-      if (summary) summary.classList.remove('show');
-      return;
-    }
-
-    var data = days >= 9999 ? hist.slice() : hist.slice(-days);
-    var prices = data.map(function(d) { return d.price; });
-    var st = Modal.stats(prices);
-
-    var g = ctx.getContext('2d').createLinearGradient(0, 0, 0, 280);
-    g.addColorStop(0, TC.fillTop);
-    g.addColorStop(1, TC.fillBottom);
-
-    try {
-      AppState.chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: data.map(function(d) { return d.date; }),
-          datasets: [
-            { label: '가격', data: prices, borderColor: TC.line, backgroundColor: g,
-              borderWidth: 2.5, fill: true, tension: .35,
-              pointRadius: data.map(function(d, i) { return i === data.length - 1 ? 6 : 0; }),
-              pointHoverRadius: 7, pointBackgroundColor: TC.point,
-              pointBorderColor: data.map(function(d, i) { return i === data.length - 1 ? TC.last : TC.line; }),
-              pointBorderWidth: 2.5, order: 1 },
-            { label: '최저가', data: new Array(data.length).fill(st.min), borderColor: 'rgba(11,122,75,.55)',
-              borderWidth: 1.2, borderDash: [6,4], pointRadius: 0, fill: false, tension: 0, order: 2 },
-            { label: '평균가', data: new Array(data.length).fill(st.avg), borderColor: 'rgba(166,166,158,.55)',
-              borderWidth: 1.2, borderDash: [3,3], pointRadius: 0, fill: false, tension: 0, order: 3 },
-            { label: '최고가', data: new Array(data.length).fill(st.max), borderColor: 'rgba(201,54,43,.45)',
-              borderWidth: 1.2, borderDash: [6,4], pointRadius: 0, fill: false, tension: 0, order: 4 }
-          ]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: TC.tooltipBg, padding: 12, displayColors: false,
-              titleFont: { family: "'IBM Plex Mono',monospace", size: 11, weight: '500' },
-              titleColor: 'rgba(255,255,255,.6)',
-              bodyFont: { family: "'IBM Plex Mono',monospace", size: 13, weight: '600' },
-              callbacks: {
-                title: function(items) { return items.length ? items[0].label : ''; },
-                label: function(c) { return c.datasetIndex !== 0 ? '' : Fmt.won(c.parsed.y) + ' 원'; },
-                afterBody: function(items) {
-                  if (!items.length || items[0].datasetIndex !== 0) return [];
-                  var y = items[0].parsed.y, lines = [];
-                  if (y === st.min) lines.push('🏆 이 기간 중 최저가');
-                  else lines.push('최저가 대비 +' + Fmt.won(y - st.min) + '원');
-                  if (y === st.max) lines.push('⚠️ 이 기간 중 최고가');
-                  return lines;
-                }
-              }
-            }
-          },
-          scales: {
-            x: { grid: { display: false },
-                 ticks: { font: { family: "'IBM Plex Mono',monospace", size: 10 }, color: TC.tick, maxTicksLimit: 8 } },
-            y: { grid: { color: TC.grid }, border: { display: false },
-                 ticks: { font: { family: "'IBM Plex Mono',monospace", size: 10 }, color: TC.tick,
-                          callback: function(v) { return Fmt.won(v); } } }
-          }
-        }
-      });
-    } catch(e) { console.log('chart error', e); }
-
-    Modal.renderTrend(data, st);
-  },
-
-  renderTrend: function(data, st) {
-    var box = $('trendSummary');
-    if (!box || !data || data.length < 2) { if (box) box.classList.remove('show'); return; }
-
-    var prices = data.map(function(d) { return d.price; });
-    var first = prices[0], last = prices[prices.length - 1];
-    var pct = first > 0 ? Math.round(((last - first) / first) * 1000) / 10 : 0;
-
-    var trendLabel, trendClass;
-    if (Math.abs(pct) < 1)  { trendLabel = '거의 변동 없음'; trendClass = 'ts-flat'; }
-    else if (pct < 0)       { trendLabel = Math.abs(pct).toFixed(1) + '% 하락 ↓'; trendClass = 'ts-down'; }
-    else                    { trendLabel = pct.toFixed(1) + '% 상승 ↑'; trendClass = 'ts-up'; }
-
-    // 최근 7일 추세 (단순 등락 vs 방향성)
-    var recent = prices.slice(-7), recentLabel = '';
-    if (recent.length >= 2) {
-      var rMin = Math.min.apply(null, recent), rMax = Math.max.apply(null, recent);
-      var vol = rMin > 0 ? ((rMax - rMin) / rMin) * 100 : 0;
-      // 연속 하락/상승 감지
-      var allDown = recent.every(function(v, i) { return i === 0 || v <= recent[i-1]; });
-      var allUp   = recent.every(function(v, i) { return i === 0 || v >= recent[i-1]; });
-      if (allDown && recent[recent.length-1] < recent[0])      recentLabel = '📉 최근 ' + recent.length + '일 연속 하락 중';
-      else if (allUp && recent[recent.length-1] > recent[0])   recentLabel = '📈 최근 ' + recent.length + '일 연속 상승 중';
-      else if (vol < 2)  recentLabel = '최근 7일 안정세';
-      else if (vol < 8)  recentLabel = '최근 7일 소폭 변동';
-      else               recentLabel = '최근 7일 큰 변동';
-    }
-
-    /*
-     * 현재가 위치.
-     *
-     * 위의 "N일간 X% 하락"·"최근 7일…" 은 지금 그려진 구간을 그대로 서술하는
-     * 말이라 화면에서 계산해도 어긋날 일이 없다. 그런데 이 줄은 다르다 —
-     * "역대 최저 수준" 은 판정이고, 서버 Deal Engine 도 같은 것을 판정한다.
-     * 둘이 각자 계산하면 같은 상품을 두고 다른 말을 하게 된다.
-     *
-     * 그래서 판정만 서버 값을 쓴다. 서버 판정이 없을 때만 예전 계산으로 돌아간다.
-     */
-    var posLabel = '';
-    var cur = AppState.modalPrice;
-    var d = AppState.modalDeal;
-
-    if (d && d.verdict && d.verdict !== 'UNKNOWN') {
-      var ds = Modal.DEAL_STYLE[d.verdict] || Modal.DEAL_STYLE.UNKNOWN;
-      posLabel = ds.icon + ' ' + (d.label || ds.head);
-    } else if (d && d.verdict === 'UNKNOWN') {
-      posLabel = '❓ 가격 데이터가 충분하지 않아 추세를 정확하게 판단하기 어렵습니다';
-    } else if (cur > 0) {
-      var spread = st.min > 0 ? (st.range / st.min) : 0;
-      var pos = st.range > 0 ? (cur - st.min) / st.range : 0;
-
-      if (spread < CONST.VERDICT.STABLE_SPREAD) posLabel = '⚖️ 가격이 안정적';
-      else if (pos <= CONST.VERDICT.LOW)  posLabel = '✦ 현재가가 역대 최저 수준';
-      else if (pos >= CONST.VERDICT.HIGH) posLabel = '↗ 현재가는 높은 편';
-      else if (cur <= st.avg)             posLabel = '↘ 현재가는 평균 이하';
-      else                                posLabel = '↗ 현재가는 평균 이상';
-    }
-
-    box.innerHTML = '<div class="ts-head">PRICE TREND</div>'
-      + '<div class="ts-line">'
-      + '<span>📊 <span class="num">' + data.length + '</span>일간 <b class="' + trendClass + '">' + trendLabel + '</b></span>'
-      + (recentLabel ? '<span class="ts-dot"></span><span>' + recentLabel + '</span>' : '')
-      + (posLabel ? '<span class="ts-dot"></span><span><b>' + posLabel + '</b></span>' : '')
-      + '</div>';
-
-    box.classList.add('show');
   }
 };
 
@@ -7207,7 +6961,6 @@ var Actions = {
   'close-compare': function() { Compare.close(); },
   'toggle-theme': function() { Theme.toggle(); },
   'histrec-refresh': function() { HistRec.load(true); },
-  'range':       function(el) { Modal.drawRange(parseInt(el.dataset.days, 10), el); },
 
   // ── 알림 ──
   'close-alert':  function() { Alert.close(); },

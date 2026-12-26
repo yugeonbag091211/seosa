@@ -208,8 +208,6 @@ html[data-theme="dark"] .myalert-row button{background:var(--ink);color:#0E0E0F}
 html[data-theme="dark"] .fab{background:var(--ink);color:#0E0E0F}
 html[data-theme="dark"] .top-btn{background:var(--card-bg);color:var(--ink)}
 html[data-theme="dark"] .toast{background:#2A2A2E;color:var(--ink)}
-html[data-theme="dark"] .range-tabs button.act,
-html[data-theme="dark"] .range-tabs button:hover{background:var(--ink);color:#0E0E0F}
 html[data-theme="dark"] .wish-count{background:var(--ink);color:#0E0E0F}
 html[data-theme="dark"] .hist-btn{background:rgba(240,240,238,.92);color:#0E0E0F}
 html[data-theme="dark"] .ali-divider span{background:var(--bg)}
@@ -231,9 +229,6 @@ html[data-theme="dark"] .cmp-table tr.best{background:rgba(61,187,130,.08)}
 html[data-theme="dark"] .modal,html[data-theme="dark"] .alert-box{background:var(--bg)}
 html[data-theme="dark"] .sync-box,html[data-theme="dark"] .profile-footer,
 html[data-theme="dark"] .chat-input,html[data-theme="dark"] .chat-suggest,html[data-theme="dark"] .chat-usage{background:var(--bg)}
-html[data-theme="dark"] .verdict{background:var(--surface)}
-html[data-theme="dark"] .stat{background:var(--surface)}
-html[data-theme="dark"] .trend-summary{background:var(--surface)}
 
 /* 테마 전환 부드럽게 */
 body,.card,.ledger,header,footer,.panel,.wish-panel,.modal,.alert-box{
@@ -652,8 +647,6 @@ html[data-theme="dark"] .hc-scene::before{opacity:.65}
 .aff-note b{flex:none;font-weight:700;color:var(--ink)}
 /* 목록 바로 위에 따로 놓일 때 — 아래 목록과 붙게 여백을 뒤집는다. */
 .aff-note.is-list{margin:0 0 16px}
-/* 가격 모달 — 위의 통계 칸과 붙지 않게, 아래 「구매하러 가기」 줄과는 가깝게. */
-.modal-body .aff-note{margin:16px 0 12px}
 
 @media(max-width:860px){
   /* 좁은 화면에서도 화살표는 카피 밖(좌우 여백 안)에 선다 — 위 주석 참고. */
@@ -827,14 +820,6 @@ html[data-theme="dark"] .bs-tip{background:rgba(30,32,36,.76);
 .ctx-ai::before{content:'';width:5px;height:5px;background:var(--brand);flex:0 0 auto}
 .ctx-ai:hover{border-bottom-color:var(--ink);color:var(--ink)}
 #cmpBody + .ctx-ai{margin:10px 20px 18px}
-/*
- * 가격 모달의 마지막 줄 — AI 진입점(왼쪽)과 구매(오른쪽).
- * .buy 는 이미 margin-left:auto 라 오른쪽 끝으로 간다(카드에서와 같다).
- * 새 스타일을 만들지 않고 두 기존 요소를 한 줄에 앉히기만 한다.
- */
-.modal-foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.modal-foot .ctx-ai{margin-bottom:0}
-.modal-foot .buy[hidden]{display:none}
 @media(max-width:640px){#cmpBody + .ctx-ai{margin:8px 14px 14px}}
 
 /* ── 헤더 오버플로 메뉴 (모바일 전용) ────────────────────────── */
@@ -1264,18 +1249,6 @@ html[data-theme="dark"] .t-low .trust-label{color:#E08B3E}
 /* 좁은 화면에서는 이유 문구를 접고 등급만 남긴다 (카드가 세로로 늘어나지 않게) */
 @media(max-width:420px){.trust-why{display:none}}
 
-/* 가격 모달의 신뢰도 근거 목록 */
-.trust-panel{margin:16px 0 4px;padding:13px 15px;border-radius:10px;
-  background:var(--surface);border:1px solid var(--line)}
-.trust-panel .tp-head{display:flex;align-items:center;gap:7px;margin-bottom:9px}
-.trust-panel .tp-sum{font-size:.78rem;color:var(--soft);line-height:1.5;margin-bottom:9px}
-.trust-panel ul{list-style:none;display:flex;flex-direction:column;gap:5px}
-.trust-panel li{font-size:.74rem;line-height:1.5;color:var(--soft);
-  display:flex;gap:7px;align-items:flex-start}
-.trust-panel li .ti{flex:none;font-family:var(--mono);font-weight:600;font-size:.7rem;line-height:1.6}
-.trust-panel li.g .ti{color:var(--down)}
-.trust-panel li.w .ti{color:#B08900}
-.trust-panel li.b .ti{color:var(--up)}
 /* 쇼핑몰을 못 불러와 캐시를 보여주는 중이라는 안내 */
 .stale-note{margin-top:14px;padding:10px 14px;border-radius:8px;font-size:.78rem;line-height:1.6;
   color:var(--up);background:rgba(201,54,43,.07);border:1px solid rgba(201,54,43,.18)}
@@ -2238,7 +2211,7 @@ body.chat-resizing #panel{transition:none}
 @container (min-width:760px){.mini-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container (min-width:940px){.mini-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 /* 카드 안 가격 흐름 — 서버가 그 옵션의 최근 관측(최대 6회)으로 보낸 값만 그린다 (api/ai.js toCard spark). */
-.mini .mspark{display:block;width:100%;height:18px;margin-top:4px;overflow:visible}
+.mini .mspark{display:block;width:100%;height:28px;margin-top:8px;overflow:visible}
 /* 바로 앞에 보여 준 카드와 같은 상품이면 카드를 다시 그리지 않고 이 한 줄만 둔다 (Chat.sameAsShownCards). */
 .mini-same{font-size:.72rem;color:var(--soft);margin-top:10px;line-height:1.5}
 .mini-same button{background:none;border:0;padding:0;margin-left:4px;font:inherit;color:var(--ink);
@@ -2310,11 +2283,6 @@ body.chat-resizing #panel{transition:none}
 .overlay{position:fixed;inset:0;background:rgba(16,16,16,.42);backdrop-filter:blur(3px);z-index:600;
   opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center;padding:24px}
 .overlay.open{opacity:1;pointer-events:auto}
-/*
- * 가격 추이 모달 — 이 서비스에서 가장 깊은 화면이다.
- * 여기서 사용자는 "이 가격이 지금 싼가"를 판단한다. 그래서 통계 3칸과
- * 판정 문구가 그래프만큼 중요하다. 라운드와 여백을 줄여 한 화면에 담는다.
- */
 .modal{background:var(--bg);width:680px;max-width:100%;max-height:92vh;overflow-y:auto;border-radius:var(--r-lg);
   transform:scale(.985) translateY(6px);transition:transform .22s cubic-bezier(.2,.8,.2,1);box-shadow:var(--shadow-lg)}
 .overlay.open .modal{transform:none}
@@ -2324,35 +2292,7 @@ body.chat-resizing #panel{transition:none}
 .modal-head .ms{font-size:.78rem;color:var(--faint);margin-top:3px}
 .modal-close{background:none;border:none;font-size:1.25rem;cursor:pointer;color:var(--faint);
   transition:color .15s;line-height:1;padding:2px 4px}.modal-close:hover{color:var(--ink)}
-/* 구매 시점 판정 — 모달에서 가장 먼저 읽혀야 하는 한 줄. */
-.verdict{margin:14px 20px 0;border-radius:var(--r);padding:11px 14px;display:flex;align-items:center;
-  gap:11px;border:1px solid var(--line);background:var(--surface)}
-.verdict.buy-v{background:var(--down-bg);border-color:rgba(10,122,70,.28)}
-.verdict.wait{background:var(--up-bg);border-color:rgba(192,57,43,.24)}
-.verdict .vi{font-size:1.15rem}
-.verdict .vt b{display:block;font-size:.88rem;font-weight:700}.verdict .vt span{font-size:.76rem;color:var(--soft)}
 .modal-body{padding:16px 20px 22px}
-.range-tabs{display:flex;gap:5px;margin-bottom:14px}
-.range-tabs button{font-size:.72rem;border:1px solid var(--line);background:var(--bg);
-  padding:6px 11px;border-radius:var(--r);cursor:pointer;color:var(--soft);
-  transition:border-color .15s,color .15s;font-family:inherit;font-variant-numeric:tabular-nums}
-.range-tabs button:hover{border-color:var(--line-2);color:var(--ink);background:var(--bg)}
-.range-tabs button.act{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
-.stat{background:var(--surface);padding:11px 12px;text-align:left;border-radius:var(--r);border:1px solid var(--line)}
-.stat span{display:block;font-size:.7rem;letter-spacing:0;color:var(--faint);
-  text-transform:none;margin-bottom:3px}
-.stat b{font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.stat.lo b{color:var(--down)}.stat.hi b{color:var(--up)}
-.trend-summary{margin-top:14px;padding:11px 14px;background:var(--surface);border:1px solid var(--line);
-  border-radius:var(--r);font-size:.82rem;display:none}
-.trend-summary.show{display:block}
-.trend-summary .ts-head{font-size:.7rem;letter-spacing:0;color:var(--faint);
-  text-transform:none;margin-bottom:5px}
-.trend-summary .ts-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.trend-summary .ts-line b{font-weight:700}
-.trend-summary .ts-down{color:var(--down)}.trend-summary .ts-up{color:var(--up)}.trend-summary .ts-flat{color:var(--soft)}
-.trend-summary .ts-dot{width:3px;height:3px;border-radius:50%;background:var(--faint);display:inline-block}
 .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);
   color:#fff;padding:13px 24px;border-radius:30px;font-size:.82rem;z-index:900;opacity:0;
   pointer-events:none;transition:.3s;box-shadow:var(--shadow-lg);max-width:90vw}
@@ -2641,18 +2581,6 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
   .modal-head .mt{font-size:1rem}
   .modal-head .ms{font-size:.74rem}
   .modal-body{padding:16px 18px 20px}
-  .verdict{margin:16px 18px 0;padding:12px 14px;gap:10px;border-radius:var(--r)}
-  .verdict .vi{font-size:1.2rem}
-  .verdict .vt b{font-size:.84rem}
-  .verdict .vt span{font-size:.72rem}
-  .range-tabs button{font-size:.64rem;padding:6px 12px}
-  .stat-row{gap:8px}
-  .stat{padding:11px 8px;border-radius:var(--r)}
-  .stat span{font-size:.5rem;margin-bottom:4px}
-  .stat b{font-size:.92rem}
-  .trend-summary{padding:11px 14px}
-  .trend-summary .ts-head{font-size:.52rem}
-  .trend-summary .ts-line{font-size:.78rem}
 
   /* ── 가격 비교 모달 ── */
   .cmp-modal{border-radius:14px}
@@ -2756,7 +2684,7 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
    아래는 개별 컴포넌트 규칙에서 놓친 나머지를 한 번에 각지게 만든다.
    원이어야 하는 것들은 여기에 없다 — 각자 자기 규칙에서 50%를 유지한다.
    ══════════════════════════════════════════════════════════════════ */
-.theme-btn,.nav-menu,.trust-panel,.stale-note,.cmp-modal,.cmp-go,.hr-note,
+.theme-btn,.nav-menu,.stale-note,.cmp-modal,.cmp-go,.hr-note,
 .filter-btn,.facet-btn,.price-input,.pchg,.ali-go,
 .wish-item .wi-buy,.sync-input,.sync-btn,.wish-clear,.profile-input,
 .profile-save-btn,.profile-reset-btn,.toast,.alert-box,.alert-product-box,
@@ -2819,7 +2747,7 @@ select:focus-visible,textarea:focus-visible,
 .tbtn.dark:focus-visible,.buy:focus-visible,.sort-btn.act:focus-visible,
 .filter-btn.act:focus-visible,.facet-btn.act:focus-visible,
 .lact.dark:focus-visible,.chat-input button:focus-visible,
-.empty-chip.strong:focus-visible,.range-tabs button.act:focus-visible{
+.empty-chip.strong:focus-visible{
   outline-color:var(--brand);outline-offset:2px
 }
 /* 헤더 검색은 필드 전체가 포커스 표시를 갖는다(입력 자체에 링을 겹치지 않는다). */
@@ -3347,7 +3275,7 @@ html[data-theme="dark"] .chat-input{border-color:var(--line)}
    · 한 줄 장수는 --cols 하나가 정한다. Drop.fillRow(app.js)도 이 값을 읽는다.
      마지막 줄이 모자라면 남은 카드가 폭을 나눠 가져 빈칸이 남지 않는다.
    · 영문·숫자는 Commissioner, 제목은 Noto Serif KR 부분집합(--display).
-   · 주황(--accent)은 «지금 고른 것» 하나에만 쓴다. 초록은 여전히 «가격이 내렸다».
+   · 주황(--accent)은 «지금 고른 것» 과 가격 그래프의 선에만 쓴다. 초록은 여전히 «가격이 내렸다».
 
    마크업 계약(id · data-act)과 섹션을 접고 펴는 규칙은 바꾸지 않았다.
    ══════════════════════════════════════════════════════════════════ */
@@ -3574,13 +3502,13 @@ html[data-theme="dark"] .dtag .dh-dot{background:var(--down)}
 
 /* 행동 한 줄 — 가격 기록이 먼저, 구매는 오른쪽 끝 */
 .card .info>.card-actions,.dacts,#results #resGrid .card .card-actions{order:8;display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;min-height:34px;margin:9px 0 0;padding:0}
-.card .card-actions .alert-btn,.dacts .lact,.dhist{display:inline-flex;align-items:center;flex:none;width:auto;min-height:34px;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:.79rem;font-weight:500;letter-spacing:0;white-space:nowrap}
-.card .card-actions .alert-btn:hover,.dacts .lact:hover{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.card .card-actions .alert-btn,.dacts .lact,.modal-foot .lact,.dhist{display:inline-flex;align-items:center;flex:none;width:auto;min-height:34px;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:.79rem;font-weight:500;letter-spacing:0;white-space:nowrap}
+.card .card-actions .alert-btn:hover,.dacts .lact:hover,.modal-foot .lact:hover{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .card .card-actions .alert-btn.hist,.dhist{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .card .alert-btn.hist i,.dhist i{font-style:normal;white-space:pre}
-.card .card-actions .buy,.dacts .lact.dark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;min-height:34px;margin:0 0 0 auto;padding:0 14px;border:1px solid var(--ink);border-radius:3.5px;background:transparent;color:var(--ink);font-size:.77rem;font-weight:600;letter-spacing:.01em;text-decoration:none;opacity:1}
-.card .card-actions .buy:hover,.dacts .lact.dark:hover{background:var(--ink);color:var(--bg);text-decoration:none}
-.dacts .lact.dark::after,.card .card-actions .buy::after{content:none}
+.card .card-actions .buy,.dacts .lact.dark,.modal-foot .buy{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;min-height:34px;margin:0 0 0 auto;padding:0 14px;border:1px solid var(--ink);border-radius:3.5px;background:transparent;color:var(--ink);font-size:.77rem;font-weight:600;letter-spacing:.01em;text-decoration:none;opacity:1}
+.card .card-actions .buy:hover,.dacts .lact.dark:hover,.modal-foot .buy:hover{background:var(--ink);color:var(--bg);text-decoration:none}
+.dacts .lact.dark::after,.card .card-actions .buy::after,.modal-foot .buy::after{content:none}
 .card .card-actions .buy.is-off,.dacts .lact.is-off{margin-left:auto;border:0;padding:0;background:none;color:var(--faint);font-weight:500;cursor:default}
 .dcard:focus-visible,.card .thumb:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
 
@@ -3749,11 +3677,53 @@ html[data-theme="dark"] .mb-chip{border-color:var(--line-2);background:transpare
 html[data-theme="dark"] :is(.card,.skel-card){background:var(--tile)}
 html[data-theme="dark"] .card:hover{background:var(--tile-hover)}
 html[data-theme="dark"] .card .thumb{background:none}
-html[data-theme="dark"] .dacts .lact:not(.dark){color:var(--soft)}
+html[data-theme="dark"] :is(.dacts .lact:not(.dark),.modal-foot .lact){color:var(--soft)}
 html[data-theme="dark"] :is(.card .card-actions .buy.is-off,.dacts .lact.is-off){background:none;color:var(--faint)}
 html[data-theme="dark"] #results .search-sidebar{border:0;background:none}
 
-/* ── 8. 나머지 면도 같은 모서리로 ───────────────────────────────── */
+/* ── 8. 가격 창 ──────────────────────────────────────────────────
+   지금 가격 → 판정과 한 문장 → 그래프 → 접어 둔 기록 → 다음 행동. 그래프 자체의 모양은 price-graph.js 에 있다. */
+#overlay .modal{width:720px}
+#overlay .modal-head{padding:22px 28px 0;border-bottom:0}
+#overlay .modal-body{padding:18px 28px 24px}
+#overlay .modal-head .mt{font-family:var(--display);font-size:1.25rem;font-weight:700;letter-spacing:-.03em}
+#modalProd{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--soft);font-size:.86rem;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.modal-now{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+.modal-now b{font-size:2.2rem;font-weight:700;line-height:1.25}
+.modal-now span{color:var(--soft);font-size:.86rem}
+.verdict{margin:4px 0 16px}
+.verdict b{font-size:1.2rem;font-weight:700}
+.verdict p{margin:3px 0 0;font-size:.98rem;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.verdict.buy-v b{color:var(--down)}
+.verdict.wait b{color:var(--up)}
+#priceGraph:empty{min-height:341px}
+.modal-more{border-top:1px solid var(--line)}
+.modal-more{margin-top:14px}
+.modal-more summary{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:48px;padding-right:22px;position:relative;font-size:.88rem;font-weight:600;list-style:none;cursor:pointer}
+.modal-more summary::-webkit-details-marker{display:none}
+.modal-more summary::after{content:'';position:absolute;right:4px;top:19px;width:7px;height:7px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.modal-more[open] summary::after{top:23px;transform:rotate(225deg)}
+.modal-more summary span,.modal-more summary small{color:var(--soft);font-size:.86rem;font-weight:400}
+.modal-more h3{margin:4px 0 8px;font-size:.86rem;font-weight:700}
+.modal-more>div:not(:empty){margin-bottom:20px}
+.modal-more ul{display:grid;gap:5px;list-style:none;color:var(--soft);font-size:.84rem;line-height:1.5}
+.modal-more li{display:flex;gap:8px}
+.modal-more li i{flex:none;font-style:normal;font-weight:700}
+.modal-more li.g i{color:var(--down)}
+.modal-more li.b i{color:var(--up)}
+.modal-body .aff-note{margin:14px 0 16px}
+.modal-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.modal-foot .buy{min-height:46px;margin:0;padding:0 24px;font-size:.92rem}
+.modal-foot .buy[hidden]{display:none}
+@media(max-width:640px){
+  #overlay .modal-head{padding:18px 20px 0}
+  #overlay .modal-body{padding:14px 20px}
+  #priceGraph:empty{min-height:303px}
+  .modal-foot{justify-content:space-between;gap:4px 12px}
+  .modal-foot .buy{width:100%}
+}
+
+/* ── 9. 나머지 면도 같은 모서리로 ───────────────────────────────── */
 .chat-input input,.chat-input button,.cs-chip{border-radius:var(--r)}
 .cmp-modal,.modal,.alert-box{border-radius:var(--r-lg)}
 @media(prefers-reduced-motion:reduce){
