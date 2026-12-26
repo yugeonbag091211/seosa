@@ -12,7 +12,9 @@
  * 바뀌었고 «프론트 소스» 라는 검사 대상은 그대로다.
  *
  * ── 왜 합쳐서 돌려주나 ──────────────────────────────────────────
- * 세 파일을 이어 붙이면 분리 전 index.html 과 «내용이 같은» 문자열이 된다.
+ * 가격 그래프(public/price-graph.js, 2026-12-26)도 앱 JS 에서 갈라져 나온 것이라 함께 읽는다.
+ *
+ * 파일들을 이어 붙이면 분리 전 index.html 과 «내용이 같은» 문자열이 된다.
  * 그래서 기존 검사가 긍정이든 부정이든(!includes) 똑같이 동작한다 —
  * 테스트의 의도를 바꾸지 않고 파일 분리만 흡수한다.
  *
@@ -28,9 +30,9 @@ function read(name) {
   return fs.readFileSync(path.join(PUBLIC, name), 'utf8');
 }
 
-/** 마크업 + CSS + 앱 JS 를 이어 붙인 것 — 분리 전 index.html 과 내용이 같다. */
+/** 마크업 + CSS + 앱 JS + 가격 그래프를 이어 붙인 것 — 분리 전 index.html 에 해당한다. */
 function frontendSource() {
-  return read('index.html') + '\n' + read('styles.css') + '\n' + read('app.js');
+  return read('index.html') + '\n' + read('styles.css') + '\n' + read('app.js') + '\n' + read('price-graph.js');
 }
 
 /** 앱 JS 만 (public/app.js). 가짜 DOM 에서 «실행» 할 때 쓴다. */

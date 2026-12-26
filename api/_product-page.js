@@ -39,6 +39,7 @@ const { observedKstDate, kstToday, productLifecycle, sameVendorRows, acceptedObs
 const { statsFrom } = require('./_pricestat');
 const { dealOf } = require('./_deal');
 const { cachePublic } = require('./_http');
+const GRAPH = require('../public/price-graph.js');
 
 /** 절대 URL 의 기준. 배포 도메인이 바뀌면 환경변수로 덮는다. */
 const SITE = String(process.env.SITE_ORIGIN || 'https://seosa.ai.kr').replace(/\/+$/, '');
@@ -51,8 +52,6 @@ const SITEMAP_MAX = 5000;
 const MAX_ROWS = 3000;
 /** 같은 검색어의 다른 상품(내부 링크) 수. */
 const SIBLINGS = 3;
-/** 그래프에 그릴 최근 점. */
-const SPARK_POINTS = 30;
 
 const PAGE_CACHE_S = 60 * 60;         // 1시간 — 가격은 하루 한 번 바뀐다
 const SITEMAP_CACHE_S = 12 * 60 * 60; // 12시간
@@ -286,24 +285,14 @@ async function buildView(pid, mall, cacheStatus) {
   return { row, product, points, stat, deal, life, price, indexable, today };
 }
 
-/* ── 스파크라인 ─────────────────────────────────────────────────── */
-function sparkSvg(points) {
-  const pts = (points || []).slice(-SPARK_POINTS);
-  if (pts.length < 2) return '';
-  const W = 640, H = 140, PAD = 8;
-  const prices = pts.map(p => p.price);
-  const lo = Math.min.apply(null, prices), hi = Math.max.apply(null, prices);
-  const span = hi - lo;
-  if (!(span > 0)) return '';
-  const x = i => PAD + (i / (pts.length - 1)) * (W - PAD * 2);
-  const y = v => H - PAD - ((v - lo) / span) * (H - PAD * 2);
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.price).toFixed(1)}`).join(' ');
-  const last = pts[pts.length - 1];
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="140" role="img"
-    aria-label="최근 ${pts.length}일 가격 그래프, 최저 ${won(lo)}원, 최고 ${won(hi)}원">
-    <path d="${d}" fill="none" stroke="#8A6D1C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${x(pts.length - 1).toFixed(1)}" cy="${y(last.price).toFixed(1)}" r="4" fill="#8A6D1C"/>
-  </svg>`;
+/* ── 가격 그래프 ──────────────────────────────────────────────────
+ * 상품 창과 같은 그래프(public/price-graph.js)를 서버에서 먼저 그린다. 기간 바꾸기 ·
+ * 날짜 짚기는 브라우저가 data-price-graph 를 읽어 붙인다. 점이 둘 미만이면 빈 문자열. */
+function graphHtml(points, today) {
+  const graph = GRAPH.html(points, { today });
+  if (!graph) return '';
+  return `<p class="say">${esc(GRAPH.sentence(points, { today }))}</p>
+    <div class="pg" data-price-graph="${esc(JSON.stringify(points.map(p => [p.date, p.price])))}">${graph}</div>`;
 }
 
 /* ── HTML ───────────────────────────────────────────────────────── */
@@ -324,13 +313,11 @@ const CSS = [
   '.verdict{margin:12px 0 0;padding:14px 16px;border-left:3px solid var(--brass);background:#faf8f3;border-radius:0 6px 6px 0}',
   '.verdict b{display:block;font-size:1rem;margin-bottom:6px}.verdict ul{margin:0;padding-left:18px;font-size:.86rem;color:var(--soft)}.verdict li+li{margin-top:3px}',
   '.verdict .warn{color:var(--up)}',
-  '.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0 10px}@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}',
-  '.stat{border:1px solid var(--line);border-radius:6px;padding:10px 12px}.stat span{display:block;font-size:.7rem;color:var(--soft)}.stat b{font-size:1rem;font-variant-numeric:tabular-nums}',
-  '.spark{border:1px solid var(--line);border-radius:6px;padding:10px;margin:8px 0 6px}.note{font-size:.74rem;color:var(--soft)}',
+  '.note{font-size:.74rem;color:var(--soft)}',
   '.cta{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}',
   '.btn{display:inline-block;padding:12px 18px;border-radius:6px;text-decoration:none;font-size:.9rem;font-weight:700;border:1px solid var(--ink)}',
   '.btn.primary{background:var(--ink);color:#fff}.btn.off{opacity:.45;pointer-events:none}',
-  'button.btn{font-family:inherit;background:var(--bg);color:var(--ink);cursor:pointer}.btn[aria-pressed=true]{background:#f3f4f6}.journey{margin:18px 0;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.journey ol{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.journey span{display:block;font-size:.72rem;color:var(--soft)}.journey b{font-variant-numeric:tabular-nums}',
+  'button.btn{font-family:inherit;background:var(--bg);color:var(--ink);cursor:pointer}.btn[aria-pressed=true]{background:#f3f4f6}',
   '.unitprice{color:var(--soft);font-size:.82rem;margin:-6px 0 10px}',
   '.goodbuy{margin:14px 0;padding:12px 14px;background:var(--surface,#f4f5f7);border-radius:6px;font-size:.86rem}.goodbuy b{display:block;font-size:.95rem}.goodbuy span{display:block;color:var(--soft);font-size:.78rem;margin-top:3px}',
   'h2{font-size:1rem;margin:34px 0 10px}.sib{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}',
@@ -341,9 +328,6 @@ const CSS = [
   '.trust{font-size:.78rem;color:var(--soft);margin-top:10px}',
   // 제휴 고지 — public/index.html .aff-note 와 같은 모양·문구 (그 주석 참고)
   '.aff-note{display:flex;align-items:baseline;gap:8px;margin:22px 0 -10px;padding:8px 12px;background:var(--surface,#f4f5f7);border-radius:6px;font-size:.8rem;line-height:1.55;color:var(--soft);word-break:keep-all;overflow-wrap:anywhere}.aff-note b{flex:none;color:var(--ink)}',
-  // 가격 요약 (2026-10-02) — .stats 와 같은 칸 모양을 쓴다
-  '.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 10px}@media(max-width:560px){.facts{grid-template-columns:repeat(2,1fr)}}',
-  '.facts div{border:1px solid var(--line);border-radius:6px;padding:10px 12px}.facts dt{font-size:.7rem;color:var(--soft)}.facts dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}',
   '.facts .dn{color:var(--down)}.facts .upc{color:var(--up)}.lead{font-size:.88rem;color:var(--soft);margin:0}.lead b{color:var(--ink);font-weight:600}',
   '.thumb.noimg:after{content:"이미지 없음";color:var(--soft);font-size:.8rem}',
   '.explore p{margin:0;font-size:.86rem}.explore a{color:var(--ink)}',
@@ -383,20 +367,21 @@ const CSS = [
   .product-actions .btn{display:flex;align-items:center;justify-content:center;min-height:48px;padding:11px 15px;border-radius:999px;border-color:var(--line-2);font-size:.82rem;white-space:nowrap}
   .product-actions .btn.primary{background:#211e1b;color:#fff;border-color:#211e1b}
   .price-history-panel,.seller-panel{margin-top:28px;padding:24px;border:1px solid var(--line);border-radius:22px;background:rgba(255,255,255,.9);box-shadow:0 5px 24px rgba(36,28,22,.025)}
-  .panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:16px}
-  .panel-eyebrow{font-size:.63rem;font-weight:650;letter-spacing:.13em;color:var(--soft)}
-  .panel-heading h2{font-size:1.35rem;letter-spacing:-.045em;margin:2px 0 0}
-  .panel-heading .note{max-width:480px;font-size:.68rem;line-height:1.5;text-align:right}
-  .price-history-panel .facts,.price-history-panel .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
-  .price-history-panel .facts div,.price-history-panel .stat{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
-  .price-history-panel .facts dt,.price-history-panel .stat span{font-size:.7rem;color:var(--soft)}
-  .price-history-panel .facts dd,.price-history-panel .stat b{font-size:.94rem;font-variant-numeric:tabular-nums}
-  .price-history-panel .spark{padding:20px 12px;margin:10px 0 6px;border:0;border-radius:15px;background:#fbfaf9;overflow:hidden}
-  .price-history-panel .spark svg{display:block;width:100%;height:auto;max-height:300px}
-  .price-history-panel .lead{margin-top:9px}
-  .price-history-panel .journey{margin:18px 0;padding:17px 0}
-  .price-history-panel h2#price-summary{margin:20px 0 10px;font-size:1rem}
-  .seller-panel .panel-heading{margin-bottom:10px}
+  .price-history-panel h2{margin:0 0 6px;font-size:1.35rem;letter-spacing:-.045em}
+  .price-history-panel .say{margin:0 0 16px;font-size:1.02rem;word-break:keep-all}
+  .price-history-panel .columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 44px;align-items:start;padding-bottom:10px}
+  .price-history-panel .columns h2{margin:6px 0 8px;font-size:.95rem;letter-spacing:0}
+  .facts{margin:0 0 14px}
+  .facts div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--line);font-size:.86rem}
+  .facts dt{color:var(--soft)}
+  .facts dd{margin:0;font-weight:650;text-align:right}
+  .price-history-panel details{margin-top:14px;border-top:1px solid var(--line)}
+  .price-history-panel summary{position:relative;padding:14px 0;font-size:.92rem;font-weight:650;list-style:none;cursor:pointer}
+  .price-history-panel summary::-webkit-details-marker{display:none}
+  .price-history-panel summary::after{content:'';position:absolute;right:6px;top:20px;width:7px;height:7px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+  .price-history-panel [open] summary::after{top:24px;transform:rotate(225deg)}
+  .price-history-panel .lead{word-break:keep-all}
+  .price-history-panel .note{margin:18px 0 0;line-height:1.55;word-break:keep-all}
   .seller-panel h2{margin-top:0}
   footer{margin:40px auto 30px;padding-top:18px}
   .mobile-tabbar{display:none}
@@ -405,6 +390,7 @@ const CSS = [
     .product-layout{grid-template-columns:minmax(0,1fr) minmax(340px,.95fr);gap:22px}
     header .wrap{height:64px}
     .price-history-panel,.seller-panel{padding:18px}
+    .price-history-panel .columns{grid-template-columns:minmax(0,1fr)}
   }
   @media(max-width:640px){
     .wrap{padding-inline:16px}
@@ -425,11 +411,7 @@ const CSS = [
     .product-actions .btn.primary{grid-column:1/-1;grid-row:1}
     .product-actions .btn{min-height:44px}
     .price-history-panel,.seller-panel{margin-top:18px;padding:15px;border-radius:18px}
-    .panel-heading{display:block;margin-bottom:12px}
-    .panel-heading .note{display:block;text-align:left;margin-top:7px}
-    .panel-heading h2{font-size:1.18rem}
-    .price-history-panel .facts,.price-history-panel .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .price-history-panel .spark{padding:12px 4px}
+    .price-history-panel h2{font-size:1.18rem}
     footer{margin:28px auto 20px;font-size:.7rem}
     .mobile-tabbar{position:fixed;z-index:260;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);padding:7px 8px max(8px,env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
     .mobile-tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:46px;color:var(--soft);text-decoration:none}
@@ -484,8 +466,8 @@ function signedPct(p) {
  * 검색봇이 읽지 못한다). 값은 전부 api/_seo.priceSummary 가 이 상품의 기록에서
  * 계산한 것이다. 기록이 모자란 줄은 그리지 않는다.
  */
-function summaryHtml(s) {
-  if (!s || !(s.prev || s.window7 || s.window30)) return '';
+function summaryHtml(s, stat) {
+  if (!s || !stat || stat.count < 2) return '';
   const rows = [];
   if (s.prev) {
     const cls = s.prev.diff < 0 ? 'dn' : s.prev.diff > 0 ? 'upc' : '';
@@ -500,7 +482,8 @@ function summaryHtml(s) {
     const cls = s.vsAvg30Pct < 0 ? 'dn' : s.vsAvg30Pct > 0 ? 'upc' : '';
     rows.push(`<div><dt>30일 평균 대비</dt><dd${cls ? ` class="${cls}"` : ''}>${signedPct(s.vsAvg30Pct)}</dd></div>`);
   }
-  // 업데이트 날짜는 칸이 아니라 문장 줄 머리에 둔다 — 칸이 5개면 4열 격자에서 한 칸만 줄을 넘는다.
+  rows.push(`<div><dt>수집 이후 최저 · 최고</dt><dd>${won(stat.low)}원 · ${won(stat.high)}원</dd></div>`);
+  rows.push(`<div><dt>가격 기록</dt><dd>${stat.count}일</dd></div>`);
   return `
   <section aria-labelledby="price-summary">
     <h2 id="price-summary">가격 요약</h2>
@@ -590,14 +573,6 @@ function renderPage(v, siblings, ctx) {
   const reasons = (deal.reasons || []).slice(0, 3);
   const cautions = (deal.cautions || []).slice(0, 2).concat((deal.anomalies || []).slice(0, 1).map(a => a.note));
 
-  const statsHtml = stat ? `
-    <div class="stats">
-      <div class="stat"><span>기록</span><b>${points.length}일</b></div>
-      <div class="stat"><span>수집 이후 최저</span><b>${won(stat.low)}원</b></div>
-      <div class="stat"><span>30일 평균</span><b>${stat.avg30 > 0 ? won(stat.avg30) + '원' : '—'}</b></div>
-      <div class="stat"><span>수집 이후 최고</span><b>${won(stat.high)}원</b></div>
-    </div>` : '';
-
   /*
    * ── 얼마면 좋은 가격인가 · 단위 가격 (2026-09-07 통합) ─────────────
    *
@@ -620,7 +595,7 @@ function renderPage(v, siblings, ctx) {
     ? `<div class="unitprice">${esc(unit.unit)}당 ${won(unit.unitPrice)}원</div>`
     : '';
 
-  const spark = sparkSvg(points);
+  const graph = graphHtml(points, v.today);
   const trust = product.trust && product.trust.label
     ? `<div class="trust">가격 신뢰도 · ${esc(product.trust.label)}${product.trust.summary ? ` — ${esc(product.trust.summary)}` : ''}</div>`
     : '';
@@ -634,8 +609,6 @@ function renderPage(v, siblings, ctx) {
       </a></li>`).join('')}
     </ul>` : '';
 
-  const storyPoints = points.length >= 3 ? [points[0], points[Math.floor((points.length - 1) / 2)], points[points.length - 1]] : [];
-  const storyHtml = storyPoints.length ? `<section class="journey" aria-labelledby="price-story"><h2 id="price-story">가격에도 서사가 있습니다.</h2><ol>${storyPoints.map((p, i) => `<li><span>${i === 2 ? '오늘' : esc(p.date)}</span><b>${won(p.price)}원</b></li>`).join('')}</ol></section>` : '';
   const radarProduct = JSON.stringify({ title, productId: product.productId, mall: product.mall, mallLabel: mall, price, link, image: img, verdict: deal.verdict, verdictLabel: deal.label, verdictReason: reasons[0] || '' }).replace(/</g, '\\u003c');
   const purchaseProduct = JSON.stringify(displayOffer).replace(/</g, '\\u003c');
 
@@ -660,6 +633,7 @@ function renderPage(v, siblings, ctx) {
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${SEO.verificationMeta()}
 <script src="/radar-store.js"></script>
+<script defer src="/price-graph.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SEOSA">
 <meta property="og:locale" content="ko_KR">
@@ -672,6 +646,7 @@ ${SEO.verificationMeta()}
 <meta name="twitter:description" content="${esc(desc)}">
 ${SEO.jsonLdScript(jsonLd)}
 <style>${CSS}</style>
+<style id="pg-css">${GRAPH.CSS}</style>
 </head>
 <body>
 <header><div class="wrap">
@@ -712,11 +687,11 @@ ${SEO.jsonLdScript(jsonLd)}
   </section>
 
   <section class="price-history-panel" id="price-history" aria-label="가격 흐름">
-    <div class="panel-heading"><div><span class="panel-eyebrow">PRICE HISTORY</span><h2>가격 흐름</h2></div><span class="note">${esc(priceSourceNote(row.mall || product.mall))}</span></div>
-    ${summaryHtml(summary)}
-    ${statsHtml}
-    ${spark ? `<div class="spark">${spark}</div>` : (points.length ? `<div class="note">기록 ${points.length}일치 — 그래프를 그릴 만큼 값이 움직이지 않았어요.</div>` : '<div class="note">아직 가격 기록이 없어요. 내일부터 쌓입니다.</div>')}
-    ${storyHtml}
+    <h2>가격 흐름</h2>
+    ${graph || `<p class="note">${points.length ? '가격을 확인한 날이 하루뿐이라 아직 그래프가 없어요.' : '아직 가격 기록이 없어요. 내일부터 쌓입니다.'}</p>`}
+    ${graph ? `<details><summary>가격 기록 자세히 보기</summary><div class="columns">${summaryHtml(summary, stat)}
+      <section><h2>날짜별 가격</h2>${GRAPH.table(points, { today: v.today })}</section></div></details>` : ''}
+    <p class="note">${esc(priceSourceNote(row.mall || product.mall))}</p>
   </section>
 
   <div class="cta"><a class="btn" href="/?p=${encodeURIComponent(product.productId)}">SEOSA에서 가격 추이 보기</a></div>
@@ -938,6 +913,6 @@ async function sitemapHandler(req, res) {
 module.exports = {
   productHandler, pageHandler, sitemapHandler,
   // 테스트용 순수 함수
-  _internal: { esc, safeUrl, cleanPid, pageUrl, sparkSvg, renderPage, render404, describeForMeta, buildView, indexableProducts,
+  _internal: { esc, safeUrl, cleanPid, pageUrl, graphHtml, renderPage, render404, describeForMeta, buildView, indexableProducts,
     observedDays, isIndexableProduct, priceSourceNote, INDEX_MIN_DAYS, SITE }
 };
