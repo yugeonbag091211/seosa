@@ -50,7 +50,6 @@ function noteHtml(src, id) {
  */
 const PLACEMENTS = [
   ['hero-shelf',  'class="hero-still"',         'data-label="브랜드 소개"'],
-  ['hero-ai',     'id="hcHpLink"',              'data-label="AI 쇼핑"'],
   ['priceDrop',   'id="dropRows"',              '<section id="priceDrop"'],
   ['today',       'id="recGrid"',               '<section id="today"'],
   ['forYou',      'id="forYouGrid"',            '<section id="forYou"'],
@@ -74,8 +73,9 @@ const PLACEMENTS = [
     ok(n > b && n < t, `${id}: 같은 화면 안에서 «${target}» 보다 앞`, `boundary=${b} note=${n} link=${target.length && t}`);
   }
   // 경계 다음 화면이 시작되기 전에 고지가 있어야 한다 (다른 섹션의 고지를 빌려 쓰지 않는다)
-  const slide2 = html.indexOf('data-label="AI 쇼핑"'), slide3 = html.indexOf('data-label="구매 시점 판단"');
-  ok(noteAt(html, 'hero-ai') < slide3 && noteAt(html, 'hero-ai') > slide2, 'hero-ai: 2번 슬라이드 안에 있다');
+  // 2026-12-25: «AI 쇼핑»(헤드폰 링크) · «구매 시점 판단» 배너를 뺐다. 배너는 두 장이다.
+  const slide2 = html.indexOf('data-label="참전용사 지원"');
+  ok(slide2 > -1 && (html.match(/<div class="hc-slide/g) || []).length === 2, '히어로 배너는 두 장이다');
   ok(noteAt(html, 'hero-shelf') < slide2, 'hero-shelf: 1번 슬라이드 안에 있다');
 
   section('2. HTML 에 박힌 제휴 링크는 하나도 빠짐없이 같은 화면의 고지 뒤에 있다');
@@ -89,7 +89,10 @@ const PLACEMENTS = [
     const prevScreen = Math.max(html.lastIndexOf('class="hc-slide', at), html.lastIndexOf('<section', at));
     ok(prevNote > prevScreen, `정적 제휴 링크 ${m[1]} 앞에 같은 화면의 고지`);
   }
-  ok(count >= 1, '정적 제휴 링크를 실제로 찾았다(2026-12-02 AFFILIATE 히어로 링크 제거 후 쿠팡 1개)', `${count}개`);
+  // 2026-12-25 에 마지막 정적 링크(히어로 헤드폰)가 배너와 함께 빠져 지금은 0개다. 그래서 «찾는 식»
+  // 이 살아 있는지를 표본으로 확인한다 — 다시 넣으면 위 반복문이 고지 순서를 검사한다.
+  re.lastIndex = 0;
+  ok(re.test('<a class="x" href="https://link.coupang.com/a/sample" rel="sponsored">'), '정적 제휴 링크를 찾는 식이 살아 있다', `지금 HTML 에는 ${count}개`);
 
   section('3. JS 로 그리는 AI 답변 카드도 카드 묶음 앞에 고지를 붙인다');
   const constM = html.match(/var AFF_NOTE_HTML = '([^']*)';/);
@@ -124,12 +127,21 @@ const PLACEMENTS = [
   ok(/color:var\(--soft\)/.test(css), '글자색 --soft (--faint 아님)');
   ok(!/display:none|visibility:hidden|opacity:0/.test(css), '감추는 규칙 없음');
   ok(!/@media[^{]*\{[^}]*\.aff-note\{[^}]*display:none/.test(html), '모바일에서 감추는 미디어쿼리 없음');
+  /*
+   * 고지를 감추는 규칙은 단 하나다 — 첫 배너에 사진이 떠 있는 동안 (2026-12-25).
+   * 그 배너의 제휴 링크는 사진 뒤 책장(SVG)에만 있고, 사진이 있으면 책장이 display:none 이라
+   * 링크도 없다. 사진을 못 불러오면 img 가 지워져 책장과 고지가 «함께» 돌아온다.
+   */
+  const hides = html.match(/[^{}]*\.aff-note[^{}]*\{[^}]*(?:display:none|visibility:hidden|opacity:0)[^}]*\}/g) || [];
+  ok(hides.length === 1 && hides[0].includes('.hc-slide:has(.hero-photo) .aff-note{display:none}'), '고지를 감추는 규칙은 «사진이 떠 있는 첫 배너» 하나뿐', `${hides.length}개`);
+  ok(html.includes('.hero-art img + .hero-still{display:none}'), '같은 조건에서 책장(제휴 링크)도 감춘다');
+  ok(/<img class="hero-photo"[^>]*onerror="this\.remove\(\)"[^>]*>/.test(html), '사진을 못 불러오면 img 를 지워 책장과 고지를 함께 되돌린다');
   // 고지는 팝업 안에만 있지 않다 — 첫 화면(히어로)·목록 섹션에 직접 있다
   ok(noteAt(html, 'hero-shelf') > -1 && noteAt(html, 'today') > -1, '팝업을 열지 않아도 보이는 자리에 있다');
 
   section('6. 제휴 링크가 없는 곳에는 넣지 않는다');
-  const s3 = html.slice(slide3, html.indexOf('</div><!-- /.hc-viewport -->'));
-  ok(!s3.includes('data-aff-note'), '3·4번 히어로 슬라이드(제휴 링크 없음)에는 없다');
+  const s2 = html.slice(slide2, html.indexOf('</div><!-- /.hc-viewport -->'));
+  ok(s2.length > 500 && !s2.includes('data-aff-note'), '2번 히어로 슬라이드(제휴 링크 없음)에는 없다');
   for (const ov of ['privacyOverlay', 'termsOverlay', 'veteranOverlay', 'alertOverlay']) {
     const s = html.indexOf(`id="${ov}"`);
     const e = html.indexOf('<div class="overlay"', s + 10) > -1 ? html.indexOf('<div class="overlay"', s + 10) : s + 4000;
@@ -137,7 +149,8 @@ const PLACEMENTS = [
   }
 
   section('7. 제휴 URL·열기 방식은 그대로다');
-  ok(html.includes('href="https://link.coupang.com/a/hb5vuuKbV6" target="_blank" rel="noopener noreferrer sponsored nofollow"'), '히어로 헤드폰 쿠팡 링크 그대로');
+  // 2026-12-25 히어로 헤드폰 배너를 뺐다 — 링크도 함께 사라졌고, 다른 자리에 고지 없이 남지 않았다.
+  ok(!html.includes('hb5vuuKbV6'), '히어로 헤드폰 쿠팡 링크는 배너와 함께 제거');
   // 2026-12-02 제휴몰 연동 중단 — 히어로 예시 카드는 SEOSA 검색으로 연결한다.
   ok(!html.includes('affiliate.example.com/r4544668'), '히어로 AFFILIATE 제휴 링크 제거');
   ok(html.includes("window.open(url, '_blank', 'noopener,noreferrer');"), 'openLink: 원래 URL 을 그대로 새 탭으로');

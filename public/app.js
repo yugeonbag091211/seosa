@@ -37,7 +37,6 @@ var CONST = {
     RECENT_VIEWED:   8,
     RECENT_SEARCHES: 10,
     RECENT_SHOWN:    8,
-    HOME_CHIPS:      6,
     AUTOCOMPLETE:    6,
     CHAT_HISTORY:    10,
     SPARK_POINTS:    14,  // 스파크라인에 그릴 최근 데이터 수
@@ -81,7 +80,6 @@ var CONST = {
   SCROLL: { HEADER: 40, TOP_BTN: 600 },
   SPARK: { W: 70, H: 22 },
   VERDICT: { LOW: 0.15, HIGH: 0.85, STABLE_SPREAD: 0.005 },
-  DEFAULT_CHIPS: ['무선 이어폰', '데일리 향수', '노트북', '스마트워치', '텀블러', '가죽 가방'],
   LS: {
     WISH: 'seosa_wish',
     VIEWED: 'seosa_viewed',
@@ -271,7 +269,12 @@ var Motion = (function() {
  * ========================================================== */
 function $(id) { return document.getElementById(id); }
 function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
-function show(id, on) { var e = $(id); if (e) e.style.display = on ? 'block' : 'none'; }
+function show(id, on) {
+  var e = $(id);
+  if (e) e.style.display = on ? 'block' : 'none';
+  // 홈 상품 탭에 묶인 섹션이면 탭도 같은 상태로 맞춘다 (HomeTabs 주석 참고).
+  if (typeof HomeTabs !== 'undefined' && HomeTabs.owns(id)) HomeTabs.sync();
+}
 function setText(id, v) { var e = $(id); if (e) e.textContent = v; }
 function setHTML(id, v) { var e = $(id); if (e) e.innerHTML = v; }
 
@@ -1508,7 +1511,7 @@ var Card = {
       : '<span class="buy is-off" aria-disabled="true" title="이 상품은 판매처 링크가 확인되지 않았어요">링크 없음</span>';
 
     return '<div class="card-actions">'
-      + '<button class="alert-btn" data-act="card-history">가격 기록</button>'
+      + '<button class="alert-btn hist" data-act="card-history">가격 기록<i aria-hidden="true"> ↗</i></button>'
       + '<button class="alert-btn" data-act="card-compare">몰별 비교</button>'
       + '<button class="alert-btn" data-act="card-alert">알림</button>'
       + buy
@@ -1684,38 +1687,10 @@ document.addEventListener('error', function(e) {
 /* ============================================================
  *  [9] Grid — 카드 목록 렌더링 + 스파크라인
  * ========================================================== */
-var HomeSpotlight = {
-  render: function(item) {
-    var target = $('heroSpotlight');
-    if (!target) return;
-    target.innerHTML = '';
-    target.hidden = true;
-    if (!item || !item.title) return;
-
-    // 홈 대표 카드는 추천 API가 준 첫 상품을 기존 카드 렌더러로 표시한다.
-    // 저장·가격 기록·비교·알림·구매 이벤트는 기존 data-act 위임을 그대로 쓴다.
-    AppState.products[productKey(item.title, item.mall, item.productId, item.vendorItemId)] = item;
-    var wrap = document.createElement('div');
-    wrap.innerHTML = Card.html(item);
-    var card = wrap.firstElementChild;
-    if (!card) return;
-    card.classList.add('spotlight-card');
-    target.appendChild(card);
-    target.hidden = false;
-    Motion.watchCard(card, 0);
-    Grid.fillSparklines(target, [item]);
-    Wish.markHearts();
-  }
-};
-
 var Grid = {
 
   render: function(el, items, append) {
     if (!el) return;
-    if (el.id === 'recGrid' && !append) {
-      HomeSpotlight.render(items && items.length ? items[0] : null);
-      items = items && items.length ? items.slice(1) : items;
-    }
     if (!append) {
       Motion.clear(el);
       el.innerHTML = '';
@@ -2137,8 +2112,9 @@ var Theme = {
 
     var btn = $('themeBtn');
     if (btn) {
-      btn.textContent = mode === 'dark' ? '☀' : '☾';
+      // 메뉴 안의 한 줄이다. 다른 항목과 첫 글자가 나란하도록 기호 없이 말로만 적는다.
       btn.title = mode === 'dark' ? '라이트모드 전환' : '다크모드 전환';
+      btn.textContent = btn.title;
     }
 
     // 차트가 열려 있으면 색상 갱신
@@ -2268,6 +2244,84 @@ var Share = {
  *  [11] Search — 검색
  * ========================================================== */
 var HOME_SECTIONS = ['today', 'monthly', 'recent', 'priceDrop', 'forYou', 'histRec'];
+
+
+/* ============================================================
+ *  [9-1] HomeTabs — 「지금 살펴볼 상품」 탭 (2026-12-25)
+ *
+ *  핫딜 · 오늘의 셀렉션 · 이달의 추천을 한 자리에서 바꿔 본다.
+ *
+ *  ★ «섹션을 보여 줄 수 있는가» 는 예전처럼 show(id) 가 정한다(검색 중이면
+ *    접고, 데이터가 없으면 접는다). 여기서는 그중 «어느 하나를 펼칠지» 만
+ *    고른다. 그래서 검색 ↔ 홈 이동이나 데이터 실패 처리는 한 줄도 바뀌지 않는다.
+ *
+ *  ★ 사용자가 고른 탭(picked)은 기억한다. 고르기 전에는 앞 탭부터 자동으로
+ *    고른다 — 핫딜이 비어 접히면 오늘의 셀렉션이 그 자리를 받는다.
+ * ========================================================== */
+var HomeTabs = {
+  IDS: ['priceDrop', 'today', 'monthly'],
+  picked: '',
+
+  owns: function(id) { return HomeTabs.IDS.indexOf(id) > -1; },
+  tab:  function(id) { return $('tab-' + id); },
+
+  available: function(id) {
+    var el = $(id);
+    return !!el && el.style.display !== 'none';
+  },
+
+  /** 지금 펼칠 탭. 보여 줄 수 있는 것이 하나도 없으면 빈 문자열. */
+  current: function() {
+    if (HomeTabs.picked && HomeTabs.available(HomeTabs.picked)) return HomeTabs.picked;
+    return HomeTabs.IDS.filter(HomeTabs.available)[0] || '';
+  },
+
+  sync: function() {
+    var now = HomeTabs.current();
+    HomeTabs.IDS.forEach(function(id) {
+      var on = id === now, panel = $(id), tab = HomeTabs.tab(id);
+      if (panel) panel.classList.toggle('is-tab-off', !on);
+      if (!tab) return;
+      tab.hidden = !HomeTabs.available(id);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      // 탭 묶음은 Tab 키 한 번으로 지나가고, 안에서는 화살표로 옮긴다.
+      tab.setAttribute('tabindex', on ? '0' : '-1');
+    });
+  },
+
+  /** 사용자가 탭(또는 헤더 메뉴)을 골랐다. 보여 줄 수 없는 목록이면 false. */
+  open: function(id) {
+    if (!HomeTabs.owns(id) || !HomeTabs.available(id)) return false;
+    HomeTabs.picked = id;
+    HomeTabs.sync();
+    if (id === 'monthly') Monthly.fillFirst();
+    return true;
+  },
+
+  init: function() {
+    var list = $('homeTabs');
+    if (list) list.addEventListener('keydown', function(e) {
+      var ids = HomeTabs.IDS.filter(HomeTabs.available);
+      var at = ids.indexOf(HomeTabs.current());
+      var to = e.key === 'ArrowRight' ? at + 1
+             : e.key === 'ArrowLeft'  ? at - 1
+             : e.key === 'Home'       ? 0
+             : e.key === 'End'        ? ids.length - 1 : null;
+      if (to === null || !ids.length) return;
+      e.preventDefault();
+      to = (to + ids.length) % ids.length;
+      HomeTabs.open(ids[to]);
+      var t = HomeTabs.tab(ids[to]);
+      if (t) t.focus();
+    });
+    // 이미 홈에 있는데 주소에 #priceDrop 이 붙은 경우. 다른 탭이 펼쳐져 있으면
+    // 접힌 구역이라 브라우저가 옮겨 갈 자리가 없다 — 탭부터 열어 준다.
+    window.addEventListener('hashchange', function() {
+      if (location.hash === '#priceDrop' && !isSearching() && HomeTabs.open('priceDrop')) $('priceDrop').scrollIntoView();
+    });
+    HomeTabs.sync();
+  }
+};
 
 
 /* ============================================================
@@ -2900,23 +2954,7 @@ var Search = {
 
     // 홈 섹션 숨기고 결과 영역 열기
     HOME_SECTIONS.forEach(function(id) { show(id, false); });
-    /*
-     * 서비스 설명 블록을 접는다.
-     *
-     * ★ .values 만이 아니라 그것을 담은 섹션 전체를 접는다 (2026-08-30).
-     *   같은 섹션 안에 기능 안내 카드 2장(.feature-cards)이 함께 들어 있어서,
-     *   예전에는 검색 결과 화면 맨 위에 "내 취향 설정 / 가격 알림 신청"
-     *   카드 두 장이 남아 있었다. 검색 결과를 보러 온 사람에게 가장 먼저
-     *   보이는 것이 설정 안내인 셈이다.
-     */
-    var values = document.querySelector('.values');
-    if (values) (values.closest('section') || values).style.display = 'none';
-    /*
-     * 「오늘의 기록」 바도 접는다.
-     * 그 줄은 홈의 상태("오늘 가격이 내려간 상품 8개")를 말하는데, 검색
-     * 결과를 보는 중에는 화면 내용과 어긋난다. 카테고리 내비게이션도 함께
-     * 접힌다 — 결과 화면에는 자체 필터·정렬 바가 이미 있다.
-     */
+    // 홈 머리(사진 타일 · 상품 탭)도 접는다 — 결과 화면에는 자체 필터·정렬 바가 있다.
     var heroEl = document.querySelector('.hero');
     if (heroEl) heroEl.style.display = 'none';
     /*
@@ -3338,13 +3376,7 @@ var Search = {
     show('facetBar', false);
     show('today', true);
 
-    // 설명 섹션 · 기록 바 · 카테고리 내비게이션 되돌리기 (Search.run 에서 접었다)
-    var values = document.querySelector('.values');
-    if (values) {
-      values.style.display = 'grid';
-      var vSec = values.closest('section');
-      if (vSec) vSec.style.display = '';
-    }
+    // 배너와 홈 머리 되돌리기 (Search.run 에서 접었다)
     var heroEl = document.querySelector('.hero');
     if (heroEl) heroEl.style.display = '';
     var bandEl = document.querySelector('.hero-band');
@@ -3442,11 +3474,14 @@ var Rec = {
     Rec.offset = 0;
     AppState.recKey = ''; // 빈 문자열 → API가 랜덤 선택
 
-    setText('recKey', '불러오는 중…');
     var sk = Skeleton.start($('recGrid'), CONST.SKELETON.REC_COUNT);
     Api.call('getDailyRecommendations', [''],
       function(d) { sk.done(function() { Rec.show(d); }); },
-      function()  { sk.done(function() { setText('recKey', '불러오기 실패'); setHTML('recGrid', ''); }); }
+      function()  {
+        sk.done(function() {
+          setHTML('recGrid', '<div class="empty" style="grid-column:1/-1">상품을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>');
+        });
+      }
     );
   },
 
@@ -3457,7 +3492,6 @@ var Rec = {
     AppState.recKey = kw;
 
     Rec.renderChips(); // 활성 칩 표시 갱신
-    setText('recKey', kw);
     var sk = Skeleton.start($('recGrid'), CONST.SKELETON.REC_COUNT);
     Api.rec(kw, 0)
       .then(function(d) { sk.done(function() { Rec.show(d); }); })
@@ -3470,10 +3504,11 @@ var Rec = {
 
   // 이 키워드 더보기 — 같은 키워드 다음 8개, 소진 시 처음으로 순환
   more: function() {
-    if (!GS || !AppState.recKey || AppState.recKey === '미리보기') {
+    if (!GS || AppState.recKey === '미리보기') {
       toast('배포 후 사용할 수 있어요');
       return;
     }
+    if (!AppState.recKey) { Rec.load(); return; }   // 첫 불러오기가 실패한 뒤 — 같은 버튼이 다시 불러온다
 
     var kw = AppState.recKey;
     var sk = Skeleton.start($('recGrid'), CONST.SKELETON.REC_COUNT);
@@ -3523,7 +3558,6 @@ var Rec = {
   show: function(data) {
     if (!data) return;
     AppState.recKey = data.keyword || '추천';
-    setText('recKey', AppState.recKey);
     var count = (data.products && data.products.length) || 0;
     Rec.offset += count;
 
@@ -3560,10 +3594,10 @@ var Monthly = {
     var chips = document.querySelectorAll('.mb-chip');
     chips.forEach(function(c) {
       c.style.background = c.dataset.kw === keyword ? 'var(--ink)' : '';
-      c.style.color = c.dataset.kw === keyword ? '#fff' : '';
+      c.style.color = c.dataset.kw === keyword ? 'var(--bg)' : '';
+      c.setAttribute('aria-pressed', c.dataset.kw === keyword ? 'true' : 'false');
     });
 
-    setText('monthActiveKey', '#' + keyword);
     show('monthTools', true);
 
     var grid = $('monthGrid');
@@ -3575,8 +3609,10 @@ var Monthly = {
         if (append) {
           Grid.render(grid, products, true);
         } else {
-          if (sk) sk.done(function() { Grid.render(grid, products); });
-          else Grid.render(grid, products);
+          var paint = products.length
+            ? function() { Grid.render(grid, products); }
+            : function() { Monthly.renderEmpty(grid, keyword); };
+          if (sk) sk.done(paint); else paint();
         }
         Monthly.offset += products.length;
       })
@@ -3592,17 +3628,46 @@ var Monthly = {
       });
   },
 
+  /*
+   * 이 탭은 «저장해 둔» 상품만 보여 준다. 계절 키워드는 저장된 상품이 하나도
+   * 없는 달이 있다(2026-12 키워드 8개가 모두 그랬다). «검색 결과가 없습니다» 는
+   * 검색하지 않은 사람에게 틀린 말이고 막다른 길이라, 사실대로 적고 같은
+   * 낱말로 바로 검색할 단추를 준다. 더 볼 상품이 없으니 더보기도 접는다.
+   */
+  renderEmpty: function(grid, keyword) {
+    show('monthTools', false);
+    if (!grid) return;
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">'
+      + '「' + Fmt.esc(keyword) + '」 상품은 아직 기록해 둔 것이 없어요.'
+      + '<div class="empty-chips" style="margin-top:14px">'
+      + '<button class="empty-chip strong" type="button" data-act="chip" data-kw="' + Fmt.esc(keyword) + '">'
+      + '「' + Fmt.esc(keyword) + '」 검색하기</button></div></div>';
+  },
+
   more: function() {
     if (!Monthly.activeKeyword) return;
     Monthly.loadKeyword(Monthly.activeKeyword, true);
   },
 
+  /*
+   * 탭을 열었는데 상품이 아직 없으면 첫 키워드를 대신 눌러 준다.
+   * 서버가 상품 없이 키워드만 준 달에는 «준비 중» 한 줄만 보였다 — 탭을 직접
+   * 연 사람에게 한 번 더 누르게 할 이유가 없다. 칩을 누른 것과 같은 요청이고,
+   * 탭을 열기 전에는 부르지 않는다.
+   */
+  firstKeyword: '',
+  fillFirst: function() {
+    var grid = $('monthGrid');
+    if (Monthly.activeKeyword || !Monthly.firstKeyword) return;
+    if (grid && grid.querySelector('.card')) return;
+    Monthly.loadKeyword(Monthly.firstKeyword);
+  },
+
   show: function(data) {
     if (!data) return;
 
-    setText('mbNum', data.month || '');
-    setText('mbTitle', data.title || '이달의 추천');
-    setText('mbSub', data.subtitle || '');
+    Monthly.firstKeyword = (data.keywords && data.keywords[0]) || '';
+    setText('mbTitle', data.title || '이달의 추천');   // 낭독용 제목 (화면에는 탭 이름이 있다)
 
     setHTML('mbChips', (data.keywords || []).map(function(k) {
       return '<button class="mb-chip" data-act="month-chip" data-kw="' + Fmt.esc(k) + '">'
@@ -3736,6 +3801,8 @@ var Drop = {
       link: it.link || '',
       verified: !!it.verified,
       badge: it.badge || '오늘 가격 하락',
+      // 카드의 «오늘 기준» 표시. 서버가 준 관측 시각이 있을 때만 쓴다.
+      collectedAt: it.recordedAt || '',
       // 검증된 카드는 엔진의 원래 판정도 그대로 들고 간다.
       hotdealStatus: it.dealStatus || '', hotScore: it.hotScore,
       reason: ''
@@ -3745,7 +3812,8 @@ var Drop = {
   load: function() {
     Drop.items = [];
     Drop.visible = Drop.INITIAL;
-    show('priceDrop', true);
+    // 검색 주소(?q=)로 바로 들어온 화면에서는 결과 위에 로딩 칸을 펼치지 않는다.
+    show('priceDrop', !isSearching());
     Api.call('getHotdeals', [], function(items) {
       Drop.show((items || []).map(Drop.fromTodayDrop));
     }, function() {
@@ -3817,15 +3885,17 @@ var Drop = {
      * 키보드로는 도달할 수도 없었다. 스크린리더에도 그냥 텍스트 덩어리였다.
      */
     /*
-     * 가로 카드 한 장 (목업 기준).
-     *   [썸네일]  상품명
-     *             가격  ↓N%
-     *             판매처
+     * 큰 세로 카드 한 장 (2026-12-25 — 상품 카드와 같은 모양).
+     *   사진
+     *   ↓N%                      하락률 배지
+     *   상품명
+     *   가격  이전 기록가(취소선)
+     *   판매처 · 기준일 · 배지
+     *   가격 기록 ↗   알림   구매
      *
-     * 이전 기록가(prev)는 카드에서 뺐다 — 다섯 장이 한 줄에 들어가려면 폭이
-     * 좁고, 「얼마에서 얼마로」는 카드를 눌러 여는 가격 모달이 그래프로 보여
-     * 준다. 대신 title 속성으로 남겨 마우스를 올리면 확인할 수 있게 한다.
-     * 「수집 이후 최저」(atl)도 같은 이유로 title 안으로 옮긴다.
+     * 예전 카드는 다섯 장이 한 줄이라 이전 기록가를 title 로만 남겼다. 폭이
+     * 생겼으므로 「얼마에서 얼마로」 를 카드가 직접 말한다. 비교 대상이 쇼핑몰
+     * 정가가 아니라 SEOSA 의 직전 관측가라는 것은 title 과 낭독용 글자가 밝힌다.
      */
     var tip = '이전 기록가 ' + Fmt.won(prev) + '원'
       + (it.isAllTimeLow ? ' · SEOSA 수집 이후 최저' : '');
@@ -3892,10 +3962,12 @@ var Drop = {
       + ' data-price="' + price + '">'
       + '<div class="dthumb">' + thumbInner + '</div>'
       + '<div class="dmain">'
+      +   (pct > 0 ? '<div class="dtag"><span class="dchg">↓' + pct + '%</span>' + heat + '</div>' : '')
       +   '<div class="dname">' + Fmt.esc(it.title) + '</div>'
       +   '<div class="dprice">' + Fmt.won(price) + '<span class="w">원</span>'
-      +     '<span class="dchg">↓' + pct + '%</span>' + heat + '</div>'
-      +   '<div class="dmall">' + Fmt.esc(m.name) + badge + atl + '</div>'
+      +     (prev > price ? '<s class="dprev"><span class="sr-tx">이전 기록가 </span>'
+            + Fmt.won(prev) + '<span class="w">원</span></s>' : '') + '</div>'
+      +   '<div class="dmall">' + Fmt.esc(m.name) + Card.asOfHTML(it) + badge + atl + '</div>'
       /*
        * 액션 줄. 카드 전체가 「가격 추이 열기」라서 두 버튼은 각자
        * e.stopPropagation() 으로 모달이 같이 열리는 것을 막는다
@@ -3903,6 +3975,8 @@ var Drop = {
        * 링크를 모르는 상품은 상품 카드와 같은 규칙으로 눌리지 않게 둔다.
        */
       +   '<div class="dacts">'
+      // 카드 전체가 이미 「가격 추이 열기」 버튼이다. 이 글자는 그 사실을 보여 줄 뿐이라 따로 누를 곳을 만들지 않는다.
+      +     '<span class="dhist" aria-hidden="true">가격 기록<i> ↗</i></span>'
       +     '<button class="lact" data-act="ledger-alert">알림</button>'
       +     (Fmt.buyUrl(it.link, it)
             ? '<button class="lact dark" data-act="ledger-buy">구매</button>'
@@ -3937,13 +4011,26 @@ var Drop = {
     // 보이므로 브라우저 기본 앵커 이동이 닿지 않는다 — 여기서 한 번만 옮긴다.
     if (location.hash === '#priceDrop' && !isSearching() && !Drop.jumped) {
       Drop.jumped = true;
+      HomeTabs.open('priceDrop');
       $('priceDrop').scrollIntoView();
     }
   },
 
+  /*
+   * 마지막 줄이 비지 않게 한 줄 장수(CSS 의 --cols)의 배수로 올림한다.
+   * 3열이면 5 → 6, 4열이면 5 → 8. 장수는 화면 폭에 따라 CSS 가 정하므로 읽어 온다.
+   */
+  fillRow: function(n) {
+    var box = $('dropRows');
+    if (!box || !window.getComputedStyle) return n;
+    var css = window.getComputedStyle(box);
+    var cols = css && css.getPropertyValue ? parseInt(css.getPropertyValue('--cols'), 10) : 0;
+    return cols > 1 ? Math.ceil(n / cols) * cols : n;
+  },
+
   render: function() {
     var total = Drop.items.length;
-    var take = Math.min(total, Drop.visible);
+    var take = Math.min(total, Drop.fillRow(Drop.visible));
     setHTML('dropRows', Drop.items.slice(0, take).map(Drop.rowHTML).join(''));
     show('dropMore', take < total);
   },
@@ -6872,9 +6959,20 @@ var Actions = {
   // ── 네비 / 홈 ──
   'home':        function() { Search.goHome(); },
   'scroll-today':function() {
+    Nav.closeMenu();
     if (isSearching()) Search.goHome();
+    HomeTabs.open('today');
     var t = $('today'); if (t) t.scrollIntoView({ behavior: 'smooth' });
   },
+  // 이달의 키워드를 아직 못 받았으면 빈 자리 대신 오늘의 셀렉션으로 간다.
+  'scroll-month':function() {
+    Nav.closeMenu();
+    if (isSearching()) Search.goHome();
+    var id = AppState.ready.monthly && HomeTabs.open('monthly') ? 'monthly' : 'today';
+    if (id === 'today') HomeTabs.open('today');
+    var t = $(id); if (t) t.scrollIntoView({ behavior: 'smooth' });
+  },
+  'home-tab': function(el) { HomeTabs.open(el.dataset.tab); },
   /*
    * 헤더·메뉴의 «핫딜». 예전 «핫딜»은 /hotdeals.html 로 가는 링크라 언제 눌러도
    * 어딘가로 갔다. 섹션 스크롤로 바뀌면서 두 경우에 헛클릭이 된다 — 검색 중
@@ -6887,12 +6985,14 @@ var Actions = {
     if (!AppState.ready.drop) {
       // 로드 중에는 실제로 보이는 핫딜 로딩 영역으로, 비어 있으면 셀렉션으로 이동.
       var loading = $('priceDrop');
+      if (typeof HomeTabs !== 'undefined') HomeTabs.open(loading && loading.style.display !== 'none' ? 'priceDrop' : 'today');
       if (loading && loading.style.display !== 'none') { loading.scrollIntoView({ behavior: 'smooth' }); return; }
       var today = $('today');
       if (today) today.scrollIntoView({ behavior: 'smooth' });
       toast('지금 표시할 핫딜이 없어 오늘의 셀렉션으로 안내했어요.');
       return;
     }
+    if (typeof HomeTabs !== 'undefined') HomeTabs.open('priceDrop');
     var t = $('priceDrop'); if (t) t.scrollIntoView({ behavior: 'smooth' });
   },
   'scroll-top':  function() { window.scrollTo({ top: 0, behavior: 'smooth' }); },
@@ -6903,7 +7003,8 @@ var Actions = {
     var q = $('q');
     if (!q) return;
     q.focus();
-    q.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // 검색창은 헤더에 붙어 있어 대개 이미 보인다 — 보이면 화면을 움직이지 않는다.
+    q.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   },
   'chip':     function(el) { Search.run(el.dataset.kw); },
   'rs-remove':function(el, e) { e.stopPropagation(); Recent.removeSearch(el.dataset.kw); },
@@ -7007,7 +7108,7 @@ var Actions = {
   'cloud-load': function() { Sync.load(); },
 
   // ── 프로필 ──
-  'open-profile':   function() { Profile.open(); },
+  'open-profile':   function() { Nav.closeMenu(); Profile.open(); },
   'close-profile':  function() { Profile.close(); },
   'profile-cat':    function(el) { Profile.toggleCat(el); },
   'profile-budget': function(el) { Profile.toggleBudget(el); },
@@ -7112,7 +7213,7 @@ var Actions = {
   'close-alert':  function() { Alert.close(); },
   'alert-submit': function() { Alert.submit(); },
   'open-myalerts-from-alert': function() { Alert.close(); MyAlerts.open(); },
-  'open-myalerts':  function() { MyAlerts.open(); },
+  'open-myalerts':  function() { Nav.closeMenu(); MyAlerts.open(); },
   'close-myalerts': function() { MyAlerts.close(); },
 
   // ── 이메일 인증 ──
@@ -7340,7 +7441,7 @@ var Anchor = {
         aBottom -= translateY;
       }
     }
-    var targets = document.querySelectorAll('.card .buy, .card .alert-btn, .card .heart, .product-actions > *');
+    var targets = document.querySelectorAll('.card .buy, .card .alert-btn, .card .heart, .dcard .lact, .product-actions > *');
     for (var i = 0; i < targets.length; i++) {
       var target = targets[i];
       var style = window.getComputedStyle(target);
@@ -7620,33 +7721,22 @@ var Shelf = {
 
 var Init = {
 
-  renderChips: function(list) {
-    setHTML('chips', list.map(function(c) {
-      return '<button class="chip" data-act="chip" data-kw="' + Fmt.esc(c) + '">'
-        + '<span class="h">#</span>' + Fmt.esc(c) + '</button>';
-    }).join(''));
-  },
-
+  /** 인기 검색어 — 자동완성과 «이런 검색어는 어떠세요» 가 읽는다. */
   applyPopular: function(pop) {
     /*
      * 내부 점검용 키워드는 사용자에게 보여줄 말이 아니다.
      * search_stats 에 "__schema_check__" 가 9회로 1위에 올라 있어서
-     * 홈 칩과 자동완성 맨 앞에 그대로 노출되고 있었다. DB 는 건드리지 않고
+     * 자동완성 맨 앞에 그대로 노출되고 있었다. DB 는 건드리지 않고
      * 노출만 막는다 (지우는 것은 별개 판단이다).
      */
     AppState.popularKeywords = (pop || []).filter(function(p) {
       return p && p.keyword && p.keyword.indexOf('__') !== 0;
     });
-
-    var list = AppState.popularKeywords.length
-      ? AppState.popularKeywords.slice(0, CONST.LIMIT.HOME_CHIPS).map(function(p) { return p.keyword; })
-      : CONST.DEFAULT_CHIPS;
-    Init.renderChips(list);
   },
 
   /** getInitData 실패 시 개별 호출로 폴백 */
   loadIndividually: function() {
-    Api.call('getPopularKeywords', [], Init.applyPopular, function() { Init.renderChips(CONST.DEFAULT_CHIPS); });
+    Api.call('getPopularKeywords', [], Init.applyPopular, function() {});
     Rec.load();
     Monthly.load();
     Drop.load();
@@ -7657,14 +7747,8 @@ var Init = {
     bindInputs();
     ChatResize.init(); // AI 패널 너비 — 저장된 값이 있으면 복원 (데스크톱에서만 적용된다)
     Shelf.init();      // 히어로 책등 — 링크가 있는 책만 <a> 로 감싼다
-    var hpLink = $('hcHpLink');
-    if (hpLink) hpLink.addEventListener('click', function() {
-      Track.ev('external_shop_click');
-      var qs = 'event=affiliate_click&src=hero_headphone&mall=' + encodeURIComponent('예스이십사');
-      try { qs += '&vid=' + encodeURIComponent(Track.vid()); } catch (e) {}
-      Track.ping(qs);
-    });
-    HeroCarousel.init();  // 히어로 배너 4장. Shelf 뒤에 둔다 — 1번 슬라이드가 책등이다.
+    HeroCarousel.init();  // 히어로 배너. Shelf 뒤에 둔다 — 1번 슬라이드가 책등이다.
+    HomeTabs.init();      // 「지금 살펴볼 상품」 탭 — 데이터가 오기 전에는 핫딜 자리(빈 카드)를 펼쳐 둔다.
 
     /*
      * 방문 기록. 응답을 기다리지 않으므로 첫 화면을 늦추지 않는다.
@@ -7674,8 +7758,8 @@ var Init = {
     Track.visit();
 
     /*
-     * AI 진입점 노출. 히어로의 .hero-ai 는 검색창 바로 아래(첫 화면 안)에
-     * 항상 그려지므로 홈에 들어온 시점이 곧 "AI 진입점을 볼 수 있게 된" 시점이다.
+     * AI 진입점 노출. 떠 있는 AI 버튼(.fab)이 첫 화면에 항상 그려지므로
+     * 홈에 들어온 시점이 곧 "AI 진입점을 볼 수 있게 된" 시점이다.
      * 세션당 한 번만 센다 — 노출 수를 재는 값이지 렌더 수를 재는 값이 아니다.
      */
     Track.evOnce('ai_discovered');
@@ -7694,8 +7778,6 @@ var Init = {
     }
 
     if (!GS) {
-      Init.renderChips(CONST.DEFAULT_CHIPS);
-      setText('recKey', '미리보기');
       previewNotice('recGrid');
       return;
     }
@@ -7797,7 +7879,7 @@ var Init = {
  *  배너를 추가·수정할 때 이 파일의 JS 는 건드리지 않는다(HTML 주석 참고).
  *
  *  ── 겹쳐 쌓기 전환 ────────────────────────────────────────────────
- *  네 장이 같은 grid 칸(1/1)에 겹쳐 있다. 넘길 때 나가는 장은 진행 방향의
+ *  모든 장이 같은 grid 칸(1/1)에 겹쳐 있다. 넘길 때 나가는 장은 진행 방향의
  *  반대쪽으로, 들어오는 장은 진행 방향 쪽에서 들어온다. 들어오는 장을 먼저
  *  «애니메이션 없이» 바깥에 세워 두고(reflow 한 번) 그다음에 0 으로 민다 —
  *  이 두 단계를 나누지 않으면 브라우저가 시작 위치를 보지 못해 그냥 나타난다.
@@ -7890,7 +7972,7 @@ var HeroCarousel = {
     el.classList.toggle('on', pos === 0);
     /*
      * 보이지 않는 장은 스크린리더에서도 없는 것으로 친다. 이게 없으면
-     * 네 장이 한꺼번에 읽혀 어디를 듣고 있는지 알 수 없다.
+     * 모든 장이 한꺼번에 읽혀 어디를 듣고 있는지 알 수 없다.
      * (visibility:hidden 이라 탭 순서에서는 CSS 가 이미 빼 준다)
      */
     el.setAttribute('aria-hidden', pos === 0 ? 'false' : 'true');

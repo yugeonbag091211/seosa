@@ -41,20 +41,25 @@ assert(!live.includes('오늘의 하락')&&!live.includes('최근 가격이 내�
 assert(/<section id="priceDrop"[^>]*aria-label="핫딜"/.test(live),'섹션 id 는 그대로, 이름은 핫딜');
 assert(/<div class="sec-title">핫딜<span class="sec-count" id="dropCount"><\/span><\/div>/.test(live),'제목 «핫딜» + 개수 자리');
 /*
- * ── 설명 문구 (2026-09-21) ─────────────────────────────────────────
+ * ── 목록이 무엇인지 말하는 자리 (2026-09-21 · 2026-12-25 갱신) ─────────
  *
  * 예전 문구는 «SEOSA 가격 이력으로 검증한 …» 이었다. 그때는 목록에 검증
  * 통과분만 올라갔으므로 사실이었다. 이제 기본 목록이 «오늘 실제로 내려간
  * 상품» 이고 검증분은 배지로 구분되므로, 옛 문구를 그대로 두면 검증하지
  * 않은 카드까지 «SEOSA 가 검증했다» 고 말하게 된다.
  *
- * 그래서 두 가지를 같이 고정한다 — 옛 주장이 돌아오지 않는 것과,
- * 새 문구가 목록의 실제 구성을 말하는 것.
+ * 2026-12-25: 화면을 단순하게 하려고 제목 아래 설명 문장을 뺐다. 같은 사실은
+ * 카드마다 붙는 배지와 그 풀이말(title)이 상품 옆에서 말한다.
+ *
+ * 그래서 세 가지를 같이 고정한다 — 옛 주장이 돌아오지 않는 것, 뺀 문장이
+ * 되살아나지 않는 것, 배지가 두 경우를 서로 다르게 설명하는 것.
  */
 assert(!live.includes('SEOSA 가격 이력으로 검증한 지금 주목할 만한 가격이에요.'),
   '«전부 검증했다»는 옛 설명이 돌아오지 않는다');
-assert(live.includes('오늘(한국시간) 가격이 내려간 상품이에요.')&&live.includes('«SEOSA 검증» 배지를 붙였어요'),
-  '설명은 목록의 실제 구성(하락이 기본 · 검증은 배지)을 말한다');
+assert(!live.includes('오늘(한국시간) 가격이 내려간 상품이에요.'),'목록 설명 문장은 뺐다 (2026-12-25)');
+assert(live.includes('SEOSA 가격 이력으로 근거까지 확인한 핫딜입니다.')
+  &&live.includes('오늘(한국시간) 관측한 가격이 직전 관측보다 내려갔습니다. 추가 검증은 아직 통과하지 않았어요.'),
+  '배지 풀이가 목록의 실제 구성(하락이 기본 · 검증은 따로)을 상품마다 말한다');
 /*
  * ── 데이터 경로 (2026-09-20 갱신) ──────────────────────────────────
  *
@@ -108,8 +113,8 @@ assert(live.includes('<button class="nav-link" data-act="scroll-drop">핫딜</bu
   || live.includes('<a class="nav-link hide-m" href="#priceDrop" data-act="scroll-drop">핫딜</a>'),
   '헤더 «핫딜» = 이 섹션');
 assert(!live.includes('가격 변동</span>'),'같은 섹션을 가리키던 «가격 변동» 은 «핫딜» 로 합쳤다');
-// 헤더 1 + 모바일 메뉴 1 + 히어로 CTA 2 (메인 첫 배너도 핫딜로 연결).
-assert.equal((live.match(/data-act="scroll-drop"/g)||[]).length,4,'헤더 1 + 메뉴 1 + 히어로 CTA 2');
+// 헤더 1 + 모바일 메뉴 1 + 히어로 CTA 1 (메인 첫 배너. 「구매 시점 판단」 배너는 2026-12-25 에 뺐다).
+assert.equal((live.match(/data-act="scroll-drop"/g)||[]).length,3,'헤더 1 + 메뉴 1 + 히어로 CTA 1');
 assert(live.includes('data-act="scroll-drop">핫딜 보기</button>'),'모바일 메뉴 «핫딜 보기»');
 assert(radar.includes('<a href="/#priceDrop">핫딜</a>'),'레이더 «핫딜» → 홈 섹션');
 assert(/location\.hash === '#priceDrop'/.test(live),'/#priceDrop 로 들어오면 데이터가 온 뒤 섹션으로 옮긴다');

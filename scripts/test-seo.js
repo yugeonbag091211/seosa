@@ -870,7 +870,8 @@ let KST_LASTMOD_AT = 0;
     const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
     const body = html.replace(/<!--[\s\S]*?-->/g, '');
     ok((body.match(/<h1[\s>]/g) || []).length === 1, '★ 홈 H1 은 하나', String((body.match(/<h1[\s>]/g) || []).length));
-    ok((body.match(/<h2 class="hero-title">/g) || []).length === 3, '나머지 슬라이드 제목은 같은 class 의 h2 (모양 그대로)');
+    // 2026-12-25: 배너는 브랜드 · 참전용사 지원 두 장이다 (AI 쇼핑 · 구매 시점 판단을 뺐다).
+    ok((body.match(/<h2 class="hero-title">/g) || []).length === 1, '나머지 슬라이드 제목은 같은 class 의 h2 (모양 그대로)');
     ok(/<title>SEOSA · 최저가·가격비교·가격 추이<\/title>/.test(body), '홈 title');
     // cc300da(2026-11-14) 가 첫 화면 가치 문구를 바꿨다 — 공유 카드도 같은 문구여야 한다.
     ok(/<meta property="og:title" content="SEOSA · 쇼핑하기 전에, 가격부터 확인하세요">/.test(body)
@@ -892,21 +893,18 @@ let KST_LASTMOD_AT = 0;
     const wrong = cases.filter(([q, want]) => runHead(q) !== want).map(([q]) => q || '(없음)');
     ok(!!headScript && !wrong.length, '★ 열린 주소별 행동: ?q·?p(값 없음 포함) → canonical 제거 + noindex · 그 밖은 그대로', wrong.join(','));
     ok(/<a href="\/category"[^>]*>카테고리·브랜드별 최저가<\/a>/.test(body), '홈 → /category 진짜 링크');
-    const quick = body.match(/<nav class="seo-quicklinks"[\s\S]*?<\/nav>/);
-    const featured = [
-      ['/category/laptop', '노트북 가격 추이'],
-      ['/category/wireless-earbuds', '무선 이어폰 가격비교'],
-      ['/category/mouse', '마우스 가격 추이'],
-      ['/category/suitcase', '캐리어 가격비교'],
-      ['/brand/samsung', '삼성전자 상품'],
-      ['/brand/lg', 'LG전자 상품']
-    ];
-    ok(quick && featured.every(([href, label]) => quick[0].includes(`href="${href}">${label}</a>`)),
-      '★ 홈 HTML에 실제 상품 카테고리·브랜드로 연결되는 설명형 링크 6개');
-    ok(quick && body.indexOf('<main class="wrap">') < body.indexOf(quick[0])
-      && body.indexOf(quick[0]) < body.indexOf('<section id="priceDrop"'),
-      '★ 카테고리 링크는 JS 없이 메인 상단에서 보이며 숨긴 상품 섹션 안에 있지 않다');
-    ok(quick && !/data-act|onclick|<button/.test(quick[0]) && /href="\/category">전체 카테고리/.test(quick[0]),
+    /*
+     * 메인 상단의 «가격 기록 보기» 링크 줄(카테고리 4 · 브랜드 2 · 전체)은 2026-12-25 에
+     * 화면을 단순하게 하려고 뺐다. 검색봇과 JS 없는 방문자가 상품군으로 들어가는 길은
+     * 홈 → /category(허브) → 카테고리·브랜드 한 겹으로 남는다. 허브가 문턱을 넘은
+     * 상품군·브랜드를 모두 잇는다는 것은 위 11번이 확인한다.
+     */
+    ok(!/seo-quicklinks/.test(body), '메인 상단 바로가기 링크 줄은 뺐다 (2026-12-25)');
+    const hubLinks = [...body.matchAll(/<a\b[^>]*href="\/category"[^>]*>/g)];
+    const mainAt = body.search(/<main\b/), footAt = body.indexOf('<footer');
+    ok(mainAt > 0 && footAt > mainAt && hubLinks.some(m => m.index < mainAt) && hubLinks.some(m => m.index > footAt),
+      '★ 허브로 가는 링크는 상단 메뉴와 하단에 있고, 숨긴 상품 섹션 안에 있지 않다', `${hubLinks.length}개`);
+    ok(hubLinks.length && hubLinks.every(m => !/data-act|onclick/.test(m[0])),
       '★ 카테고리 탐색은 JS 이벤트가 아닌 직접 href 링크');
     ok(!/naver-site-verification" content="[^여]/.test(body), '네이버 확인 값을 지어내지 않는다 (주석 자리만)');
     const radar = fs.readFileSync(path.join(ROOT, 'public', 'radar.html'), 'utf8');
