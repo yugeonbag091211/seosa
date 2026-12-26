@@ -163,7 +163,6 @@ html[data-theme="dark"] .notice,
 html[data-theme="dark"] .mini,
 html[data-theme="dark"] .wish-item,
 html[data-theme="dark"] .search-field,
-html[data-theme="dark"] .chip,
 html[data-theme="dark"] .tbtn,
 html[data-theme="dark"] .autocomplete,
 html[data-theme="dark"] .sync-input,
@@ -179,7 +178,6 @@ html[data-theme="dark"] .card .thumb{background:var(--surface)}
 html[data-theme="dark"] .badge{background:rgba(21,21,23,.94)}
 /* .heart 는 5차에서 면을 없앴다 — 다크에서도 아이콘만 둔다. */
 html[data-theme="dark"] .b-ai{background:#232327}
-html[data-theme="dark"] .month-banner{background:#1C1C20}
 /*
  * ★ .buy 와 .search-go 는 이 목록에서 뺐다 (2026-08-30 4차 감사).
  *
@@ -411,7 +409,7 @@ header.solid{box-shadow:0 1px 0 var(--line),0 6px 16px -14px rgba(21,23,27,.35)}
 .nav-link{font-size:.84rem;color:var(--soft);cursor:pointer;transition:color .15s;font-weight:500;
   white-space:nowrap;margin-right:4px}
 .nav-link:hover{color:var(--ink)}
-/* 헤더 오른쪽 라인 아이콘 3종 (♡ · 사람 · ☰) — 목업과 같은 무게로 맞춘다. */
+/* 헤더 오른쪽 라인 아이콘 (♡ · ☰) — 같은 무게로 맞춘다. */
 .nav-ico{width:21px;height:21px;display:block}
 .icon-btn{background:none;border:0;padding:0;cursor:pointer;color:var(--soft);
   width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;
@@ -605,115 +603,22 @@ header.solid{box-shadow:0 1px 0 var(--line),0 6px 16px -14px rgba(21,23,27,.35)}
 
 /*
  * 오른쪽 그림 — 슬라이드마다 다른 유일한 부분.
- * 1번(책등 정물)은 기존 .hero-art 규칙을 그대로 쓰고, 2~4번만 여기에서 정한다.
+ * 1번(책등 정물)은 기존 .hero-art 규칙을 그대로 쓰고, 2번만 여기에서 정한다.
  */
 .hc-visual{width:100%;max-width:420px;display:flex;align-items:center;justify-content:center}
-/*
- * ★ 예시 카드임을 «구조로» 드러낸다.
- *
- * 이 화면의 숫자는 서버에서 온 값이 아니라 기능을 보여 주려고 그린 그림이다.
- * 실제 상품 가격·실제 구매 판정으로 오인되면 이 서비스가 하는 말 전체의
- * 신뢰가 깎인다. 그래서 감추지 않고 카드 머리에 «예시» 를 박아 둔다.
- */
-/*
- * 카드 면은 흰색(--card-bg)이고 밴드는 회색(--surface)이다 → 대비 1.03:1.
- * 실측 스크린샷에서 카드가 배경에 묻혀 형체가 보이지 않았다. 색을 칠하지 않고
- * «떠 있게» 만들어 푼다 — 테두리를 한 단계 진한 선으로, 그림자를 큰 쪽으로.
- */
-.hc-demo{position:relative;width:100%;background:var(--card-bg,var(--bg));
-  border:1px solid var(--line-2);border-radius:var(--r-lg,14px);
-  padding:16px 16px 14px;box-shadow:var(--shadow-lg)}
-.hc-demo-tag{display:inline-flex;align-items:center;gap:5px;
-  font-size:.62rem;font-weight:700;letter-spacing:.02em;color:var(--faint);
-  border:1px solid var(--line);border-radius:20px;padding:3px 8px;margin-bottom:12px}
-.hc-demo-tag::before{content:'';width:4px;height:4px;border-radius:50%;background:var(--line-2)}
-
-/* 2번 — AI 대화 예시 */
-.hc-ask{font-size:.76rem;line-height:1.5;color:var(--ink);background:var(--surface);
-  border-radius:12px 12px 12px 4px;padding:10px 12px;letter-spacing:-.01em}
-.hc-ans{display:flex;gap:11px;align-items:center;margin-top:12px;
-  border:1px solid var(--line);border-radius:12px;padding:11px 12px}
-.hc-rank{flex:0 0 auto;font-size:.6rem;font-weight:700;letter-spacing:-.01em;
-  color:var(--bg);background:var(--ink);border-radius:5px;padding:3px 6px}
-.hc-ans-b{min-width:0;flex:1 1 auto}
-.hc-ans-t{font-size:.76rem;font-weight:600;letter-spacing:-.02em;color:var(--ink);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hc-ans-m{display:flex;align-items:baseline;gap:8px;margin-top:4px}
-.hc-ans-p{font-size:.9rem;font-weight:700;letter-spacing:-.03em;color:var(--ink)}
-.hc-ans-f{font-size:.66rem;font-weight:600;color:var(--down)}
-a.hc-ans{text-decoration:none;color:inherit}
-.hc-view-cta{font-size:.66rem;font-weight:600;color:var(--accent);display:block;margin-top:5px}
-
-/* 3번 — 가격 추이 예시 */
-.hc-chart{width:100%;height:auto;display:block;margin-top:2px}
-.hc-verdict{display:flex;align-items:center;gap:9px;margin-top:12px;
-  border-top:1px solid var(--line);padding-top:11px}
-.hc-badge{flex:0 0 auto;font-size:.64rem;font-weight:800;letter-spacing:.01em;
-  color:var(--down);background:var(--down-bg);border-radius:6px;padding:4px 8px}
-.hc-verdict-t{font-size:.72rem;color:var(--soft);letter-spacing:-.01em}
 
 /* Editorial objects: fixed bounds and upper-left light, no animated filters. */
 .hc-scene{position:relative;isolation:isolate;height:300px}
 .hc-scene::before{content:'';position:absolute;left:12%;right:4%;bottom:16px;height:28px;background:radial-gradient(ellipse,rgba(49,43,35,.17),transparent 69%);z-index:-1}
-.hc-stone{position:absolute;right:27px;top:76px;width:164px;height:162px;border-radius:3px;background:linear-gradient(115deg,#eeeae0,#d2cec3);border:1px solid #dfdacf;box-shadow:inset 2px 2px 1px #fff9,inset -8px -2px 0 #b6b2a54d,3px 4px 4px #39332912,12px 19px 26px #39332916}
-.hc-stone::after{content:'';position:absolute;inset:0;opacity:.16;background-image:radial-gradient(#7a7363 .55px,transparent .8px);background-size:7px 9px}
-.hc-headphones{position:absolute;width:190px;height:193px;right:37px;top:23px;transform:rotate(9deg)}
-.hc-headband{position:absolute;inset:0 16px 23px;border:13px solid #343638;border-bottom:0;border-radius:90px 90px 35px 35px;box-shadow:inset 2px 3px 2px #101215,inset -3px 1px 2px #8c8b84,2px -2px 1px #737675}
-.hc-headband::before{content:'';position:absolute;inset:2px 1px 30px;border:6px solid #555753;border-bottom:0;border-radius:80px 80px 0 0}
-.hc-cup{position:absolute;top:99px;width:53px;height:84px;border-radius:24px;background:linear-gradient(115deg,#686b68 0%,#414542 35%,#292c2d 83%);border:1px solid #656863;box-shadow:inset 3px 1px 2px #ffffff27,inset -5px -1px 4px #0b10104d,3px 4px 3px #161a192e,9px 12px 15px #161a1933}
-.hc-cup::before{content:'';position:absolute;top:8px;bottom:7px;width:14px;border-radius:50%;background:repeating-linear-gradient(0deg,#252928 0 1px,#303432 1px 3px);box-shadow:inset 2px 0 3px #0a0c0b}
-.hc-cup::after{content:'';position:absolute;top:-22px;left:19px;width:12px;height:27px;border-radius:5px;background:linear-gradient(90deg,#777b76,#c3c5bd 30%,#555d59 66%,#404844);box-shadow:1px 1px 2px #151b1844}
-.hc-cup-left{left:3px;transform:rotate(-9deg)}.hc-cup-left::before{right:-7px}
-.hc-cup-right{right:2px;transform:rotate(5deg)}.hc-cup-right::before{left:-7px}
-.hc-price .hc-stone{top:auto;bottom:27px;right:38px;width:266px;height:36px;transform:rotate(-1deg)}
-.hc-price .hc-demo{position:absolute;left:8%;top:30px;width:84%;transform:rotate(-2deg);border-radius:12px;border-bottom:4px solid var(--line-2);background:linear-gradient(125deg,var(--bg),var(--card-bg,var(--bg)));box-shadow:inset 1px 1px 0 #ffffff70,1px 3px 3px #24272114,8px 15px 24px #24272120,14px 30px 38px #2427210c}
-.hc-price .hc-chart{margin:8px 0 13px}
-.hc-price .hc-badge{color:#46624d;background:#e2e8dd;border:1px solid #b7c5b4;box-shadow:inset 0 1px 1px #ffffffb3,inset 0 -1px 2px #61715820,0 2px 2px #303e2d12}
-.hc-sphere{position:absolute;z-index:2;right:8px;bottom:25px;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#faf7ed 0,#e9e3d6 35%,#b4ad9f 79%,#969284 100%);box-shadow:inset -2px -3px 4px #7c766f30,3px 3px 3px #3b37282b,10px 12px 14px #3b37282b}
 .hc-memorial-scene .hc-memorial{max-width:370px;width:100%;height:300px;overflow:visible}
-html[data-theme="dark"] .hc-stone{background:linear-gradient(115deg,#bdb8ab,#918c7f);border-color:#b2aa9a}
-html[data-theme="dark"] .hc-price .hc-badge{color:#c2d2bd;background:#344539;border-color:#667761}
 html[data-theme="dark"] .hc-scene::before{opacity:.65}
 @media(max-width:860px){
   .hc-scene{height:270px}
-  .hc-headphones{width:170px;height:183px;top:10px;right:21px}
-  .hc-stone{top:56px;height:160px;right:13px}
-  .hc-price .hc-demo{top:20px;left:3%;width:90%}
-  .hc-price .hc-stone{width:230px;right:24px}
   .hc-memorial-scene .hc-memorial{height:270px;max-width:330px}
 }
-@media(max-width:430px){.hc-stone::after{display:none}.hc-ans{gap:8px;padding:10px 8px}}
 
-.hc-shopping .hc-demo{position:absolute;z-index:2;inset:0;width:100%;height:100%;padding:0;border:0;background:none;box-shadow:none;transform:none}
-.hc-shopping .hc-demo-tag{position:absolute;left:4px;bottom:101px;background:var(--bg);margin:0}
-.hc-shopping .hc-ask{position:absolute;top:23px;left:0;width:51%;margin:0;padding:12px;border:1px solid var(--line-2);background:var(--bg);transform:rotate(-2deg);box-shadow:inset 0 1px 0 #ffffff60,0 2px 3px #24272112,4px 10px 20px #24272116}
-.hc-shopping .hc-ans{background:var(--bg);margin-top:8px;position:absolute;bottom:25px;left:0;width:91%;padding:17px 13px;transform:rotate(-2deg);border:1px solid var(--line-2);box-shadow:inset 0 1px 0 #ffffff60,0 2px 3px #24272112,6px 13px 22px #24272116,12px 27px 36px #2427210d}
-@media(max-width:860px){.hc-shopping .hc-ask{top:8px;width:49%;font-size:.7rem}.hc-shopping .hc-ans{width:96%;bottom:17px;padding:14px 10px}.hc-shopping .hc-demo-tag{bottom:90px}}
 
-/* 2번 — 헤드폰 상품 버튼. 클릭하면 SEOSA 검색으로 이어진다. */
-.hc-hp-btn{all:unset;display:block;position:absolute;width:190px;height:193px;right:37px;top:23px;transform:rotate(9deg);cursor:pointer;transition:transform .18s var(--ease),filter .18s var(--ease);z-index:3}
-.hc-hp-btn:hover{transform:rotate(9deg) translateY(-3px)}
-.hc-hp-btn:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
-.hc-hp-btn .hc-headphones{position:static;width:100%;height:100%;right:auto;top:auto;transform:none}
-.hc-hp-label{position:absolute;left:50%;bottom:-32px;transform:translateX(-50%) rotate(-9deg);
-  background:rgba(255,255,255,.76);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);
-  border:1px solid var(--line);border-radius:9px;padding:5px 10px;white-space:nowrap;text-align:left;
-  opacity:0;visibility:hidden;transform:translateX(-50%) rotate(-9deg) translateY(3px);
-  transition:opacity .18s var(--ease),transform .18s var(--ease),visibility 0s linear .18s;pointer-events:none}
-.hc-hp-btn:hover .hc-hp-label,.hc-hp-btn:focus-visible .hc-hp-label{opacity:1;visibility:visible;transform:translateX(-50%) rotate(-9deg) translateY(0);transition:opacity .18s var(--ease),transform .18s var(--ease),visibility 0s}
-.hc-hp-label-t{font-size:.76rem;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
-.hc-hp-label-c{display:block;font-size:.66rem;font-weight:600;color:var(--faint);margin-top:2px}
-html[data-theme="dark"] .hc-hp-label{background:rgba(30,32,36,.76);box-shadow:0 6px 18px rgba(0,0,0,.44)}
-@media(max-width:860px){
-  .hc-hp-btn{width:170px;height:183px;top:10px;right:21px}
-  .hc-hp-label{opacity:1;visibility:visible;transform:rotate(-9deg) translateY(0);transition:none;bottom:auto;top:-6px;left:auto;right:-10px;font-size:.68rem}
-}
-@media(hover:none),(pointer:coarse){
-  .hc-hp-label{opacity:1;visibility:visible;transform:translateX(-50%) rotate(-9deg) translateY(0);transition:none}
-}
-@media(prefers-reduced-motion:reduce){.hc-hp-btn{transition:none}.hc-hp-btn:hover{transform:rotate(9deg)}}
-
-/* 4번 — 석재 기념판에 걸린 직물 리본과 브론즈 메달. */
+/* 2번 — 석재 기념판에 걸린 직물 리본과 브론즈 메달. */
 .hc-memorial{width:100%;max-width:320px;height:auto;display:block}
 /*
  * 「검토 중」 라벨. 확정된 사업처럼 읽히면 안 되는 문장이라
@@ -764,7 +669,6 @@ html[data-theme="dark"] .hc-hp-label{background:rgba(30,32,36,.76);box-shadow:0 
   .hc-arrow{width:28px;height:28px;font-size:.76rem}
   .hc-prev{left:4px}
   .hc-next{right:4px}
-  .hc-demo{padding:13px 13px 12px}
 }
 
 /*
@@ -878,40 +782,6 @@ html[data-theme="dark"] .bs-tip{background:rgba(30,32,36,.76);
   .rb-stat{font-size:.72rem;margin-left:auto}
 }
 
-/* ── 카테고리 내비게이션 ────────────────────────────────────────
- *
- * 예전에는 "# 노트북  # 무선 이어폰" 처럼 해시태그 알약이 검색창 아래
- * 가운데 정렬로 떠 있었다. 해시태그는 "이 글의 주제"라는 뜻이지
- * "여기를 누르면 그 상품이 나온다"는 뜻이 아니다. 그래서 무엇인지도,
- * 왜 있는지도 읽히지 않았다.
- *
- * 지금은 기록 바 바로 아래 붙는 가로 내비게이션이다 — 알약을 벗기고
- * 텍스트 탭으로 두어, 눌러서 이동하는 것임이 형태로 드러난다.
- * 좁은 화면에서는 줄바꿈 대신 가로 스크롤로 흐른다(세로 높이를 먹지 않는다).
- */
-.catnav{display:flex;align-items:center;gap:2px;overflow-x:auto;
-  border-bottom:1px solid var(--line);scrollbar-width:none;-ms-overflow-style:none}
-.catnav::-webkit-scrollbar{display:none}
-.catnav .chip{flex:0 0 auto;background:none;border:0;border-bottom:2px solid transparent;
-  border-radius:0;padding:11px 12px;font-size:.82rem;font-weight:500;color:var(--soft);
-  cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s;font-family:inherit}
-.catnav .chip:hover{color:var(--ink);border-bottom-color:var(--line-2)}
-.catnav .chip .h{display:none}   /* '#' 접두어 제거 */
-.catnav .chip:first-child{padding-left:0}
-@media(max-width:640px){
-  .catnav{margin:0 -16px;padding:0 16px}
-  .catnav .chip{padding:10px 10px;font-size:.8rem}
-  .catnav .chip:first-child{padding-left:0}
-}
-/* JS가 실행되기 전에도 검색봇과 방문자가 카테고리 본문에 도달하는 실제 링크.
- * 단순 키워드 나열 대신 검색 의도를 드러내고, 화면을 차지하지 않는 보조 내비게이션으로 둔다. */
-.seo-quicklinks{display:flex;align-items:center;flex-wrap:wrap;gap:5px 13px;
-  margin:8px 0 2px;color:var(--soft);font-size:.76rem;line-height:1.7}
-.seo-quicklinks .ql-label{font-weight:600;color:var(--ink);margin-right:2px}
-.seo-quicklinks a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-.seo-quicklinks a:hover,.seo-quicklinks a:focus-visible{color:var(--ink)}
-@media(max-width:640px){.seo-quicklinks{font-size:.72rem;gap:4px 10px}}
-
 /* 검색 필드 기본형 (헤더 밖에서도 같은 모양을 쓰는 곳이 있다) */
 .search-box{position:relative}
 .search-field{display:flex;align-items:center;gap:8px;border:1px solid var(--line);
@@ -988,12 +858,6 @@ html[data-theme="dark"] .nav-menu{background:var(--bg)}
   .menu-btn{display:flex}
   .hero-ai{font-size:.88rem;padding:12px 8px}
 }
-/* 카테고리 칩 컨테이너 — .catnav 안에서 가로 내비게이션으로 동작한다. */
-.chips{display:flex;gap:0;flex-wrap:nowrap}
-.chip{font-size:.82rem;color:var(--soft);border:0;background:none;
-  border-radius:0;padding:8px 14px;cursor:pointer;transition:color .15s;font-family:inherit}
-.chip:hover{color:var(--ink)}
-.chip .h{color:var(--faint);margin-right:3px}
 
 /* 최근 검색어 — 지울 수 있는 항목이라 X 가 붙는다. 왼쪽 정렬, 각진 태그. */
 .recent-search{display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 0 0}
@@ -1004,26 +868,6 @@ html[data-theme="dark"] .nav-menu{background:var(--bg)}
 .rs-chip:hover{border-color:var(--line-2);color:var(--ink)}
 .rs-chip .rs-x{font-style:normal;font-size:.9rem;color:var(--faint);line-height:1}
 .rs-chip .rs-x:hover{color:var(--up)}
-
-/* ── 서비스 설명 3줄 ──────────────────────────────────────────
- * 위치는 이미 최하단이다. 크기를 더 줄여 "각주"의 위상으로 둔다 —
- * 이 내용은 위 섹션들이 실물 데이터로 이미 증명한 것이라 반복이다.
- */
-/* ── 하단 4칸 스트립 (목업 기준) ─────────────────────────────── */
-.values{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:40px;
-  padding-top:32px;border-top:1px solid var(--line)}
-.val{display:flex;align-items:flex-start;gap:12px;min-width:0}
-/* 진입점인 두 칸만 눌린다 (data-act 가 붙은 것). */
-.val[data-act]{cursor:pointer}
-.val[data-act]:hover .val-ico{color:var(--ink)}
-.val[data-act]:hover h3{text-decoration:underline;text-underline-offset:3px}
-.val-ico{width:22px;height:22px;flex:0 0 auto;color:var(--faint);margin-top:1px;
-  transition:color .15s}
-.val-tx{min-width:0}
-.val h3{font-size:.8rem;font-weight:700;letter-spacing:-.01em;margin-bottom:3px;color:var(--ink)}
-.val p{font-size:.74rem;color:var(--soft);line-height:1.45}
-@media(max-width:900px){.values{grid-template-columns:repeat(2,1fr);gap:22px}}
-@media(max-width:520px){.values{grid-template-columns:1fr;gap:18px;margin-top:32px}}
 
 /* ── 섹션 공통 ──────────────────────────────────────────────────
  *
@@ -1566,7 +1410,7 @@ html[data-theme="dark"] .cmp-table tr.best{background:rgba(61,187,130,.08)}
  * 첫 상품이 y=437 까지 밀렸다. 몰 줄까지 합치면 결과를 보기 전에
  * 컨트롤만 세 줄이다.
  *
- * 상단 카테고리 내비(.catnav)가 이미 「가로로 흘리기」를 쓰고 있으므로
+ * 홈 탭의 키워드 칩(.mb-chips)이 이미 「가로로 흘리기」를 쓰고 있으므로
  * 같은 방법을 쓴다 — 새 패턴을 만들지 않는다. 한 줄로 고정되고,
  * 나머지는 밀어서 본다.
  */
@@ -2016,18 +1860,8 @@ html[data-theme="dark"] .cmp-table tr.best{background:rgba(61,187,130,.08)}
  * 더 중요한 것은 아니고, 여기서 볼 것은 아래 상품이다.
  */
 #monthly{display:none}
-.month-banner{position:relative;border-radius:0;background:transparent;color:inherit;
-  padding:0;display:flex;align-items:baseline;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.mb-left{flex-shrink:0}
-.mb-eyebrow{display:none}
-.mb-month{font-weight:800;font-size:1.18rem;line-height:1.3;letter-spacing:-.025em;
-  display:inline-flex;align-items:baseline;gap:1px;color:var(--ink);font-variant-numeric:tabular-nums}
-.mb-month small{font-size:.9rem;color:var(--soft);font-weight:700}
-.mb-divider{display:none}
-.mb-right{flex:1;min-width:200px}
 .mb-title{font-size:1.18rem;font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.3;
   display:inline}
-.mb-sub{font-size:.8rem;color:var(--soft);margin:4px 0 0;line-height:1.5}
 /*
  * ── 5차: 키워드 칩에서 상자를 뺀다 ───────────────────────────
  *
@@ -2066,7 +1900,7 @@ html[data-theme="dark"] .cmp-table tr.best{background:rgba(61,187,130,.08)}
   border-bottom-color:var(--ink)}
 .rec-chip-btn.is-on:hover{color:var(--ink);border-bottom-color:var(--ink)}
 .rec-chip-btn .h{display:none}
-@media(max-width:640px){.mb-month{font-size:1.06rem}.mb-title{font-size:1.06rem}}
+@media(max-width:640px){.mb-title{font-size:1.06rem}}
 /* ── 기능 안내 배너 ── */
 /*
  * 기능 안내 카드 2장 — 위치는 이미 최하단이다. 아이콘(✦ 📉)을 지우고
@@ -2627,16 +2461,6 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
 @media(max-width:480px){
   :root{--sec-gap:36px}
   .wrap{padding:0 14px}
-  /*
-   * ★ 카테고리 줄의 가장자리 흘림(bleed)은 .wrap 패딩과 같은 값이어야 한다
-   *   (2026-08-30 4차 감사).
-   *
-   *   ≤640 에서 `.catnav{margin:0 -16px}` 로 한 번 주고 끝냈는데,
-   *   .wrap 패딩은 여기서 14px, ≤360 에서 12px 로 더 줄어든다. 그래서
-   *   실측 413px 화면에서 문서 폭이 415px 이 됐다 — html{overflow-x:hidden}
-   *   덕에 스크롤바는 안 났지만, 오른쪽 끝 2px 이 잘리고 있었다.
-   */
-  .catnav{margin:0 -14px;padding:0 14px}
 
   /* ── 헤더 ──
      모바일에서도 검색은 헤더에 남는다. 아이콘 뒤로 숨기지 않는 이유:
@@ -2664,11 +2488,6 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
   .recent-search{padding-top:8px;gap:5px}
   .rs-chip{font-size:.68rem;padding:4px 8px}
   .hero-ai{font-size:.74rem;padding:7px 0}
-
-  /* ── 서비스 설명 3줄 ── */
-  .values{margin-top:28px;padding-top:20px;gap:14px}
-  .val h3{font-size:.8rem}.val h3 .vnum{font-size:.58rem}
-  .val p{font-size:.74rem;line-height:1.5}
 
   /* ── 섹션 공통 ── */
   .sec-head{margin-bottom:14px;gap:6px 10px}
@@ -2724,11 +2543,7 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
   .lrow .lchg{font-size:.7rem}
 
   /* ── 이달의 큐레이션 ── */
-  .month-banner{padding:0;gap:8px;margin-bottom:10px}
-  .mb-month{font-size:1rem}
-  .mb-month small{font-size:.82rem}
   .mb-title{font-size:1rem}
-  .mb-sub{font-size:.74rem}
   .mb-chips{gap:5px;margin-top:8px}
   .mb-chip{font-size:.7rem;padding:5px 9px}
 
@@ -2898,7 +2713,6 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
 /* ── 극소형 화면 (≤360px) ── */
 @media(max-width:360px){
   .wrap{padding:0 12px}
-  .catnav{margin:0 -12px;padding:0 12px}
   /*
    * ★ 320px 헤더 (5차 실측).
    *
@@ -2914,7 +2728,7 @@ html[data-theme="dark"] .autocomplete{background:var(--card-bg)}
   .hsearch{min-width:96px}
   .hsearch .search-go{display:none}
   .sec-title{font-size:.96rem}
-  .mb-month,.mb-title{font-size:.96rem}
+  .mb-title{font-size:.96rem}
   .result-banner h3{font-size:.9rem}
   .p-title{font-size:.68rem}
   .price{font-size:.94rem}
@@ -3087,7 +2901,6 @@ select:focus-visible,textarea:focus-visible,
    */
   .nav-right .wish-btn{min-height:44px;padding:0 4px;align-items:center}
   .hero-ai{min-height:44px}
-  .catnav .chip{min-height:44px}
   /*
    * 모달·패널의 닫기 버튼과 링크.
    *
@@ -3152,7 +2965,7 @@ select:focus-visible,textarea:focus-visible,
   .filter-btn,.facet-btn,.facet-toggle,
   /* 「전체」처럼 두 글자짜리는 가로가 41px 이라 가로도 함께 잡는다. */
   .sync-btn,.profile-save-btn,.profile-reset-btn,.alert-submit,
-  .ctx-ai,.wi-del,.empty-chip,.chat-suggest,.chip{
+  .ctx-ai,.wi-del,.empty-chip,.chat-suggest{
     min-height:44px;display:inline-flex;align-items:center;justify-content:center}
   .ctx-ai{justify-content:flex-start}
   .sync-input,.profile-input,.alert-input,.chat-input,input[type="text"],
@@ -3232,7 +3045,6 @@ html{scroll-padding-top:86px}
 #hdr .bar{min-height:74px;display:grid;grid-template-columns:auto auto minmax(220px,500px) auto;align-items:center;gap:22px}
 #hdr .logo{gap:7px}
 #hdr .logo .logo-word{display:inline-block;font-size:1.42rem;font-weight:800;letter-spacing:-.055em}
-#hdr .logo small{display:inline-block;font-size:.75rem;letter-spacing:0;color:var(--soft);font-weight:600}
 #hdr .logo-mark{display:none}
 .primary-nav{display:flex;align-items:center;gap:5px;white-space:nowrap}
 .primary-nav .nav-link{border:0;background:transparent;color:var(--ink);font:inherit;font-size:.89rem;font-weight:600;text-decoration:none;padding:11px 14px;border-radius:999px;cursor:pointer;transition:background .25s var(--ease),color .25s var(--ease)}
@@ -3263,30 +3075,14 @@ html{scroll-padding-top:86px}
 .hero-cta{margin-top:22px;border-radius:999px;padding:13px 22px;min-height:48px;background:#15171B;color:#fff;border:0;font-weight:650;box-shadow:0 6px 20px rgba(21,23,27,.1);transition:transform .3s var(--ease),background .3s var(--ease)}
 .hero-cta:hover{transform:translateY(-1px);background:#080807}
 .hero-art{display:none!important}
-.hero-spotlight{position:absolute;z-index:3;right:5%;top:50%;width:min(41%,520px);transform:translateY(-50%)}
-.hero-spotlight[hidden]{display:none!important}
-.hero-spotlight .spotlight-card{display:grid;grid-template-columns:minmax(170px, .9fr) 1fr;gap:0;padding:12px;background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--elev-3);backdrop-filter:blur(12px)}
-.hero-spotlight .spotlight-card>.thumb{aspect-ratio:1/1.02;border-radius:calc(var(--r-lg) - 4px);background:var(--surface)}
-.hero-spotlight .spotlight-card>.thumb img{max-width:88%;max-height:88%}
-.hero-spotlight .spotlight-card>.info{padding:16px 18px;justify-content:center;gap:7px}
-.hero-spotlight .spotlight-card .price-row{order:1}.hero-spotlight .spotlight-card .p-title{order:2;font-size:1.02rem;line-height:1.45}
-.hero-spotlight .spotlight-card .pmove{order:3}.hero-spotlight .spotlight-card .mall-line{order:4}.hero-spotlight .spotlight-card .canonical,.hero-spotlight .spotlight-card .ship-row,.hero-spotlight .spotlight-card .cond-row,.hero-spotlight .spotlight-card .trust,.hero-spotlight .spotlight-card .spark{display:none}
-.hero-spotlight .spotlight-card .card-actions{order:5;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.hero-spotlight .spotlight-card .card-actions .alert-btn{display:none}
-.hero-spotlight .spotlight-card .card-actions .buy{flex:1;min-width:110px;min-height:40px;border-radius:999px;background:var(--ink);color:#fff}
-.hero-spotlight .spotlight-card .heart{top:9px;right:9px}
 .hc-arrow{border-radius:50%;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.8);box-shadow:0 5px 18px rgba(0,0,0,.08)}
 .hc-dots{bottom:14px}.hc-dot{width:7px;height:7px;border-radius:50%;background:var(--line-2)}.hc-dot.on{background:var(--ink)}
 
 main.wrap{max-width:1180px;padding-top:28px}
 .hero{margin:0 0 26px;padding:0;background:transparent;border:0}
-.hero .catnav{margin:0 0 12px}.hero .chips{gap:9px;justify-content:flex-start}
 /* 칩: 2차 요소이므로 pill이 아닌 rounded rect */
-.hero .chips button,.mb-chip{border:1px solid var(--line);background:#fff;border-radius:var(--r);padding:9px 15px;font-size:.83rem}
-.hero .chips button:hover,.mb-chip:hover{border-color:var(--line-2);background:var(--surface)}
-.seo-quicklinks{border:0;margin:8px 0 14px;padding:0;gap:9px 18px}
-.seo-quicklinks .ql-label{color:var(--soft);font-weight:650}
-.seo-quicklinks a{border:0;padding:2px 0;text-decoration:underline;text-decoration-color:#d4cec9;text-underline-offset:3px}
+.mb-chip{border:1px solid var(--line);background:#fff;border-radius:var(--r);padding:9px 15px;font-size:.83rem}
+.mb-chip:hover{border-color:var(--line-2);background:var(--surface)}
 .hero-ai{border:0;background:transparent;color:var(--soft);padding:4px 0;text-align:left;font-size:.82rem}
 .block{margin-top:var(--sec-gap)}
 /* ★ eyebrow: ALL-CAPS + wide tracking은 AI 생성 패턴. sentence case + tighter */
@@ -3380,14 +3176,12 @@ main.wrap{max-width:1180px;padding-top:28px}
   .hero-carousel{min-height:390px;padding:18px 22px 28px}
   .hc-viewport{height:auto;min-height:330px}
   .hc-slide,.hero-band .hero-inner{min-height:330px}
-  .hero-spotlight{right:3%;width:44%}
 }
 @media(max-width:640px){
   .wrap{padding-inline:16px}
   #hdr .bar{min-height:108px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:42px 44px;align-content:center;column-gap:8px;row-gap:5px;padding:7px 16px}
   #hdr .logo{grid-column:1;grid-row:1;gap:6px}
   #hdr .logo .logo-word{font-size:1.2rem}
-  #hdr .logo small{font-size:.72rem}
   #hdr .hsearch{grid-column:1/-1;grid-row:2;min-width:0}.hsearch .search-field{height:42px;padding-inline:11px}
   .hsearch .search-field input{font-size:.84rem;min-width:0}.hsearch .search-go{width:34px;height:34px}
   #hdr .nav-right{grid-column:2;grid-row:1;gap:0}.nav-right .wish-btn,.nav-right #profileNavBtn{display:none}.nav-right .menu-btn{display:grid;width:38px;height:38px}
@@ -3400,16 +3194,9 @@ main.wrap{max-width:1180px;padding-top:28px}
   .hero-title{font-size:clamp(2.15rem,9vw,3.2rem);line-height:1.12}
   .hero-sub{font-size:.88rem;margin-top:12px;max-width:34ch}
   .hero-cta{min-height:44px;margin-top:16px;padding:11px 18px}
-  .hero-spotlight{position:relative;top:auto;right:auto;transform:none;width:100%;margin:10px 0 0}
-  .hero-spotlight .spotlight-card{grid-template-columns:40% 1fr;border-radius:18px;padding:8px}
-  .hero-spotlight .spotlight-card>.info{padding:8px 10px;gap:4px}
-  .hero-spotlight .spotlight-card .p-title{font-size:.88rem}
-  .hero-spotlight .spotlight-card .price{font-size:1.05rem}
-  .hero-spotlight .spotlight-card .card-actions .buy{min-height:34px;font-size:.68rem}
   .hc-arrow,.hc-dots{display:none!important}
   main.wrap{padding-top:20px}
-  .hero{margin-bottom:18px}.seo-quicklinks{display:flex;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;padding-bottom:5px}
-  .seo-quicklinks a{flex:0 0 auto}
+  .hero{margin-bottom:18px}
   .block{margin-top:42px}.sec-title{font-size:1.38rem}.sec-sub{font-size:.8rem}
   .sec-head{align-items:start;gap:12px}.sec-more{white-space:nowrap;padding:8px 11px}
   #recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:0 12px;margin-inline:calc(var(--rail-bleed,16px) * -1);padding:0 var(--rail-bleed,16px) 10px;scroll-snap-type:x proximity;scroll-padding-inline:var(--rail-bleed,16px);overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -3453,18 +3240,14 @@ html[data-theme="dark"] .hero-band{background:linear-gradient(112deg,#16181C 8%,
 html[data-theme="dark"] .hero-band::before{background:rgba(255,255,255,.02)}
 html[data-theme="dark"] .hero-band::after{background:rgba(226,229,233,.03)}
 html[data-theme="dark"] .hsearch .search-field,
-html[data-theme="dark"] .hero-spotlight .spotlight-card,
 html[data-theme="dark"] .card,
 html[data-theme="dark"] #results .search-sidebar,
 html[data-theme="dark"] #results .filter-btn,
 html[data-theme="dark"] #results .sort-btn,
 html[data-theme="dark"] #results .price-input,
 html[data-theme="dark"] #results .facet-btn{background:var(--card-bg);color:var(--ink);border-color:var(--line)}
-html[data-theme="dark"] .card .thumb,
-html[data-theme="dark"] .hero-spotlight .spotlight-card>.thumb{background:var(--surface)}
-html[data-theme="dark"] .hero .chips button,
+html[data-theme="dark"] .card .thumb{background:var(--surface)}
 html[data-theme="dark"] .mb-chip{background:var(--card-bg);color:var(--ink);border-color:var(--line)}
-html[data-theme="dark"] .hero-spotlight .spotlight-card .card-actions .buy,
 html[data-theme="dark"] .card .card-actions .buy,
 html[data-theme="dark"] .hero-cta{background:#E8EAEE;color:#15171B;border-color:#E8EAEE}
 html[data-theme="dark"] #results .filter-btn.act,
@@ -3474,7 +3257,7 @@ html[data-theme="dark"] #results .facet-bar.open{background:var(--card-bg);color
 html[data-theme="dark"] .mobile-tabbar{background:rgba(22,24,28,.94);border-color:var(--line)}
 @media(prefers-reduced-motion:reduce){
   .hero-cta,.card,.card .thumb img,.primary-nav .nav-link{transition:none!important}
-  .hero-spotlight .spotlight-card,.card:hover{transform:none!important}
+  .card:hover{transform:none!important}
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -3553,23 +3336,427 @@ html[data-theme="dark"] .chat-input{border-color:var(--line)}
   content:'';position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);
   width:4px;height:4px;border-radius:50%;background:var(--ink)}
 
+/* ══════════════════════════════════════════════════════════════════
+   Home v7 — 사진 히어로 · 사진 타일 · 촘촘한 상품 타일 (2026-12-25)
+   ══════════════════════════════════════════════════════════════════
+
+   기준은 사용자가 준 시안과 bellroy.com 의 홈·상품 섹션이다(1440px 에서 잰 값).
+
+   · 상품 카드는 떨어진 상자가 아니라 3.5px 틈으로 붙은 큰 회색 타일이다.
+     모서리와 테두리가 없고, 사진은 넓은 여백 가운데, 글자는 왼쪽 아래에 모인다.
+   · 한 줄 장수는 --cols 하나가 정한다. Drop.fillRow(app.js)도 이 값을 읽는다.
+     마지막 줄이 모자라면 남은 카드가 폭을 나눠 가져 빈칸이 남지 않는다.
+   · 영문·숫자는 Commissioner, 제목은 Noto Serif KR 부분집합(--display).
+   · 주황(--accent)은 «지금 고른 것» 하나에만 쓴다. 초록은 여전히 «가격이 내렸다».
+
+   마크업 계약(id · data-act)과 섹션을 접고 펴는 규칙은 바꾸지 않았다.
+   ══════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#FFFFFF;--page:#F7F7F7;--surface:#F7F7F7;--surface-2:#ECEAE7;
+  --ink:#2B2A29;--soft:#5C5A57;--faint:#6B6966;--line:#E4E2DF;--line-2:#C9C6C1;
+  --r:4px;--r-sm:3px;--r-lg:6px;
+  /*
+   * 라틴 글꼴을 맨 앞에 둔다 — 한글 글리프가 없으므로 한글은 저절로 Pretendard 로 간다.
+   * ※ 웹폰트 이름은 'Pretendard Variable' 이다. 예전 목록에는 'Pretendard' 만 있어서
+   *   받아 온 파일이 쓰이지 않고 기기 글꼴(맑은 고딕 등)로 그려지고 있었다.
+   */
+  --sans:'Commissioner','Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Segoe UI','Malgun Gothic','맑은 고딕',sans-serif;
+  /* 작은 라벨용 고정폭 글꼴에는 한글이 없다. 그대로 두면 한글만 굴림체로 튀어서 본문 글꼴을 뒤에 붙인다. */
+  --mono:'IBM Plex Mono','Pretendard Variable',Pretendard,ui-monospace,monospace;
+  --display:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo','Batang','바탕',serif;
+  --accent:#B8431B;            /* 흰 배경 5.4:1 */
+  --panel:#F1EFEB;             /* 히어로 왼쪽 면 */
+  --tile:#F7F7F7;--tile-hover:#F2F1EF;
+  --badge:#3F6F62;--badge-ink:#FFFFFF;   /* 5.6:1 */
+  --gutter:56px;--sec-gap:76px;
+  --cols:3;--tracks:6;--span:2;--tile-gap:3.5px;--tile-w:435;--tile-h:553;--img:60%;--img-top:11%;
+  --hdr-stick:73px
+}
+html[data-theme="dark"]{
+  --accent:#F0946B;--panel:#1D1F23;--tile:#1E2127;--tile-hover:#23272E;
+  --badge:#2C6655;--badge-ink:#EAF6F1
+}
+html{scroll-padding-top:calc(var(--hdr-stick) + 16px)}
+.wrap{max-width:none;padding-inline:var(--gutter)}
+
+/* ── 1. 헤더 (2026-12-26 정리) ─────────────────────────────────────
+   로고 · 메뉴 넷 · 검색 · 아이콘 둘이 한 줄에 놓인다. 폰에서는 검색만 아랫줄로 내려간다.
+   경계선은 맨 위에서는 긋지 않고, 본문이 밑으로 지나갈 때(.solid)만 나타난다. */
+#hdr,html[data-theme="dark"] #hdr{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid transparent}
+#hdr.solid,html[data-theme="dark"] #hdr.solid{border-bottom-color:var(--line);box-shadow:none}
+#hdr .bar{max-width:none;height:auto;min-height:0;padding:0 var(--gutter);display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:72px;gap:0 clamp(20px,2.2vw,32px);align-items:center}
+#hdr .logo{grid-area:1/1;justify-self:start}
+#hdr .logo .logo-word{font-family:var(--display);font-size:1.34rem;font-weight:700;letter-spacing:.3em;line-height:1}
+#hdr .hsearch{grid-area:1/2;max-width:none}
+/* 아이콘은 44px 로 눌리되, 보이는 선은 본문 오른쪽 끝에 맞춘다. */
+#hdr .nav-right{grid-area:1/3;gap:0;margin:0 -14px}
+.nav-right .wish-btn,.nav-right .icon-btn{display:grid;place-items:center;place-content:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--r);background:none;color:var(--ink)}
+.nav-right .wish-btn:hover,.nav-right .icon-btn:hover{background:none;color:var(--accent)}
+.nav-right .nav-ico{width:22px;height:22px}
+.wish-count{top:6px;left:calc(50% + 2px);right:auto;min-width:16px;height:16px;line-height:16px;font-size:.66rem;box-shadow:0 0 0 2px var(--bg)}
+.hsearch .search-field{height:42px;border:1px solid transparent;border-radius:var(--r);background:var(--panel);box-shadow:none;padding:0 3px 0 15px}
+.hsearch .search-field:hover{border-color:var(--line-2)}
+.hsearch .search-field:focus-within{border-color:var(--ink);background:var(--bg);box-shadow:none;outline:1px solid var(--ink);outline-offset:0}
+.hsearch .search-field input{font-size:.875rem;font-weight:400}
+.hsearch .search-go{display:grid;place-items:center;width:38px;height:38px;border-radius:0;color:var(--ink)}
+.hsearch .search-go:hover{background:none;color:var(--accent)}
+.nav-menu{right:var(--gutter);top:60px;border-radius:var(--r)}
+.nav-menu-item{display:flex;align-items:center;height:44px;padding:0 16px;border-radius:var(--r-sm)}   /* 링크와 버튼의 높이를 같게 */
+.hsearch .autocomplete{border-radius:var(--r)}
+
+@media(min-width:901px){
+  #hdr .bar{grid-template-columns:auto auto minmax(0,1fr) auto}
+  .primary-nav{grid-area:1/2;display:flex;gap:clamp(20px,2.3vw,34px);margin-left:clamp(8px,2.1vw,30px)}
+  .primary-nav .nav-link{position:relative;display:inline-flex;align-items:center;height:44px;margin:0;padding:0;border-radius:0;background:none;color:var(--ink);font-size:.845rem;font-weight:600;letter-spacing:.005em}
+  .primary-nav .nav-link::after{content:'';position:absolute;left:0;right:0;bottom:7px;height:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .28s var(--ease)}
+  .primary-nav .nav-link:hover::after{transform:scaleX(1)}
+  .primary-nav .nav-link:hover,.primary-nav .nav-link:focus-visible{background:none}
+  .primary-nav .nav-link:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+  #hdr .hsearch{grid-area:1/3;justify-self:end;max-width:clamp(300px,28vw,460px)}
+  #hdr .nav-right{grid-area:1/4}
+  .nav-menu-item.in-bar{display:none}
+}
+
+/* ── 2. 히어로 : 왼쪽 문장, 오른쪽 사진 ─────────────────────────── */
+.hero-band,html[data-theme="dark"] .hero-band{background:var(--panel)}
+.hero-band::before,.hero-band::after{content:none}
+.hero-carousel{max-width:none;min-height:0;margin:0;padding:0}
+.hc-viewport,.hc-slide{min-height:0}
+.hero-band .hero-inner,.hero-carousel .hero-inner{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);align-items:stretch;gap:0;max-width:none;min-height:0;height:clamp(430px,40vw,620px);margin:0;padding:0}
+.hero-band .hero-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;flex:none;width:auto;max-width:none;min-width:0;padding:24px 30px 24px var(--gutter)}
+.hero-kicker{margin:0 0 14px;font-size:.84rem;line-height:1.6;color:var(--soft)}
+.hero-title{font-family:var(--display);font-size:clamp(1.72rem,3.02vw,3.35rem);font-weight:700;line-height:1.34;letter-spacing:-.04em;color:var(--ink);word-break:keep-all}
+.hero-sub{margin-top:16px;max-width:36ch;font-size:.9rem;line-height:1.75;color:var(--soft);word-break:keep-all}
+.hero-cta{display:inline-flex;align-items:center;gap:8px;margin-top:28px;min-height:46px;padding:0 22px;border:1.5px solid var(--ink);border-radius:3.5px;background:transparent;color:var(--ink);box-shadow:none;font-size:.82rem;font-weight:700;letter-spacing:.01em}
+.hero-cta:hover{transform:none;background:var(--ink);color:var(--bg)}
+.hero-copy .aff-note{margin:26px 0 0;padding:0;background:none;font-size:.75rem;line-height:1.6}
+/* 첫 배너의 구매 링크는 사진 뒤 책장에만 있다. 사진이 떠 있는 동안에는 링크도 고지도 없고,
+   사진을 못 불러오면(img 가 지워진다) 책장과 함께 고지가 돌아온다. */
+.hc-slide:has(.hero-photo) .aff-note{display:none}
+.hero-copy .rb-stat{margin:20px 0 0}
+.hero-copy .stamp{font-family:inherit;font-size:.75rem;letter-spacing:.01em;color:var(--soft)}
+.hero-copy .hc-label{border-radius:3px;padding:3px 9px}
+.hero-copy .hc-note{font-size:.75rem;color:var(--soft)}
+
+.hero-art{display:flex!important;align-items:center;justify-content:center;position:relative;min-width:0;overflow:hidden;background:#D9D2C6}
+.hero-art .hero-photo{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:50% 62%}
+.hero-art .hero-still{width:auto;height:88%;max-width:88%}
+/* 2번 — 기념 정물 그림이 사진과 같은 자리에 놓인다. */
+.hero-art .hc-visual{position:absolute;inset:0;width:auto;max-width:none;height:auto;margin:0;padding:24px;display:flex;align-items:center;justify-content:center;background:#DDD7CB}
+.hero-art .hc-memorial-scene::before{content:none}
+.hero-art .hc-memorial-scene .hc-memorial{width:min(420px,86%);max-width:none;height:auto;max-height:84%}
+
+/* 점과 화살표는 사진 위에만 놓는다 — 문장과 버튼을 가리지 않는다. */
+.hc-dots{left:36%;right:0;bottom:18px;width:max-content;margin-inline:auto;padding:7px 12px;gap:10px;border-radius:99px;background:rgba(24,20,16,.42)}
+.hc-dot{width:9px;height:9px;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.92)}
+.hc-dot:hover{background:rgba(255,255,255,.55)}
+.hc-dot[aria-current="true"]{width:20px;border-radius:99px;background:#fff}
+.hc-arrow{width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.86);color:#2B2A29;box-shadow:none;font-size:1.15rem;opacity:1}
+.hc-arrow:hover{background:#fff}
+.hc-prev{left:calc(36% + 16px)}
+.hc-next{right:16px}
+.hc-arrow:focus-visible,.hc-dot:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px rgba(24,20,16,.75)}
+
+/* ── 3. 본문 폭 · 사진 타일 ─────────────────────────────────────── */
+main.wrap{max-width:2200px;padding-top:60px}
+.hero{margin:0}
+.need-title,.shelf-title,main .block:not(.shelf-panel)>.sec-head .sec-title{font-family:var(--display);font-size:clamp(1.42rem,2.05vw,1.94rem);font-weight:700;line-height:1.35;letter-spacing:-.04em;color:var(--ink);margin:0;word-break:keep-all}
+.need-title{margin-bottom:22px}
+.need-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.need-tile{position:relative;display:block;aspect-ratio:4/5;min-width:0;padding:0;border:0;border-radius:9px;overflow:hidden;background:#3A332C;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.need-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s var(--ease)}
+.need-tile::after{content:'';position:absolute;inset:38% 0 0;background:linear-gradient(to bottom,rgba(20,15,10,0),rgba(20,15,10,.72))}
+.need-tx{position:absolute;z-index:1;left:20px;right:16px;bottom:20px;display:block}
+.need-tx b{display:block;font-family:var(--display);font-size:clamp(1.12rem,1.95vw,1.82rem);font-weight:700;line-height:1.3;letter-spacing:-.04em}
+.need-tx small{display:block;margin-top:5px;font-size:.8rem;line-height:1.5}
+.need-tile:hover img{transform:scale(1.03)}
+.need-tile:hover small{text-decoration:underline;text-underline-offset:4px}
+.need-tile:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* 탭 안의 키워드 칩. margin:0 은 밑줄 탭 시절의 -1px 을 지운다 — 남기면 옆으로 미는 줄에서 아래 테두리가 잘린다. */
+.mb-chip,.rec-chip-btn{min-height:36px;margin:0;padding:0 13px;border:1px solid var(--line-2);border-radius:3.5px;background:transparent;color:var(--ink);font-size:.8rem;font-weight:500;letter-spacing:0}
+.mb-chip:hover,.rec-chip-btn:hover{border-color:var(--ink);background:transparent;color:var(--ink)}
+.rec-chip-btn.is-on,.rec-chip-btn.is-on:hover{border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.recent-search{padding:12px 0 0}
+.rs-chip{border-radius:3.5px}
+/* 검색 결과가 없을 때의 AI 안내 */
+.hero-ai{margin-top:12px;padding:6px 0;color:var(--ink);font-size:.82rem;font-weight:600}
+
+/* ── 4. 「지금 살펴볼 상품」 탭 ────────────────────────────────── */
+.shelf-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 40px;margin-top:66px}
+.shelf-tabs{display:flex;gap:28px;min-width:0}
+.shelf-tab{position:relative;min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-family:var(--display);font-size:1.08rem;font-weight:700;letter-spacing:-.03em;white-space:nowrap;cursor:pointer}
+.shelf-tab::after{content:'';position:absolute;left:0;right:0;bottom:6px;height:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .28s var(--ease)}
+.shelf-tab:hover,.shelf-tab[aria-selected="true"]{color:var(--accent)}
+.shelf-tab[aria-selected="true"]::after{transform:scaleX(1)}
+.shelf-tab:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.shelf-tab[hidden],.is-tab-off{display:none!important}
+
+section.block{margin-top:var(--sec-gap)}
+.sec-eyebrow{display:none}
+section.shelf-panel{margin-top:6px;scroll-margin-top:56px}   /* 머리글 높이는 html 의 scroll-padding-top 이 뺀다. 여기는 탭 줄 높이만. */
+.shelf-panel .sec-head{flex-wrap:nowrap;align-items:center;gap:6px 28px;margin:0 0 16px}
+.shelf-panel .sec-head>div:first-child{flex:1 1 auto;min-width:0}
+.shelf-panel .rec-tools{flex:none}
+/* 제목과 개수는 낭독용이다 — 화면에서는 탭 이름이 제목을 대신한다. */
+.shelf-panel .sec-title,.shelf-panel>.mb-title{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.shelf-panel .aff-note,main .block .aff-note{margin:0;padding:0;background:none;font-size:.75rem;line-height:1.6}
+.shelf-panel .aff-note.is-list,main .block .aff-note.is-list{margin:0 0 16px}
+.aff-note b{font-weight:600;color:inherit}   /* 고지는 한 가지 색의 조용한 한 줄로 둔다 */
+main .block:not(.shelf-panel)>.sec-head .sec-sub{margin-top:8px;font-size:.84rem}
+/* 섹션 머리의 도구는 밑줄 글자. 프로필 패널의 .tbtn(고르는 단추)은 테두리를 그대로 둔다. */
+.sec-more,.rec-tools .tbtn{display:inline-block;min-height:0;padding:0;border:0;border-radius:0;background:none;color:var(--ink);font-size:.8rem;font-weight:600;line-height:36px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.sec-more span{font-size:inherit;line-height:inherit}
+.sec-more:hover,.rec-tools .tbtn:hover{background:none;color:var(--accent)}
+.rec-tools{gap:20px}
+.mb-chips{gap:8px;margin:0 0 16px;padding:0;border:0}
+.shelf-foot{display:flex;justify-content:center;margin-top:38px}
+.shelf-more{display:block;min-width:152px;min-height:42px;margin-inline:auto;padding:0 24px;border:2px solid var(--ink);border-radius:3.5px;background:transparent;color:var(--ink);font:inherit;font-size:.78rem;font-weight:700;letter-spacing:.05em;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
+.shelf-more:hover{background:var(--ink);color:var(--bg)}
+.shelf-more:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* ── 5. 상품 타일 : 홈 목록 · 핫딜 · 검색 결과가 모두 같은 모양 ─── */
+:is(.drop-cards,#recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid),
+#results #resGrid{display:grid;grid-template-columns:repeat(var(--tracks),minmax(0,1fr));gap:var(--tile-gap);align-items:stretch}
+:is(.drop-cards,#recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid,#resGrid)>:is(.card,.dcard,.skel-card){grid-column:span var(--span)}
+
+.card,.dcard,.dcard:hover,.dcard[data-verified],.dcard[data-verified]:hover,.skel-card,
+#results #resGrid .card{display:flex;flex-direction:column;align-items:stretch;gap:0;position:relative;width:100%;min-width:0;aspect-ratio:var(--tile-w)/var(--tile-h);padding:0;border:0;border-radius:0;overflow:visible;background:var(--tile);color:var(--ink);box-shadow:0 10px 8px -9px rgba(0,0,0,.3)}
+.card:hover,.dcard:hover,.dcard[data-verified]:hover{background:var(--tile-hover);box-shadow:0 10px 8px -9px rgba(0,0,0,.3)}
+.card .thumb,.dthumb,#results #resGrid .card .thumb{position:relative;display:flex;align-items:center;justify-content:center;flex:1 1 0;width:auto;height:auto;min-height:150px;aspect-ratio:auto;border-radius:0;background:none;overflow:hidden}
+/* 사진 자리는 «카드 폭» 으로만 정한다. 이름이 한 줄이든 두 줄이든 한 줄에 선 사진의 높이가 같다. */
+.card .thumb img,.dthumb img{position:absolute;top:0;left:0;right:0;width:var(--img);height:auto;aspect-ratio:1/1;max-width:none;max-height:none;margin:var(--img-top) auto 0;object-fit:contain;mix-blend-mode:multiply;transition:transform .6s var(--ease)}
+.card:hover .thumb img,.card.in:hover .thumb img,.dcard:hover .dthumb img{transform:scale(1.03)}
+html[data-theme="dark"] .card .thumb img,html[data-theme="dark"] .dthumb img{border-radius:4px;background:#fff;mix-blend-mode:normal}
+.card .thumb .glyph,.dthumb .glyph{font-size:2.6rem;opacity:.28}
+.card .heart,.card .share-btn{top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:none;box-shadow:none;font-size:1.12rem;color:var(--soft)}
+.card .share-btn{right:44px}
+.card .heart.on{color:var(--up)}
+
+.card .info,.dcard .dmain,#results #resGrid .card .info{display:flex;flex-direction:column;flex:none;gap:0;width:100%;min-width:0;padding:0 14px 16px}
+.card .info>.cond-row{margin:0 0 7px}
+.card .info>.p-title,.dname,#results #resGrid .card .p-title{order:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:0;margin:0;font-size:.85rem;font-weight:400;line-height:1.55;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere}
+.card .info>.p-title:hover,.dcard:hover .dname{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.card .info>.price-row{order:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px;margin:4px 0 0}
+.dprice{order:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px;margin:4px 0 0}
+.card .price,.dprice,#results #resGrid .card .price{font-size:.9rem;font-weight:600;line-height:1.5;letter-spacing:.02em;color:var(--ink);font-variant-numeric:normal}
 /*
- * ── 5. 히어로 스포트라이트 카드 모바일 개선 ──────────────────
- *
- * ≤480px에서 스포트라이트 카드의 그리드가 너무 좁아 가격과
- * 버튼이 잘렸다. 세로 스택으로 전환한다.
+ * 타일의 가격은 «₩99,000» 으로 적는다. 글자(textContent)는 그대로 «99,000원» 이라
+ * 가격을 읽는 코드(Fmt.priceOf)와 화면낭독기에는 아무 변화가 없다 — 보이는 표기만 바뀐다.
  */
-@media(max-width:480px){
-  .hero-spotlight .spotlight-card{
-    grid-template-columns:1fr;border-radius:16px;padding:6px}
-  .hero-spotlight .spotlight-card>.thumb{
-    aspect-ratio:1.6/1;border-radius:12px}
-  .hero-spotlight .spotlight-card>.info{
-    padding:10px 8px 8px;gap:5px}
-  .hero-spotlight .spotlight-card .p-title{
-    font-size:.84rem;line-height:1.4}
-  .hero-spotlight .spotlight-card .price{font-size:1.1rem}
-  .hero-spotlight .spotlight-card .card-actions{gap:5px;margin-top:6px}
-  .hero-spotlight .spotlight-card .card-actions .buy{
-    min-height:38px;font-size:.72rem;border-radius:999px}
+.card .price:not(.price-unknown)::before,.dprice::before,.dprev::before{content:'₩';content:'₩'/''}
+.card .price .w,.dprice .w,.sr-tx{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dprice::before{margin-right:-9px}
+.card .price-unknown{font-size:.875rem;font-weight:500;color:var(--soft)}
+.card .save,.dprev{padding:0;border-radius:0;background:none;color:var(--soft);font-size:.8rem;font-weight:400;letter-spacing:.02em}
+.dprev{text-decoration:line-through;text-decoration-thickness:1px}
+.card .info>.mall-line,.dmall{display:flex;flex-wrap:wrap;align-items:center;gap:0;margin:6px 0 0;font-size:.76rem;line-height:1.5;color:var(--soft);letter-spacing:0;overflow:visible;white-space:normal}
+.card .info>.mall-line,.dmall{order:4}
+.card .mall-line .mall-brand{font-size:inherit;font-weight:400;color:inherit}
+.card .mall-line .mall-brand::before{content:none}
+.card .as-of,.dcard .as-of{margin:0;font-family:inherit;font-size:inherit;letter-spacing:0;color:inherit}
+.card .as-of::before,.dcard .as-of::before,.dmall .dbadge::before,.dmall .dbadge.is-verified::before,.dmall .atl::before{content:'·';width:auto;height:auto;margin:0 6px;border-radius:0;background:none;opacity:1;color:var(--faint)}
+.dmall .dbadge,.dmall .atl{display:inline;gap:0;font-size:inherit;font-weight:400;color:inherit}
+.dmall .dbadge.is-verified{font-weight:700;color:var(--down)}
+.card .info>.ship-row{order:5;gap:2px 10px;margin:3px 0 0}
+.card .ship-tag{font-size:.74rem;font-weight:500}
+/* 가격 기록에서 읽어 낸 한 줄(30일 평균 대비 · N일 중 최저). 늦게 도착해도 카드가 흔들리지 않게 자리를 비워 둔다. */
+.card .info>.pmove{order:6;display:block;min-height:1.5em;margin:3px 0 0;font-size:.76rem;line-height:1.5;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .pmove>*{display:inline;font-size:inherit;font-weight:500;letter-spacing:0}
+.card .pmove .atl-badge{position:static;padding:0;color:var(--soft);font-weight:400}
+.card .pmove>*+*::before{content:'·';margin:0 6px;color:var(--faint)}
+
+/* 하락률 배지 — 상품명 바로 위 */
+.dtag{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.dtag .dchg{padding:3px 8px;border-radius:4px;background:var(--badge);color:var(--badge-ink);font-size:.76rem;font-weight:700;line-height:1.5;letter-spacing:.012em}
+.dtag .dh-dot{background:var(--badge)}
+html[data-theme="dark"] .dtag .dh-dot{background:var(--down)}
+
+/* 행동 한 줄 — 가격 기록이 먼저, 구매는 오른쪽 끝 */
+.card .info>.card-actions,.dacts,#results #resGrid .card .card-actions{order:8;display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;min-height:34px;margin:9px 0 0;padding:0}
+.card .card-actions .alert-btn,.dacts .lact,.dhist{display:inline-flex;align-items:center;flex:none;width:auto;min-height:34px;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:.79rem;font-weight:500;letter-spacing:0;white-space:nowrap}
+.card .card-actions .alert-btn:hover,.dacts .lact:hover{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.card .card-actions .alert-btn.hist,.dhist{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.card .alert-btn.hist i,.dhist i{font-style:normal;white-space:pre}
+.card .card-actions .buy,.dacts .lact.dark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;min-height:34px;margin:0 0 0 auto;padding:0 14px;border:1px solid var(--ink);border-radius:3.5px;background:transparent;color:var(--ink);font-size:.77rem;font-weight:600;letter-spacing:.01em;text-decoration:none;opacity:1}
+.card .card-actions .buy:hover,.dacts .lact.dark:hover{background:var(--ink);color:var(--bg);text-decoration:none}
+.dacts .lact.dark::after,.card .card-actions .buy::after{content:none}
+.card .card-actions .buy.is-off,.dacts .lact.is-off{margin-left:auto;border:0;padding:0;background:none;color:var(--faint);font-weight:500;cursor:default}
+.dcard:focus-visible,.card .thumb:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+
+/* 불러오는 동안의 빈 타일 — 진짜 타일과 같은 크기라 데이터가 와도 자리가 튀지 않는다. */
+.skel-card .skel-thumb{flex:1 1 0;aspect-ratio:auto;background:none}
+.skel-card .skel-body{padding:0 14px 66px}
+.skel-card .skel-line{height:11px;border-radius:2px}
+.drop-loading{display:block;padding:0}
+.drop-loading-tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.drop-loading .skel-card:nth-child(n+7){display:none}
+
+/* 마지막 줄이 모자랄 때 — 남은 카드가 폭을 나눠 가진다 (높이는 윗줄과 같게 비율을 바꾼다). */
+@media(min-width:901px) and (max-width:1679px){
+  :is(.drop-cards,#recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid)>:is(.card,.dcard):is(:last-child:nth-child(3n+2),:nth-last-child(2):nth-child(3n+1),:last-child:nth-child(3n+4),:nth-last-child(2):nth-child(3n+3),:nth-last-child(3):nth-child(3n+2),:nth-last-child(4):nth-child(3n+1)){--span:3;--tile-w:654;--img:40%;--img-top:7.3%}
+}
+@media(min-width:1680px){
+  :root{--gutter:64px;--cols:4;--tracks:12;--span:3}
+  .drop-loading .skel-card:nth-child(n+7){display:flex}
+  :is(.drop-cards,#recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid,#resGrid)>:is(.card,.dcard):is(:last-child:nth-child(4n+3),:nth-last-child(2):nth-child(4n+2),:nth-last-child(3):nth-child(4n+1),:nth-last-child(5):nth-child(4n+1),:nth-last-child(4):nth-child(4n+2),:nth-last-child(3):nth-child(4n+3)){--span:4;--tile-w:581;--img:45%;--img-top:8.2%}
+  :is(.drop-cards,#recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid,#resGrid)>:is(.card,.dcard):is(:last-child:nth-child(4n+2),:nth-last-child(2):nth-child(4n+1),:last-child:nth-child(4n+5),:nth-last-child(2):nth-child(4n+4)){--span:6;--tile-w:873;--img:30%;--img-top:5.5%}
+}
+
+/* ── 6. 검색 결과 ──────────────────────────────────────────────── */
+#results.search-results-page{max-width:none;padding:0 0 70px}
+#results .aff-note{margin:0 0 16px;padding:0;background:none}
+/* 860px 이하에서는 예전대로 필터가 목록 위로 올라간다 — 두 단은 그보다 넓을 때만. */
+@media(min-width:861px){
+  #results .search-results-layout{grid-template-columns:236px minmax(0,1fr);gap:36px}
+  #results .search-sidebar{top:calc(var(--hdr-stick) + 20px);padding:0;border:0;border-radius:0;background:none}
+}
+#results .filter-btn,#results .facet-btn,#results .sort-btn,#results .facet-toggle,#results .price-input,#results .ctx-ai{border-radius:3.5px}
+#results .facet-toggle{padding-inline:12px}
+#results .ctx-ai{padding-inline:14px}
+/* 옆에 필터가 서서 타일이 좁다 — 같은 글이 들어가도록 세로를 조금 늘린다. */
+#results{--tile-h:610}
+/* 마지막 줄 채우기는 홈과 같다. 옆에 필터가 있어 1200px 부터 두 장이므로 폭 기준만 다르다. */
+@media(min-width:1201px) and (max-width:1679px){
+  #resGrid>.card:is(:last-child:nth-child(3n+2),:nth-last-child(2):nth-child(3n+1),:last-child:nth-child(3n+4),:nth-last-child(2):nth-child(3n+3),:nth-last-child(3):nth-child(3n+2),:nth-last-child(4):nth-child(3n+1)){--span:3;--tile-w:654;--img:40%;--img-top:7.3%}
+}
+@media(max-width:1200px){
+  #results{--cols:2;--tracks:2;--span:1}
+  #resGrid>.card:last-child:nth-child(2n+3){--span:2;--tile-w:870;--img:30%;--img-top:5.5%}
+}
+
+/* ── 7. 폭이 줄 때 ─────────────────────────────────────────────── */
+@media(max-width:1200px){
+  :root{--gutter:40px;--sec-gap:64px;--tile-h:610;--img:57%;--img-top:10%}
+}
+@media(max-width:860px){
+  #results .search-sidebar{padding:4px 0}
+}
+@media(max-width:900px){
+  :root{--gutter:28px;--cols:2;--tracks:2;--span:1}
+  main.wrap{padding-top:44px}
+  .hero-band .hero-inner,.hero-carousel .hero-inner{grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
+  .hc-dots{left:44%}
+  .hc-prev{left:calc(44% + 12px)}
+  .hc-next{right:12px}
+  .need-tiles{gap:12px}
+  .need-tx{left:14px;right:10px;bottom:14px}
+  .shelf-head{margin-top:52px}
+  .drop-cards>.dcard:last-child:nth-child(2n+3),
+  :is(#recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid)>.card:last-child:nth-child(2n+3){--span:2;--tile-w:870;--img:30%;--img-top:5.5%}
+}
+@media(min-width:641px) and (max-width:900px){
+  .hero-title{font-size:1.8rem}
+}
+@media(max-width:640px){
+  :root{--gutter:16px;--sec-gap:52px;--hdr-stick:109px}
+  #hdr .bar{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:52px 44px;gap:0;padding-bottom:12px}
+  #hdr .logo .logo-word{font-size:1.18rem}
+  #hdr .hsearch{grid-area:2/1/3/-1}
+  /* 저장은 아래 탭바에 있다. ☰ 은 좁은 여백 밖으로 나가지 않게 오른쪽 끝에 붙인다. */
+  #hdr .nav-right{grid-area:1/2;margin:0 -3px 0 0}
+  .nav-right .wish-btn{display:none}
+  .nav-right .menu-btn{place-content:center end}
+  .nav-menu{top:50px}
+
+  .hc-viewport{overflow:hidden}
+  .hero-carousel{padding:0}
+  .hero-band .hero-inner,.hero-carousel .hero-inner{display:flex;flex-direction:column-reverse;height:auto;padding:0}
+  .hero-art{flex:none;width:100%;aspect-ratio:5/3}
+  .hero-band .hero-copy{width:100%;padding:24px var(--gutter) 28px}
+  .hero-kicker{margin-bottom:8px;font-size:.82rem}
+  .hero-title{font-size:clamp(1.62rem,8vw,2.1rem);line-height:1.32}
+  .hero-cta{margin-top:20px}
+  .hero-copy .aff-note{margin-top:18px}
+
+  main.wrap{padding-top:36px}
+  .need-title{margin-bottom:16px}
+  .need-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .need-tx b{font-size:1.16rem}
+  .need-tx small{font-size:.76rem}
+
+  .shelf-head{display:block;margin-top:44px}
+  .shelf-tabs{gap:22px;overflow-x:auto;scrollbar-width:none}
+  .shelf-tabs::-webkit-scrollbar{display:none}
+  .shelf-tab{flex:0 0 auto;font-size:1.02rem}
+  section.shelf-panel{margin-top:4px;scroll-margin-top:92px}
+  .shelf-panel .sec-head{gap:16px;margin-bottom:14px}
+  .shelf-panel .aff-note{display:block}   /* 이름표 아래로 글이 이어져 한 줄을 아낀다 */
+  .shelf-panel .aff-note b{margin-right:6px}
+  .mobile-product-rail>.empty{flex:1 0 100%}   /* 빈 안내가 첫 칸 폭에 갇히지 않게 */
+  /* 키워드 칩은 한 줄로 민다 — 세 줄로 쌓이면 상품이 그만큼 아래로 내려간다. */
+  .mb-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--gutter) * -1);padding-inline:var(--gutter)}
+  .mb-chips::-webkit-scrollbar{display:none}
+  .mb-chips>*{flex:0 0 auto}
+  .shelf-foot{margin-top:26px}
+  .shelf-more{min-height:46px;min-width:190px}
+
+  /* 밀어 보는 목록(#recGrid 등)은 큰 타일 한 장 + 다음 장이 살짝 보이는 폭 */
+  #recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid{gap:0 var(--tile-gap);align-items:stretch;margin-inline:calc(var(--rail-bleed,16px) * -1);padding:0 var(--rail-bleed,16px) 14px}
+  #recGrid>.card,#forYouGrid>.card,#histRecGrid>.card,#monthGrid>.card,#viewedGrid>.card,
+  :is(#recGrid,#forYouGrid,#histRecGrid,#monthGrid,#viewedGrid)>.skel-card{flex:0 0 min(74vw,300px);max-width:300px;--tile-h:583}
+
+  /* 두 장이 나란한 목록(핫딜 · 검색 결과) */
+  .drop-cards>:is(.dcard,.skel-card),#results #resGrid>:is(.card,.skel-card){aspect-ratio:auto}
+  .drop-cards .dthumb,#results #resGrid .card .thumb,.drop-cards .skel-thumb,#results #resGrid .skel-thumb{flex:none;min-height:0;aspect-ratio:1/1}
+  .drop-cards,#results #resGrid{--img:74%;--img-top:13%}
+  .dcard .dmain,#results #resGrid .card .info{flex:1 0 auto;padding:0 10px 10px}
+  .dname,#results #resGrid .card .p-title{font-size:.82rem;line-height:1.48}
+  .dprice,#results #resGrid .card .price{font-size:.9rem}
+  .card .info>.mall-line,.dmall{font-size:.74rem}
+  .dmall .dbadge{flex-basis:100%}
+  .dmall .dbadge::before,.dmall .dbadge.is-verified::before{content:none}
+  #results #resGrid .card .pmove{display:none}
+  .dacts,#results #resGrid .card .card-actions{display:grid;grid-template-columns:auto auto;justify-content:space-between;align-content:end;flex:1 0 auto;gap:0 8px;margin-top:6px}
+  .dacts .lact.dark,.dacts .lact.is-off{grid-column:1/-1;width:100%;margin:2px 0 0;justify-content:center}
+  .card .info>.card-actions{gap:0 12px}
+  #results #resGrid .card .card-actions :is(.alert-btn,.buy){min-width:0;min-height:34px;padding:0}
+  #results #resGrid .card .card-actions .alert-btn{justify-self:start;font-size:.76rem}
+  #results #resGrid .card .card-actions .alert-btn:nth-child(2){justify-self:end}
+  #results #resGrid .card .card-actions .buy{margin:0;padding:0 11px;font-size:.75rem}
+  .drop-cards>.dcard:last-child:nth-child(2n+3),#resGrid>.card:last-child:nth-child(2n+3){--img:37%;--img-top:6.5%}
+  .drop-cards>.dcard:last-child:nth-child(2n+3) .dthumb,#results #resGrid .card:last-child:nth-child(2n+3) .thumb{aspect-ratio:2/1}
+
+  #results.search-results-page{padding:0 0 40px}
+}
+@media(max-width:360px){
+  :root{--gutter:12px}
+  #results.search-results-page{padding-inline:0}
+}
+
+/* 손가락 화면 — 눌리는 높이는 44px 를 지킨다. */
+@media(hover:none){
+  .hsearch .search-field{height:44px}
+  .card .card-actions .alert-btn,.card .card-actions .buy,.dacts .lact,.dacts .lact.dark,.dhist,
+  .mb-chip,.rec-chip-btn,.tbtn,.shelf-more{min-height:44px}
+  #results #resGrid .card .card-actions :is(.alert-btn,.buy){min-height:44px}
+  .sec-more,.rec-tools .tbtn{line-height:44px}
+  .hero-ai{min-height:44px}
+  .card .share-btn{right:54px}
+}
+
+/*
+ * 어두운 화면 — 예전 다크 규칙이 더 구체적이라 «색» 만 다시 준다.
+ * 크기·배치는 위의 한 벌을 그대로 쓴다(여기에 높이나 폭을 적으면 휴대폰 규칙을 이겨 버린다).
+ */
+html[data-theme="dark"] .hsearch .search-field{border-color:transparent;background:var(--tile-hover)}
+html[data-theme="dark"] .hsearch .search-field:hover{border-color:var(--line-2)}
+html[data-theme="dark"] .hsearch .search-field input::placeholder{color:var(--soft)}
+html[data-theme="dark"] .hsearch .search-field:focus-within{border-color:var(--ink);background:var(--bg)}
+html[data-theme="dark"] :is(.hero-cta,.card .card-actions .buy,.dacts .lact.dark){border-color:var(--ink);background:transparent;color:var(--ink)}
+html[data-theme="dark"] :is(.hero-cta,.card .card-actions .buy,.dacts .lact.dark):hover{background:var(--ink);color:var(--bg)}
+html[data-theme="dark"] .mb-chip{border-color:var(--line-2);background:transparent;color:var(--ink)}
+html[data-theme="dark"] :is(.card,.skel-card){background:var(--tile)}
+html[data-theme="dark"] .card:hover{background:var(--tile-hover)}
+html[data-theme="dark"] .card .thumb{background:none}
+html[data-theme="dark"] .dacts .lact:not(.dark){color:var(--soft)}
+html[data-theme="dark"] :is(.card .card-actions .buy.is-off,.dacts .lact.is-off){background:none;color:var(--faint)}
+html[data-theme="dark"] #results .search-sidebar{border:0;background:none}
+
+/* ── 8. 나머지 면도 같은 모서리로 ───────────────────────────────── */
+.chat-input input,.chat-input button,.cs-chip{border-radius:var(--r)}
+.cmp-modal,.modal,.alert-box{border-radius:var(--r-lg)}
+@media(prefers-reduced-motion:reduce){
+  .need-tile img,.dthumb img,.shelf-tab::after,.primary-nav .nav-link::after{transition:none!important}
+  .need-tile:hover img,.card:hover .thumb img,.card.in:hover .thumb img,.dcard:hover .dthumb img{transform:none!important}
 }

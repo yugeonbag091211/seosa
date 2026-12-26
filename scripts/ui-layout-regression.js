@@ -310,12 +310,15 @@ async function main() {
     }
 
 
-    // Keep all four carousel CTAs visible, including the longer veterans slide.
+    // Keep every carousel CTA visible, including the longer veterans slide.
+    // 2026-12-25: two slides (brand, veterans) — the AI and buy-timing demo slides were removed.
     // Also verify that the synthetic featured product never covers the copy.
     await navigate(base + '/');
+    const slideCount = await evalJS('HeroCarousel.slides.length');
+    check(slideCount === 2, 'carousel has the brand and veterans slides', String(slideCount));
     for (const width of [768, 820, 1024, 1280, 1395, 1440, 1920]) {
       await setViewport(width, 900);
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < slideCount; i++) {
         await evalJS('HeroCarousel.go(' + i + ', 1)');
         await delay(570);
         const hero = await evalJS('(() => {const a=document.querySelector(".hc-slide.on"),v=document.querySelector("#hcViewport").getBoundingClientRect(),c=a.querySelector(".hero-cta").getBoundingClientRect(),t=a.querySelector(".hero-cta"),copy=a.querySelector(".hero-copy").getBoundingClientRect(),spot=document.querySelector("#heroSpotlight"),s=spot&&!spot.hidden?spot.getBoundingClientRect():null,b=spot&&spot.querySelector(".buy");return {fits:c.top>=v.top-1&&c.bottom<=v.bottom+1,clickable:document.elementFromPoint(c.left+c.width/2,c.top+c.height/2)?.closest(".hero-cta")===t,cardFits:!s||s.bottom<=v.bottom+1,cardGap:!s||copy.right<=s.left+1,underline:b?getComputedStyle(b,"::after").content:"none",doc:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}})()');
@@ -323,7 +326,7 @@ async function main() {
         check(hero.cardFits && hero.cardGap, 'carousel slide ' + (i + 1) + ' tile does not cover copy at ' + width, JSON.stringify(hero));
         check(hero.doc <= hero.client + 1, 'carousel slide ' + (i + 1) + ' width at ' + width, JSON.stringify(hero));
         check(hero.underline === 'none', 'featured purchase button underline absent at ' + width, hero.underline);
-        if (width === 1395 && i === 3) await screenshot(capturePrefix + '-1395-veteran-carousel');
+        if (width === 1395 && i === slideCount - 1) await screenshot(capturePrefix + '-1395-veteran-carousel');
       }
     }
     await setViewport(390, 844);

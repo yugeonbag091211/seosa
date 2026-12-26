@@ -175,7 +175,23 @@
   가격·비교표·배지·필터 등 20곳 넘게 쓰이고 weight 400·500·600 이 모두
   실제로 사용된다. 줄일 대상이 아니다.
 -->
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  ★ 영문·숫자 = Commissioner, 제목 = Noto Serif KR 부분집합 (2026-12-25)
+
+  Commissioner(FLAR 100)는 상품명의 영어와 가격 숫자, ₩ 를 맡는다. 획 끝이
+  살짝 벌어지는 글꼴이라 작은 크기에서도 숫자가 또렷하다. 한글 글리프가 없어서
+  한글은 자동으로 다음 글꼴(Pretendard)로 넘어간다. CSS 2.4KB · 라틴 글꼴 파일뿐이다.
+
+  제목 세리프는 위에서 적은 이유(한글 세리프 CSS 가 렌더를 막는다)로 한 번 뺐었다.
+  그래서 전체 글꼴이 아니라 «제목에 실제로 쓰는 글자만» 담은 부분집합(약 36KB)을
+  받고, media="print" 로 걸어 첫 화면 렌더도 막지 않는다.
+
+  ★ 세리프 제목(--display)의 문구를 바꾸면 아래 주소의 text= 에 새 글자를 더한다.
+    빠진 글자는 기기 명조체로 그려져 그 글자만 모양이 달라진다.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR@400..700,100&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600..900&amp;display=swap&amp;text=%2C.0123456789AEOS%EA%B0%80%EA%B0%84%EA%B2%83%EA%B2%8C%EA%B2%A9%EA%B3%A0%EA%B4%80%EA%B7%B8%EA%B7%BC%EA%B8%88%EA%B8%B0%EA%B9%8C%EB%81%BC%EB%83%A5%EB%8A%94%EB%8A%98%EB%8B%A4%EB%8B%AC%EB%8D%94%EB%8D%98%EB%8D%B0%EB%94%94%EB%94%9C%EB%A0%89%EB%A5%B8%EB%A6%AC%EB%A6%B4%EB%A7%90%EB%AA%A8%EB%B0%8D%EB%B0%94%EB%B3%B8%EB%B3%BC%EB%B6%80%EC%82%B4%EC%83%81%EC%84%9C%EC%84%A0%EC%84%B8%EC%85%80%EC%85%98%EC%88%9C%EC%8A%A4%EC%8B%9C%EC%8B%AC%EC%95%84%EC%95%A1%EC%96%B4%EC%96%B5%EC%97%90%EC%98%80%EC%98%A4%EC%9A%94%EC%9B%80%EC%9C%BC%EC%9D%80%EC%9D%84%EC%9D%98%EC%9D%B4%EC%9D%BC%EC%A0%9C%EC%A1%B0%EC%A2%8B%EC%A7%80%EC%A7%81%EC%B0%BE%EC%B2%9C%EC%B5%9C%EC%B6%94%EC%B9%B4%ED%81%AC%ED%82%A4%ED%83%9D%ED%84%B0%ED%85%8C%ED%8E%B4%ED%92%88%ED%95%84%ED%95%98%ED%95%9C%ED%95%AB">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600..900&amp;display=swap&amp;text=%2C.0123456789AEOS%EA%B0%80%EA%B0%84%EA%B2%83%EA%B2%8C%EA%B2%A9%EA%B3%A0%EA%B4%80%EA%B7%B8%EA%B7%BC%EA%B8%88%EA%B8%B0%EA%B9%8C%EB%81%BC%EB%83%A5%EB%8A%94%EB%8A%98%EB%8B%A4%EB%8B%AC%EB%8D%94%EB%8D%98%EB%8D%B0%EB%94%94%EB%94%9C%EB%A0%89%EB%A5%B8%EB%A6%AC%EB%A6%B4%EB%A7%90%EB%AA%A8%EB%B0%8D%EB%B0%94%EB%B3%B8%EB%B3%BC%EB%B6%80%EC%82%B4%EC%83%81%EC%84%9C%EC%84%A0%EC%84%B8%EC%85%80%EC%85%98%EC%88%9C%EC%8A%A4%EC%8B%9C%EC%8B%AC%EC%95%84%EC%95%A1%EC%96%B4%EC%96%B5%EC%97%90%EC%98%80%EC%98%A4%EC%9A%94%EC%9B%80%EC%9C%BC%EC%9D%80%EC%9D%84%EC%9D%98%EC%9D%B4%EC%9D%BC%EC%A0%9C%EC%A1%B0%EC%A2%8B%EC%A7%80%EC%A7%81%EC%B0%BE%EC%B2%9C%EC%B5%9C%EC%B6%94%EC%B9%B4%ED%81%AC%ED%82%A4%ED%83%9D%ED%84%B0%ED%85%8C%ED%8E%B4%ED%92%88%ED%95%84%ED%95%98%ED%95%9C%ED%95%AB"></noscript>
 <!--
   ★ defer (2026-11-29 성능).
 
@@ -246,19 +262,26 @@
   -->
   <div class="logo" data-act="home" role="link" tabindex="0" aria-label="SEOSA 홈으로">
     <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><text x="32" y="43" font-family="Georgia,serif" font-size="34" font-weight="700" fill="currentColor" text-anchor="middle" letter-spacing="1">S</text></svg>
-    <span class="logo-word">SEOSA</span><small>서사</small></div>
+    <span class="logo-word">SEOSA</span></div>
 
+  <!--
+    ★ 한 줄 헤더 (2026-12-26)
+
+    로고 · 메뉴 넷 · 검색 · 아이콘 둘. 같은 일을 하는 것이 두 번 나오지 않게 한다 —
+    홈은 로고가, 검색은 검색창이 맡고, 레이더와 내 취향은 ☰ 안에 있다.
+    메뉴 이름은 눌렀을 때 실제로 가는 곳을 그대로 적는다: «카테고리» 는 목록 페이지
+    (/category), 나머지 셋은 홈의 상품 탭이다.
+  -->
   <nav class="primary-nav" aria-label="주요 메뉴">
-    <button class="nav-link" data-act="home">홈</button>
-    <button class="nav-link" data-act="search-focus">검색</button>
-    <button class="nav-link" data-act="scroll-today">카테고리</button>
     <button class="nav-link" data-act="scroll-drop">핫딜</button>
-    <a class="nav-link" href="/radar.html">레이더</a>
+    <button class="nav-link" data-act="scroll-today">오늘의 셀렉션</button>
+    <button class="nav-link" data-act="scroll-month">이달의 추천</button>
+    <a class="nav-link" href="/category">카테고리</a>
   </nav>
 
   <div class="hsearch search-box">
     <div class="search-field">
-      <input id="q" placeholder="상품을 검색하세요" autocomplete="off" aria-label="상품 검색">
+      <input id="q" placeholder="찾고 있는 상품을 검색해 보세요" autocomplete="off" aria-label="상품 검색">
       <button class="search-go" data-act="search" aria-label="검색">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.2" y1="16.2" x2="21" y2="21"/></svg>
       </button>
@@ -267,42 +290,26 @@
   </div>
 
   <div class="nav-right">
-    <span class="wish-btn" data-act="open-wish" title="내 레이더" aria-label="내 레이더">
-      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 0 1 19.4 13z"/></svg>
-      <span class="wish-count num" id="wishCount">0</span></span>
-    <button class="icon-btn" data-act="open-profile" id="profileNavBtn" title="내 취향" aria-label="내 취향 설정">
-      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>
-    </button>
-    <!--
-      모바일 전용 오버플로 메뉴.
-
-      위 .nav-link.hide-m 4개(셀렉션·가격 알림·서사 AI·내 취향 설정)는
-      640px 이하에서 display:none 으로 사라지는데, 지금까지 대체 경로가 전혀
-      없어서 모바일 사용자는 그 4개 기능에 도달할 방법이 없었다(서사 AI 는
-      우하단 FAB 하나뿐). 하단 탭바를 새로 만드는 대신, 영구 요소 1개만
-      추가해 사라진 목적지를 전부 되돌린다.
-    -->
+    <button class="wish-btn" type="button" data-act="open-wish" title="저장한 상품 (내 레이더)" aria-label="저장한 상품 (내 레이더)">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 0 1 19.4 13z"/></svg>
+      <span class="wish-count num" id="wishCount" hidden>0</span></button>
     <button class="menu-btn icon-btn" id="menuBtn" data-act="toggle-menu"
             aria-label="메뉴 열기" aria-expanded="false" aria-controls="navMenu">
       <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
     </button>
   </div>
   <!--
-    오버플로 메뉴. 좁은 화면에서 .nav-link.hide-m 이 사라지므로 그 목적지를
-    전부 되돌린다. 데스크톱에서도 남겨 둔다 — 셀렉션 바로가기처럼 헤더에
-    상시로 둘 만큼 자주 쓰지는 않는 항목의 집이다.
+    ☰ 안의 메뉴. 헤더에 늘 보일 만큼 자주 쓰지 않는 것이 모인다.
+    .in-bar 둘은 헤더 메뉴가 접히는 폭(900px 이하)에서만 나온다 — 넓은 화면에서는
+    같은 이름이 바로 위에 이미 보인다.
   -->
   <div class="nav-menu" id="navMenu" role="menu" aria-hidden="true">
-    <button class="nav-menu-item" role="menuitem" data-act="scroll-drop">핫딜 보기</button>
+    <button class="nav-menu-item in-bar" role="menuitem" data-act="scroll-drop">핫딜 보기</button>
+    <button class="nav-menu-item in-bar" role="menuitem" data-act="scroll-today">오늘의 셀렉션 보기</button>
     <a class="nav-menu-item" role="menuitem" href="/radar.html">내 레이더 보기</a>
-    <button class="nav-menu-item" role="menuitem" data-act="scroll-today">오늘의 셀렉션 보기</button>
-    <button class="nav-menu-item" role="menuitem" data-act="ai-entry" data-ctx="home">서사 AI에게 물어보기</button>
     <button class="nav-menu-item" role="menuitem" data-act="open-myalerts">가격 알림 관리</button>
-    <button class="nav-menu-item" role="menuitem" data-act="open-profile">내 취향 설정</button>
-    <!--
-      테마 토글은 헤더에서 이 메뉴로 옮겼다. 헤더 아이콘 줄을 목업대로
-      ♡ · 사람 · ☰ 셋으로 맞추면서 자리가 없어졌는데, 기능은 없애지 않는다.
-    -->
+    <button class="nav-menu-item" role="menuitem" data-act="open-profile" id="profileNavBtn">내 취향 설정</button>
+    <button class="nav-menu-item" role="menuitem" data-act="ai-entry" data-ctx="home">서사 AI에게 물어보기</button>
     <button class="nav-menu-item" role="menuitem" id="themeBtn" data-act="toggle-theme">다크모드 전환</button>
   </div>
 </div></header>
@@ -339,7 +346,10 @@
         (초기 표시 지연·레이아웃 이동 없음).
 
     슬라이드마다 다른 것은 오른쪽 그림 하나뿐이고, 껍데기(.hero-inner 그리드 ·
-    .hero-title · .hero-sub · .hero-cta)는 4장이 공유한다.
+    .hero-title · .hero-sub · .hero-cta)는 모든 장이 공유한다.
+
+    2026-12-25: «AI 쇼핑» · «구매 시점 판단» 두 장을 뺐다. 예시 화면 카드가 실제
+    기능보다 복잡해 보였다. AI 는 떠 있는 버튼과 메뉴에서 그대로 열린다.
   -->
   <div class="hero-band">
   <section class="hero-carousel" id="heroCarousel" data-interval="0"
@@ -355,13 +365,18 @@
      <div class="hc-slide on" role="group" aria-roledescription="슬라이드" data-label="브랜드 소개">
       <div class="hero-inner">
     <div class="hero-copy">
-      <h1 class="hero-title">더 좋은 선택의 서사,<br>SEOSA</h1>
-      <p class="hero-sub">쿠팡·제휴몰 상품을 비교하고, 기록된 가격 변화를 확인하세요.</p>
-      <button class="hero-cta" data-act="scroll-drop">지금 가격 하락 상품 보기 <span aria-hidden="true">→</span></button>
+      <p class="hero-kicker">기록된 가격으로 더 현명하게 쇼핑하세요.</p>
+      <h1 class="hero-title">좋은 선택은<br>가격을 아는 것부터.</h1>
+      <button class="hero-cta" data-act="scroll-drop">지금 가격 하락 상품 보기</button>
       <p class="aff-note" data-aff-note="hero-shelf"><b>제휴 안내</b><span>이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.</span></p>
       <div class="rb-stat" id="recordStat"></div>
     </div>
     <div class="hero-art">
+      <!--
+        히어로 사진 (2026-12-25). 사진이 있으면 아래 책등 SVG 는
+        .hero-art img + .hero-still 규칙으로 감춰지고, 못 불러오면 되돌아온다.
+        교체할 때는 public/img/home/hero-desk.jpg 를 같은 비율(5:3)로 바꾸면 된다.
+      -->
       <!--
         정물. 지금은 SVG 로 그려 둔다.
 
@@ -391,6 +406,7 @@
         높이와 두께는 각 책의 실제 판형·책등 두께(mm)를 같은 배율로 환산한
         값이라 서로의 비율이 실물과 맞는다. 제목·저자·출판사도 실제 책 그대로다.
       -->
+      <img class="hero-photo" src="/img/home/hero-desk.jpg" width="1420" height="853" alt="" fetchpriority="high" decoding="async" onerror="this.remove()">
       <svg class="hero-still" viewBox="0 0 460 340" aria-hidden="true" focusable="false">
         <defs>
           <!--
@@ -561,81 +577,7 @@
       </div>
      </div>
 
-     <!-- ── 2 · AI 쇼핑 ──────────────────────────────────────────── -->
-     <div class="hc-slide" role="group" aria-roledescription="슬라이드" data-label="AI 쇼핑">
-      <div class="hero-inner">
-       <div class="hero-copy">
-         <h2 class="hero-title">찾지 말고,<br>그냥 말하세요.</h2>
-         <p class="hero-sub">예산과 용도를 말하면 SEOSA AI가 조건에 맞는 상품을 비교하고 좁혀드립니다.</p>
-         <button class="hero-cta" data-act="ai-entry" data-ctx="home">AI에게 물어보기 <span aria-hidden="true">→</span></button>
-         <p class="aff-note" data-aff-note="hero-ai"><b>제휴 안내</b><span>이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.</span></p>
-       </div>
-       <div class="hero-art">
-        <div class="hc-visual hc-scene hc-shopping"><div class="hc-stone" aria-hidden="true"></div><a class="hc-hp-btn" id="hcHpLink" href="https://link.coupang.com/a/hb5vuuKbV6" target="_blank" rel="noopener noreferrer sponsored nofollow" aria-label="Sony WH-1000XM6 상품 보기"><div class="hc-headphones" aria-hidden="true"><div class="hc-headband"></div><div class="hc-cup hc-cup-left"></div><div class="hc-cup hc-cup-right"></div></div><span class="hc-hp-label" aria-hidden="true"><span class="hc-hp-label-t">Sony WH-1000XM6</span><span class="hc-hp-label-c">구매하러 가기 →</span></span></a>
-         <!--
-           ★ 예시 카드다. 서버·검색 결과와 연결돼 있지 않은 정적 그림이고,
-             여기 적힌 상품·금액·충족 개수는 어떤 실제 상품의 값도 아니다.
-             그래서 카드 머리에 «예시» 를 붙여 구조로 드러낸다. 실제 데이터를
-             쓰고 싶어지면 이 블록이 아니라 검색·AI 경로를 쓴다.
-         -->
-         <div class="hc-demo">
-          <span class="hc-demo-tag">예시 화면</span>
-          <p class="hc-ask">30만원 이하, 운동할 때 쓸<br>노이즈 캔슬링 헤드폰 찾아줘</p>
-          <a class="hc-ans" href="/?q=%EB%85%B8%EC%9D%B4%EC%A6%88%20%EC%BA%94%EC%8A%AC%EB%A7%81%20%ED%97%A4%EB%93%9C%ED%8F%B0">
-            <span class="hc-rank">추천 1위</span>
-            <div class="hc-ans-b">
-              <div class="hc-ans-t">노이즈 캔슬링 무선 헤드폰</div>
-              <div class="hc-ans-m">
-                <span class="hc-ans-p">248,000원</span>
-                <span class="hc-ans-f">조건 5/5 충족</span>
-              </div>
-              <span class="hc-view-cta">상품 보기 →</span>
-            </div>
-          </a>
-         </div>
-        </div>
-       </div>
-      </div>
-     </div>
-
-     <!-- ── 3 · 가격 인텔리전스 ──────────────────────────────────── -->
-     <div class="hc-slide" role="group" aria-roledescription="슬라이드" data-label="구매 시점 판단">
-      <div class="hero-inner">
-       <div class="hero-copy">
-         <h2 class="hero-title">지금 살까,<br>조금 더 기다릴까.</h2>
-         <p class="hero-sub">가격 이력과 AI 분석으로 지금이 살 때인지 판단해드립니다.</p>
-         <button class="hero-cta" data-act="scroll-drop">구매 타이밍 확인 <span aria-hidden="true">→</span></button>
-       </div>
-       <div class="hero-art">
-        <div class="hc-visual hc-scene hc-price"><div class="hc-stone" aria-hidden="true"></div><div class="hc-sphere" aria-hidden="true"></div>
-         <!--
-           ★ 예시 그래프다. 특정 상품의 가격도, 그 상품에 대한 구매 판정도 아니다.
-             실제 판정은 상품 카드의 가격 추이 모달에서 서버가 계산한 값으로만 나온다.
-         -->
-         <div class="hc-demo">
-          <span class="hc-demo-tag">예시 화면</span>
-          <svg class="hc-chart" viewBox="0 0 280 96" role="img"
-               aria-label="가격이 내려간 뒤 안정된 모양을 보여 주는 예시 그래프">
-            <!-- 기준선 — 눈금이 아니라 «바닥» 하나만 둔다. -->
-            <line x1="0" y1="88" x2="280" y2="88" stroke="var(--line)" stroke-width="1"/>
-            <path d="M4 26 L14 28 L24 25 L34 30 L44 29 L54 32 L64 27 L74 28 L84 24 L94 29 L104 39 L114 36 L124 52 L134 50 L144 57 L154 55 L164 62 L174 60 L184 63 L194 58 L204 58 L214 60 L224 57 L234 59 L244 60 L254 58 L264 60 L276 59"
-                  fill="none" stroke="var(--ink)" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-            <!-- 지금 위치 -->
-            <circle cx="276" cy="59" r="7" fill="var(--down-bg)"/>
-            <circle cx="276" cy="59" r="3.4" fill="var(--down)"/>
-          </svg>
-          <div class="hc-verdict">
-            <span class="hc-badge">BUY</span>
-            <span class="hc-verdict-t">지금 사도 좋아요</span>
-          </div>
-         </div>
-        </div>
-       </div>
-      </div>
-     </div>
-
-     <!-- ── 4 · 참전용사 지원 ─────────────────────────────────── -->
+     <!-- ── 2 · 참전용사 지원 ─────────────────────────────────── -->
      <!--
        ★ SEOSA의 6.25% 지원 약속을 설명하는 슬라이드다.
          실제 정산된 제휴수익을 기준으로 하며 구매자의 추가 부담은 없다.
@@ -646,7 +588,7 @@
          <span class="hc-label">참전용사 지원</span>
          <h2 class="hero-title">가격을 아끼는 일에서,<br>기억을 지키는 일까지.</h2>
          <p class="hero-sub">SEOSA는 앞으로 실제 정산된 제휴수익의 6.25%를 6·25 참전용사 지원에 사용합니다.</p>
-         <button class="hero-cta" data-act="open-veteran">취지 보기 <span aria-hidden="true">→</span></button>
+         <button class="hero-cta" data-act="open-veteran">취지 보기</button>
          <p class="hc-note">구매자의 추가 부담은 없습니다.</p>
        </div>
        <div class="hero-art">
@@ -712,8 +654,6 @@
      </div>
 
     </div><!-- /.hc-viewport -->
-
-    <div class="hero-spotlight" id="heroSpotlight" aria-label="오늘의 추천 상품" hidden></div>
 
     <button class="hc-arrow hc-prev" id="hcPrev" type="button" aria-label="이전 배너">
       <span aria-hidden="true">‹</span>
@@ -781,37 +721,50 @@
     -->
 
     <!--
-      카테고리 내비게이션.
+      ★ 필요한 순간, 필요한 제품 (2026-12-25)
 
-      예전에는 "# 노트북" 같은 해시태그 알약이 검색창 아래 가운데 정렬로
-      떠 있었다. 해시태그는 "이 글의 주제"라는 뜻이지 "누르면 이동한다"는
-      뜻이 아니라, 무엇인지도 왜 있는지도 읽히지 않았다.
-      지금은 규칙선 위의 가로 내비게이션이다 — 형태가 곧 용도를 말한다.
-
-      ※ #chips 는 그대로다. Chips 렌더 코드와 data-act="chip" 이 이 id 를 쓴다.
+      사진 타일 4장. 누르면 아래 작은 글씨에 적힌 검색어로 바로 검색한다.
+      «데스크테리어» 처럼 넓은 말은 그대로 검색하면 상품이 아니라 소품이 섞여
+      나오므로, 타일 이름은 분위기로 두고 실제 검색어(data-kw)를 화면에 밝힌다.
+      사진은 장식이라 alt 를 비운다 — 버튼 이름은 글자가 말한다.
     -->
-    <nav class="catnav" aria-label="카테고리">
-      <div class="chips" id="chips"></div>
-    </nav>
-    <!-- 순수 HTML 내부 링크: 홈 → 실제 가격 기록 카테고리 → 상품 상세.
-         JS로 만드는 #chips와 달리 검색봇이 검색창을 제출하지 않아도 탐색 가능. -->
-    <nav class="seo-quicklinks" aria-label="가격 기록 카테고리 바로가기">
-      <span class="ql-label">가격 기록 보기</span>
-      <a href="/category/laptop">노트북 가격 추이</a>
-      <a href="/category/wireless-earbuds">무선 이어폰 가격비교</a>
-      <a href="/category/mouse">마우스 가격 추이</a>
-      <a href="/category/suitcase">캐리어 가격비교</a>
-      <a href="/brand/samsung">삼성전자 상품</a>
-      <a href="/brand/lg">LG전자 상품</a>
-      <a href="/category">전체 카테고리</a>
-    </nav>
+    <h2 class="need-title">필요한 순간, 필요한 제품.</h2>
+    <div class="need-tiles">
+      <button class="need-tile" type="button" data-act="chip" data-kw="키보드">
+        <img src="/img/home/tile-desk.jpg" width="557" height="698" alt="" decoding="async" onerror="this.remove()">
+        <span class="need-tx"><b>데스크테리어</b><small>키보드 가격 보기</small></span>
+      </button>
+      <button class="need-tile" type="button" data-act="chip" data-kw="헤드폰">
+        <img src="/img/home/tile-audio.jpg" width="557" height="698" alt="" decoding="async" onerror="this.remove()">
+        <span class="need-tx"><b>오디오</b><small>헤드폰 가격 보기</small></span>
+      </button>
+      <button class="need-tile" type="button" data-act="chip" data-kw="게이밍 마우스">
+        <img src="/img/home/tile-gaming.jpg" width="545" height="698" alt="" decoding="async" onerror="this.remove()">
+        <span class="need-tx"><b>게이밍</b><small>게이밍 마우스 가격 보기</small></span>
+      </button>
+      <button class="need-tile" type="button" data-act="chip" data-kw="보조배터리">
+        <img src="/img/home/tile-mobile.jpg" width="557" height="698" alt="" decoding="async" onerror="this.remove()">
+        <span class="need-tx"><b>모바일 액세서리</b><small>보조배터리 가격 보기</small></span>
+      </button>
+    </div>
+
     <div class="recent-search" id="recentSearch"></div>
     <!--
-      AI 보조 진입점. 검색보다 항상 약해야 하므로 테두리도 배경도 없다.
-      라벨은 브랜드명이 아니라 행동으로 쓴다 — "서사"만 적으면 무엇을 얻는지
-      알 수 없다.
+      ★ 지금 살펴볼 상품 — 핫딜 · 오늘의 셀렉션 · 이달의 추천을 탭으로 묶는다 (2026-12-25)
+
+      세 목록이 세로로 이어져 있어 화면 네댓 장을 내려야 다 볼 수 있었다. 한 자리에서
+      바꿔 보게 하고, 대신 상품 카드에 폭을 다 준다. 섹션(#priceDrop · #today · #monthly)과
+      데이터 경로는 그대로다 — HomeTabs 는 «어느 것을 펼칠지» 만 정한다. 데이터가 없어
+      접힌 목록은 탭도 함께 사라진다.
     -->
-    <button class="hero-ai" data-act="ai-entry" data-ctx="home">조건으로 찾고 싶다면 · 서사 AI에게 물어보기</button>
+    <div class="shelf-head">
+      <h2 class="shelf-title">지금 살펴볼 상품</h2>
+      <div class="shelf-tabs" id="homeTabs" role="tablist" aria-label="상품 목록 고르기">
+        <button class="shelf-tab" type="button" role="tab" id="tab-priceDrop" data-act="home-tab" data-tab="priceDrop" aria-controls="priceDrop" aria-selected="true">핫딜</button>
+        <button class="shelf-tab" type="button" role="tab" id="tab-today" data-act="home-tab" data-tab="today" aria-controls="today" aria-selected="false" tabindex="-1">오늘의 셀렉션</button>
+        <button class="shelf-tab" type="button" role="tab" id="tab-monthly" data-act="home-tab" data-tab="monthly" aria-controls="monthly" aria-selected="false" tabindex="-1">이달의 추천</button>
+      </div>
+    </div>
   </section>
 
   <!--
@@ -836,33 +789,37 @@
     GOOD_DEAL 데이터와 홈 화면이 분리돼 있었다. 카드 UI는 유지하고 데이터 소스만
     Hot Deal 엔진으로 통일한다.
   -->
-  <section id="priceDrop" class="block" aria-label="핫딜" style="display:none">
+  <section id="priceDrop" class="block shelf-panel" role="tabpanel" aria-label="핫딜">
     <div class="sec-eyebrow">Hot deals</div>
     <div class="sec-head">
       <div>
         <!--
-          개수(#dropCount)를 제목 옆으로 옮겼다 (2026-08-30 2차).
-          1차에서는 상단 기록 바가 "가격이 내려간 상품 8개"라고 하고 이 제목이
-          "최근 가격이 내려간 상품"이라고 해서 같은 말이 두 번 나왔다.
-          개수는 이 목록의 사실이므로 이 목록의 머리에 있는 것이 맞다.
+          제목과 개수(#dropCount)는 낭독용이다 — 화면에서는 탭 이름이 제목을 대신한다.
+          목록 설명 문장은 뺐다 (2026-12-25). 카드마다 붙는 배지(「오늘 가격 하락」 ·
+          「SEOSA 검증」)와 그 title 이 같은 사실을 상품 옆에서 말한다.
         -->
         <div class="sec-title">핫딜<span class="sec-count" id="dropCount"></span></div>
-        <!--
-          ★ 2026-09-21: 「검증한 …」 → 「내려간 … 검증된 상품에는 배지」.
-            목록의 기본이 검증 통과분에서 «오늘 실제로 내려간 상품» 으로
-            바뀌었다. 예전 문구를 그대로 두면 검증하지 않은 카드까지
-            «SEOSA 가 검증했다» 고 말하는 셈이 된다.
-        -->
-        <div class="sec-sub">오늘(한국시간) 가격이 내려간 상품이에요. SEOSA 가격 이력으로 근거까지 확인한 상품에는 «SEOSA 검증» 배지를 붙였어요.</div>
         <p class="aff-note" data-aff-note="priceDrop"><b>제휴 안내</b><span>이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.</span></p>
       </div>
       <div class="rec-tools">
 <button class="sec-more" type="button" data-act="share-hotdeals">핫딜 공유 <span aria-hidden="true">↗</span></button>
-<button class="sec-more" id="dropMore" data-act="drop-more" style="display:none">더보기 <span aria-hidden="true">›</span></button>
 </div>
     </div>
     <div id="dropWrap">
-      <div class="drop-loading" id="dropLoading"><div class="ring"></div>가격 변동 데이터를 불러오는 중…</div>
+      <!-- 첫 화면부터 자리를 잡아 두는 빈 카드. 데이터가 오면 Drop.show 가 통째로 접는다. -->
+      <div class="drop-loading" id="dropLoading">
+        <p class="drop-loading-tx" role="status">가격 변동 데이터를 불러오는 중…</p>
+        <div class="drop-cards" aria-hidden="true">
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-line"></div><div class="skel-line short"></div></div></div>
+        </div>
+      </div>
       <!--
         ★ 표(.ledger-head + 7열 grid)에서 가로 카드 줄로 바꿨다 (목업 기준).
           열 머리는 카드에서 의미가 없어 지웠다 — 각 카드가 자기 값을 이름과
@@ -871,24 +828,32 @@
       <div class="ledger" id="dropLedger" style="display:none">
         <div class="drop-cards" id="dropRows"></div>
       </div>
+      <div class="shelf-foot"><button class="shelf-more" type="button" id="dropMore" data-act="drop-more" style="display:none">상품 더 보기</button></div>
     </div>
   </section>
 
   <!-- 오늘의 셀렉션 -->
-  <section id="today" class="block">
+  <section id="today" class="block shelf-panel" role="tabpanel" aria-label="오늘의 셀렉션">
     <div class="sec-eyebrow">Today's selection</div>
     <div class="sec-head">
       <div>
         <div class="sec-title">오늘의 셀렉션</div>
-        <div class="sec-sub">현재 키워드 · <b id="recKey">불러오는 중…</b></div>
         <p class="aff-note" data-aff-note="today"><b>제휴 안내</b><span>이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.</span></p>
       </div>
-      <div class="rec-tools">
-        <button class="sec-more" data-act="rec-more">모두 보기 <span aria-hidden="true">›</span></button>
-      </div>
     </div>
-    <div class="mb-chips" id="recChips" style="margin-bottom:16px"></div>
+    <div class="mb-chips" id="recChips"></div>
     <div class="grid mobile-product-rail" id="recGrid" role="region" aria-label="오늘의 셀렉션 상품" tabindex="0"></div>
+    <div class="shelf-foot"><button class="shelf-more" type="button" data-act="rec-more">다음 상품 보기</button></div>
+  </section>
+
+  <!-- 이달의 추천 -->
+  <section id="monthly" class="block shelf-panel" role="tabpanel" aria-label="이달의 추천">
+    <div class="sec-eyebrow">Monthly curation</div>
+    <h2 class="mb-title" id="mbTitle">이달의 추천</h2>
+    <p class="aff-note is-list" data-aff-note="monthly"><b>제휴 안내</b><span>이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.</span></p>
+    <div class="mb-chips" id="mbChips"></div>
+    <div class="grid mobile-product-rail" id="monthGrid" role="region" aria-label="이달의 추천 상품" tabindex="0"></div>
+    <div class="shelf-foot" id="monthTools" style="display:none"><button class="shelf-more" type="button" data-act="month-more">이 키워드 더보기</button></div>
   </section>
 
   <!-- 당신을 위한 추천 -->
@@ -924,70 +889,6 @@
       </div>
     </div>
     <div class="grid mobile-product-rail" id="histRecGrid" role="region" aria-label="최근 검색 추천 상품" tabindex="0"></div>
-  </section>
-
-  <!-- 이달의 추천 -->
-  <section id="monthly" class="block">
-    <div class="sec-eyebrow">Monthly curation</div>
-    <div class="month-banner">
-      <div class="mb-left">
-        <div class="mb-eyebrow">This Month</div>
-        <div class="mb-month"><span id="mbNum">—</span><small>月</small></div>
-      </div>
-      <div class="mb-divider"></div>
-      <div class="mb-right">
-        <h2 class="mb-title" id="mbTitle">이달의 추천</h2>
-        <p class="mb-sub" id="mbSub"></p>
-        <div class="mb-chips" id="mbChips"></div>
-      </div>
-    </div>
-    <div class="rec-tools" id="monthTools" style="display:none;margin-top:16px">
-      <span id="monthActiveKey" style="font-size:.85rem;color:var(--soft)"></span>
-      <button class="tbtn dark" data-act="month-more">이 키워드 더보기</button>
-    </div>
-    <p class="aff-note is-list" data-aff-note="monthly"><b>제휴 안내</b><span>이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.</span></p>
-    <div class="grid mobile-product-rail" id="monthGrid" role="region" aria-label="이달의 추천 상품" tabindex="0"></div>
-  </section>
-
-  <!--
-    서비스 소개 + 기능 안내.
-
-    .values 는 원래 히어로 안(검색창 바로 아래)에 있었다. 그런데 이 3블록이
-    설명하는 내용은 바로 아래 섹션들이 실물 상품으로 이미 증명하는 것이라
-    중복이었고, 모바일에서는 1열로 쌓여(@media max-width:700px) 상품에
-    도달하기까지의 스크롤만 크게 늘렸다. 첫 화면의 가장 비싼 자리를 설명문이
-    차지하고 있던 셈이라 아래로 내린다.
-
-    ※ .values 클래스명은 그대로 둔다 — 검색 시 이 블록을 숨기는 코드가
-      document.querySelector('.values') 로 찾는다.
-  -->
-  <section class="block" style="margin-top:48px">
-    <!--
-      ★ 하단 4칸 스트립 (목업 기준).
-
-      예전에는 「values 3칸 + feature-cards 2장」 두 블록이었다. 목업은 한
-      줄짜리 4칸이라 하나로 합친다. 앞의 둘은 서비스 설명이고 뒤의 둘은
-      진입점이라, 진입점 둘(취향·알림)은 data-act 를 그대로 달아 계속 눌린다.
-      아이콘은 선 아이콘 SVG 로, 목업과 같은 무게(1.5px)로 맞춘다.
-    -->
-    <div class="values">
-      <div class="val">
-        <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6 4.6 1.9-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><circle cx="18.5" cy="17.5" r="2.2"/></svg>
-        <div class="val-tx"><h3>AI가 찾아주는 최적의 상품</h3><p>데이터 기반 맞춤 추천</p></div>
-      </div>
-      <div class="val">
-        <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><line x1="3.5" y1="9" x2="20.5" y2="9"/><line x1="8" y1="2.8" x2="8" y2="6"/><line x1="16" y1="2.8" x2="16" y2="6"/></svg>
-        <div class="val-tx"><h3>실시간 가격 비교</h3><p>최저가와 가격 변동을 한눈에</p></div>
-      </div>
-      <div class="val" data-act="open-profile" role="button" tabindex="0">
-        <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9 6.7 19.7l1.1-5.9L3.5 9.7l5.9-.8z"/></svg>
-        <div class="val-tx"><h3>믿을 수 있는 정보</h3><p>내 취향을 설정하면 더 정확해져요</p></div>
-      </div>
-      <div class="val" data-act="open-myalerts" role="button" tabindex="0">
-        <svg class="val-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l7.3 3v5.4c0 4.4-3 8-7.3 9.2-4.3-1.2-7.3-4.8-7.3-9.2V6.2z"/><path d="M9.3 12.1l1.9 1.9 3.5-3.6"/></svg>
-        <div class="val-tx"><h3>안전한 쇼핑</h3><p>가격이 내려가면 알려드려요</p></div>
-      </div>
-    </div>
   </section>
 
   <!-- 최근 본 상품 -->
