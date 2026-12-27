@@ -102,6 +102,8 @@ function publicDeal(d) {
       label: d.freshness.label,
       trusted: d.freshness.trusted
     },
+    // 살 때·기다릴 때 한마디 (api/_buytiming.js). 화면은 이 말을 그대로 쓴다. 기록이 없으면 null.
+    timing: d.timing || null,
     reasons: d.reasons.slice(0, 4),
     cautions: d.cautions.slice(0, 3),
     anomalies: d.anomalies.map(a => a.note).slice(0, 3),
@@ -451,6 +453,8 @@ module.exports = async function handler(req, res) {
         message: '저장한 상품을 불러오지 못했어요.' });
     }
   }
+  // 판정 성적표 /score (api/_scorecard.js)
+  if (q.__route === 'score') return require('./_scorecard').scoreHandler(req, res);
   if (q.__route === 'page' || q.__route === 'sitemap' || q.__route === 'product') {
     try {
       const page = require('./_product-page');

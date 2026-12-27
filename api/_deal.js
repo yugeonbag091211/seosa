@@ -234,6 +234,39 @@ const PCTL_MIN_DAYS = 7;
 const PCTL_MIN_SPREAD = 0.05;
 
 /*
+ * 살 때·기다릴 때 (api/_buytiming.js) — 2026-12-26 부터 마지막 결론은 그쪽이 낸다.
+ *
+ * 아래 점수는 «이 값이 기록 안에서 어디쯤인가» 를 본다. 과거 가격으로 채점해 보니 그것만으로는
+ * «사도 된다» 가 찍기와 같았다(_buytiming.js 머리말). 그래서 날짜별 기록(stat.recent)이 있으면
+ * 결론은 «2주 안에 더 싸질까» 로 내고, 점수가 만든 등급은 그 결론과 어긋나지 않게 맞춘다.
+ * 근거 문장·주의·이상 징후는 그대로 남는다.
+ *
+ * stat.recent 가 없는 통계(옛 캐시·화면이 보낸 값·시험용 값)는 예전 판정 그대로다.
+ * 되돌리기: Vercel env PRICE_TIMING_OFF=1
+ */
+const TIMING = require('./_buytiming');
+/** 점수도 등급에 맞춘다 — 점수 80 에 «기다리세요» 가 붙으면 둘 중 하나는 거짓말이다. */
+const SCORE_BAND = { BUY: [78, 100], GOOD_BUY: [64, 77], NORMAL: [44, 63], WATCH: [34, 43], WAIT: [22, 33], DONT_BUY: [0, 21] };
+
+function timingFor(stat, price, today) {
+  if (process.env.PRICE_TIMING_OFF === '1' || !stat || !Array.isArray(stat.recent) || !stat.recent.length) return null;
+  return TIMING.timingOf(stat.recent, price, today || stat.lastDate);
+}
+
+/** 점수 등급 + 살 때 판정 → 마지막 등급. */
+function settle(verdict, call) {
+  switch (call) {
+    case 'wait': return verdict === 'DONT_BUY' ? 'DONT_BUY' : 'WAIT';
+    case 'low': return verdict === 'BUY' ? 'BUY' : 'GOOD_BUY';
+    case 'flat': return 'NORMAL';
+    case 'unsure':
+      if (DEAL_ORDER[verdict] > DEAL_ORDER.NORMAL) return 'NORMAL';
+      return DEAL_ORDER[verdict] < DEAL_ORDER.WATCH ? 'WATCH' : verdict;
+    default: return 'UNKNOWN';
+  }
+}
+
+/*
  * 기록 안에 이상치가 섞였는지 가르는 배수.
  *
  * ── 실제 데이터에서 찾은 문제 ────────────────────────────────────────
@@ -267,7 +300,7 @@ function dealOf(stat, price, today) {
   const base = {
     verdict: 'UNKNOWN', label: DEAL_LABEL.UNKNOWN, score: null,
     percentile: null, freshness: freshness(0),
-    reasons: [], cautions: [], anomalies: [], evidence: {}
+    reasons: [], cautions: [], anomalies: [], evidence: {}, timing: null
   };
 
   if (!stat || p <= 0) {
@@ -296,6 +329,8 @@ function dealOf(stat, price, today) {
   base.anomalies = anom;
   base.evidence = evidence;
   base.percentile = percentile;
+  const timing = timingFor(stat, p, today);
+  base.timing = TIMING.publicTiming(timing);
 
   /* ── 판정 불가 ── 모르는 것을 "괜찮다" 로 바꾸지 않는다 ──
    *
@@ -453,9 +488,10 @@ function dealOf(stat, price, today) {
   if (!outlier && stat.avg7 > 0 && stat.avg30 > 0 && stat.avg7Days >= 2) {
     const shift = (stat.avg7 - stat.avg30) / stat.avg30;
     if (shift <= -0.05) {
-      cautions.push('최근 일주일 시세가 30일 평균보다 ' + pct(-shift) + '% 낮아 더 내려갈 여지가 있다');
+      // 살 때 판정이 있으면 앞일은 그쪽만 말한다 — 여기서는 사실만 적는다.
+      cautions.push('최근 일주일 시세가 30일 평균보다 ' + pct(-shift) + (timing ? '% 낮다' : '% 낮아 더 내려갈 여지가 있다'));
     } else if (shift >= 0.05) {
-      cautions.push('최근 일주일 시세가 30일 평균보다 ' + pct(shift) + '% 높아 오르는 중이다');
+      cautions.push('최근 일주일 시세가 30일 평균보다 ' + pct(shift) + (timing ? '% 높다' : '% 높아 오르는 중이다'));
     }
   }
 
@@ -531,7 +567,7 @@ function dealOf(stat, price, today) {
     const solid = fresh.trusted && stat.historyDays >= PCTL_MIN_DAYS && pctlUsable;
     if (!solid) {
       verdict = 'GOOD_BUY';
-      cautions.push('근거가 확실하다고 말하기에는 기록이 짧거나 오래되어 한 단계 낮춰 판단했다');
+      if (!timing) cautions.push('근거가 확실하다고 말하기에는 기록이 짧거나 오래되어 한 단계 낮춰 판단했다');
     } else if (unconfirmedLow) {
       /*
        * 확인되지 않은 신저가 위에서는 최고 등급을 주지 않는다.
@@ -541,7 +577,7 @@ function dealOf(stat, price, today) {
        * 보여 주되 확신만 뺀다.
        */
       verdict = 'GOOD_BUY';
-      cautions.push('가장 낮은 값이지만 하루치 관측뿐이라 한 단계 낮춰 판단했다');
+      if (!timing) cautions.push('가장 낮은 값이지만 하루치 관측뿐이라 한 단계 낮춰 판단했다');
     }
   }
 
@@ -554,15 +590,27 @@ function dealOf(stat, price, today) {
   const a = assess(stat, p, today);
   if (a && a.verdict === 'wait' && DEAL_ORDER[verdict] > DEAL_ORDER.NORMAL) {
     verdict = 'NORMAL';
-    cautions.push('다른 기준(30일 평균·관측 기록 최저)에서는 싸지 않아 낮춰 판단했다');
+    if (!timing) cautions.push('다른 기준(30일 평균·관측 기록 최저)에서는 싸지 않아 낮춰 판단했다');
   }
   if (a && a.verdict === 'good' && DEAL_ORDER[verdict] < DEAL_ORDER.WATCH) {
     verdict = 'WATCH';
   }
 
+  if (timing) {
+    verdict = settle(verdict, timing.call);
+    if (verdict === 'UNKNOWN') {
+      // 본 날이 모자라면 등급을 매기지 않는다 — 화면·AI·성적표가 같은 문턱(MIN_DAYS)을 쓴다.
+      base.reasons.push(TIMING.why(timing));
+      return base;
+    }
+    score = Math.max(SCORE_BAND[verdict][0], Math.min(SCORE_BAND[verdict][1], score));
+    reasons.unshift(TIMING.why(timing));
+  }
+
   if (!reasons.length) reasons.push('기록 대비 특별히 싸지도 비싸지도 않다');
 
   return {
+    timing: base.timing,
     verdict, label: DEAL_LABEL[verdict], score,
     percentile, freshness: fresh,
     // 이상치가 섞였다는 사실은 판정 밖에서도 필요하다 — 프롬프트가 모델에게

@@ -127,6 +127,8 @@ const CHECKPOINT_MIN_INTERVAL_MS = Number(process.env.PRICE_CHECKPOINT_INTERVAL_
  * 이보다 긴 차단(제휴몰 429 15분 등)이나 거절(401/403/rCode)은 기다리지 않고 레인을 멈춘다.
  */
 const PASS_BLOCK_MAX_WAIT_MS = Number(process.env.PRICE_BLOCK_MAX_WAIT_MS) || 10 * 60 * 1000;
+/** 하루 첫 실행이 새로 검색해 보는 인기 검색어 수 (api/_demand.js). 0 이면 순서만 바꾸고 검색은 하지 않는다. */
+const DEMAND_KEYWORDS = process.env.PRICE_DEMAND_KEYWORDS === undefined ? 40 : Math.max(0, Number(process.env.PRICE_DEMAND_KEYWORDS) || 0);
 /*
  * 수집기가 인정하는 검색 캐시의 나이. 공급자 모듈이 «같은 KST 날짜» 인지 먼저 보므로
  * 24시간은 곧 «오늘 받은 응답이면 쓴다» 는 뜻이다. 2026-09-29 쿠팡 수집 호출 2,755회 중
@@ -144,6 +146,7 @@ const COLLECT_CACHE_TTL_MS = Number(process.env.PRICE_COLLECT_CACHE_TTL_MS) || 2
  *   사용량 범위(최대 738) 안인 740 으로 둔다. 늘리려면 카나리 실측 뒤 env 로 올린다.
  */
 const Planner = require('../api/_collectplan');
+const Demand = require('../api/_demand');
 
 const UPSERT_CHUNK  = 200;
 /*
@@ -3169,7 +3172,7 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
       .filter(g => g.rows.length);
     remaining = Planner.orderGroups(remaining, {
       mall: mallName, date: TODAY, dayStartMs: planner.dayStartMs,
-      tierOf: planner.tierOf, limit: planner.limit, starveAfter: starveCursor
+      tierOf: planner.tierOf, limit: planner.limit, starveAfter: starveCursor, demandOf: planner.demandOf
     });
     /*
      * 9/27 원인 분석: 9/21 상시 대상 3,027개 중 2,221개(73.4%) 확보.
@@ -4294,7 +4297,7 @@ async function runMallCollection({ mallName, rows, fetchAllFn, savedState, deadl
        */
       const queue = Planner.orderRecoveryQueue(
         [...byQuery.entries()].map(([q, rows]) => ({ q, rows })),
-        { mall: mallName, dayStartMs: Date.parse(kstDayStartUtc(TODAY)) }
+        { mall: mallName, dayStartMs: Date.parse(kstDayStartUtc(TODAY)), demandOf: planner && planner.demandOf }
       );
 
       let roundCalls = 0, roundHit = 0;
@@ -4882,9 +4885,29 @@ async function runLocked(state, lockToken) {
    * 굶은 그룹을 부른다. 그래서 오늘 상태가 아니라 «마지막 상태» 에서 읽는다.
    */
   const priorStarve = (state && state.last_result && state.last_result.plannerStarveCursor) || {};
+  /*
+   * 사람들이 찾는 상품부터 (2026-12-26, api/_demand.js). 하루 첫 실행만 인기 검색어를 한 번씩 검색해
+   * 처음 보는 상품을 올린다. 응답은 그날 캐시로 남아 뒤의 1차 수집이 같은 검색어를 다시 부르지 않는다.
+   */
+  const demand = SEED_ONLY ? null : await Demand.load(supabase, DEMAND_KEYWORDS);
+  if (demand && demand.keywords.length && !(state && state.job_date === TODAY)) {
+    const d = await Demand.discover(demand.keywords, {
+      stop: () => _coupangBlocked || _runAborted || isCoupangBlockedGlobal(),
+      search: kw => fetchCoupangAll(kw),
+      known: async ids => {
+        const { data, error } = await supabase.from('products').select('product_id').eq('mall', '쿠팡').in('product_id', ids);
+        if (error) throw new Error(error.message);
+        return (data || []).map(r => r.product_id);
+      },
+      save: (kw, items) => recordPrices(items.map(it => ({ ...it, keyword: kw, price: it.lprice })), { label: `수요:${kw}`, source: 'cron' })
+    });
+    console.log(`[수요] 인기 검색어 ${d.searched}/${demand.keywords.length}종 확인 — 처음 보는 상품 ${d.found}개 중 ${d.saved}개 저장`
+      + ` (알림 대기 상품 ${demand.watched.size}개는 먼저 부릅니다)`);
+  }
+  const demandOf = Demand.weigher(demand);
   const plannerFor = (limit, mall) => (V3_PLANNER
     ? {
-        tierOf: tierOfRow, dayStartMs, limit,
+        tierOf: tierOfRow, dayStartMs, limit, demandOf,
         starveAfter: priorStarve[mall] == null ? null : priorStarve[mall],
         // 순수 실행 예산 배분. 실제 속도·하루 총량·동시실행 잠금은 모두 기존 코드.
         dailyFirst: true,

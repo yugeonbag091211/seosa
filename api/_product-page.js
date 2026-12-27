@@ -312,7 +312,9 @@ const CSS = [
   '.price{font-size:2rem;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.price small{font-size:1rem;font-weight:400;color:var(--soft)}',
   '.verdict{margin:12px 0 0;padding:14px 16px;border-left:3px solid var(--brass);background:#faf8f3;border-radius:0 6px 6px 0}',
   '.verdict b{display:block;font-size:1rem;margin-bottom:6px}.verdict ul{margin:0;padding-left:18px;font-size:.86rem;color:var(--soft)}.verdict li+li{margin-top:3px}',
-  '.verdict .warn{color:var(--up)}',
+  '.verdict .warn{color:var(--up)}.verdict p{margin:0;font-size:.92rem;line-height:1.6;word-break:keep-all}.verdict p+p{margin-top:4px;font-size:.84rem}',
+  '.verdict.is-wait b{color:var(--up)}.verdict.is-low b,.verdict.is-flat b{color:var(--down)}',
+  '.basis{margin:0;padding-left:18px;font-size:.86rem;line-height:1.7;color:var(--soft)}',
   '.note{font-size:.74rem;color:var(--soft)}',
   '.cta{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}',
   '.btn{display:inline-block;padding:12px 18px;border-radius:6px;text-decoration:none;font-size:.9rem;font-weight:700;border:1px solid var(--ink)}',
@@ -583,7 +585,8 @@ function renderPage(v, siblings, ctx) {
    *   그리지 않는다. 없는 값을 0 으로 채우거나 «미정» 으로 적지 않는다.
    */
   const RADAR = require('./_radar');
-  const goodBuy = RADAR.goodBuyPrice(stat);
+  // «지금은 기다리세요» 옆에 다른 기준의 «좋은 가격» 을 또 적으면 숫자가 둘이 된다 — 살 때 판정이 없을 때만.
+  const goodBuy = deal.timing ? null : RADAR.goodBuyPrice(stat);
   const goodBuyHtml = goodBuy ? `
     <div class="goodbuy">
       <b>${won(goodBuy.price)}원 이하라면 좋은 가격</b>
@@ -609,7 +612,28 @@ function renderPage(v, siblings, ctx) {
       </a></li>`).join('')}
     </ul>` : '';
 
-  const radarProduct = JSON.stringify({ title, productId: product.productId, mall: product.mall, mallLabel: mall, price, link, image: img, verdict: deal.verdict, verdictLabel: deal.label, verdictReason: reasons[0] || '' }).replace(/</g, '\\u003c');
+  /*
+   * 판정 — 한마디(head)와 이유(why) 한 줄. 상품 창·AI·레이더와 같은 문장이다 (api/_buytiming.js).
+   * 나머지 근거는 아래 «가격 기록 자세히 보기» 에 둔다.
+   */
+  const timing = deal.timing || null;
+  const verdictHtml = timing
+    ? `<b>${esc(timing.head)}</b>
+        <p>${esc(timing.why)}</p>
+        ${cautions.length ? `<p class="warn">${esc(cautions[0])}</p>` : ''}`
+    : `<b>${esc(deal.label)}</b>
+        ${reasons.length ? `<ul>${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+        ${cautions.length ? `<ul>${cautions.map(c => `<li class="warn">${esc(c)}</li>`).join('')}</ul>` : ''}`;
+  const basis = timing ? (deal.reasons || []).slice(1, 5).concat(cautions.slice(1)) : [];
+  const basisHtml = basis.length ? `<section><h2>판단 근거</h2><ul class="basis">${basis.map(r => `<li>${esc(r)}</li>`).join('')}</ul></section>` : '';
+
+  // 카카오톡 같은 곳의 미리보기 — 판정이 먼저 보인다. 미리보기는 며칠씩 남으므로 언제 본 값인지 적는다.
+  const said = timing && timing.call !== 'unknown' && displayPrice > 0;
+  const shareTitle = said ? `${timing.head} · ${name}` : `${name}${displayPrice > 0 ? ` · ${won(displayPrice)}원` : ''}`;
+  const [, mm, dd] = String(v.today).split('-').map(Number);
+  const shareDesc = said ? `${mm}월 ${dd}일 ${won(displayPrice)}원. ${timing.why}` : desc;
+
+  const radarProduct = JSON.stringify({ title, productId: product.productId, mall: product.mall, mallLabel: mall, price, link, image: img, verdict: deal.verdict, verdictLabel: timing ? timing.head : deal.label, verdictReason: reasons[0] || '' }).replace(/</g, '\\u003c');
   const purchaseProduct = JSON.stringify(displayOffer).replace(/</g, '\\u003c');
 
   // 내부 링크 — 이 상품이 속한 카테고리·브랜드 페이지 (레지스트리에서 확인된 것만).
@@ -637,13 +661,13 @@ ${SEO.verificationMeta()}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SEOSA">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:title" content="${esc(name)}${displayPrice > 0 ? ` · ${won(displayPrice)}원` : ''}">
-<meta property="og:description" content="${esc(desc)}">
+<meta property="og:title" content="${esc(shareTitle)}">
+<meta property="og:description" content="${esc(shareDesc)}">
 <meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${esc(shareImg || `${SITE}/og.png`)}">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="${esc(name)}${displayPrice > 0 ? ` · ${won(displayPrice)}원` : ''}">
-<meta name="twitter:description" content="${esc(desc)}">
+<meta name="twitter:title" content="${esc(shareTitle)}">
+<meta name="twitter:description" content="${esc(shareDesc)}">
 ${SEO.jsonLdScript(jsonLd)}
 <style>${CSS}</style>
 <style id="pg-css">${GRAPH.CSS}</style>
@@ -674,10 +698,8 @@ ${SEO.jsonLdScript(jsonLd)}
         <div class="price">${displayPrice > 0 ? `${won(displayPrice)}<small> 원</small>` : '가격 미확인'}</div>
       </div>
       ${unitHtml}
-      <div class="verdict">
-        <b>${esc(deal.label)}</b>
-        ${reasons.length ? `<ul>${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
-        ${cautions.length ? `<ul>${cautions.map(c => `<li class="warn">${esc(c)}</li>`).join('')}</ul>` : ''}
+      <div class="verdict${timing ? ` is-${esc(timing.call)}` : ''}">
+        ${verdictHtml}
       </div>
       ${goodBuyHtml}
       ${trust}
@@ -690,7 +712,7 @@ ${SEO.jsonLdScript(jsonLd)}
     <h2>가격 흐름</h2>
     ${graph || `<p class="note">${points.length ? '가격을 확인한 날이 하루뿐이라 아직 그래프가 없어요.' : '아직 가격 기록이 없어요. 내일부터 쌓입니다.'}</p>`}
     ${graph ? `<details><summary>가격 기록 자세히 보기</summary><div class="columns">${summaryHtml(summary, stat)}
-      <section><h2>날짜별 가격</h2>${GRAPH.table(points, { today: v.today })}</section></div></details>` : ''}
+      <section><h2>날짜별 가격</h2>${GRAPH.table(points, { today: v.today })}</section>${basisHtml}</div></details>` : ''}
     <p class="note">${esc(priceSourceNote(row.mall || product.mall))}</p>
   </section>
 
@@ -707,7 +729,7 @@ ${SEO.jsonLdScript(jsonLd)}
 </nav>
 <footer class="wrap">
   SEOSA 는 상품을 직접 팔지 않아요. 위 가격은 SEOSA 가 그 시점에 <b>관측한 값</b>이고 판매처의 실제 결제 금액과 다를 수 있어요.
-  판정은 SEOSA 가 수집한 기록만을 근거로 계산한 것이고 미래 가격을 예측하지 않아요.
+  판정은 SEOSA 가 수집한 가격 기록만으로 계산해요. 앞으로의 가격을 보장하지는 않아요.
 </footer>
 <script>(function(){
 /* 계측 — api/_funnel.js FUNNEL_EVENTS 와 «같은 이름» 을 쓴다. 그래야 상품 단위
@@ -764,7 +786,7 @@ async function productHandler(req, res) {
   const body = {
     product: v.product,
     points: v.points,
-    deal: { verdict: v.deal.verdict, label: v.deal.label, reasons: v.deal.reasons.slice(0, 4), cautions: v.deal.cautions.slice(0, 3) },
+    deal: { verdict: v.deal.verdict, label: v.deal.label, timing: v.deal.timing || null, reasons: v.deal.reasons.slice(0, 4), cautions: v.deal.cautions.slice(0, 3) },
     indexable: v.indexable,
     canonical: null
   };

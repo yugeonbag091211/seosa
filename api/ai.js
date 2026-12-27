@@ -352,7 +352,11 @@ function normItem(raw) {
       volatility:  Number.isFinite(Number(h.volatility)) ? Math.round(Number(h.volatility) * 10) / 10 : null,
       historyDays: num(h.historyDays),
       maxGapDays:  num(h.maxGapDays),
-      firstDate:   safeDate(h.firstDate)
+      firstDate:   safeDate(h.firstDate),
+      // 살 때·기다릴 때 판정(api/_buytiming.js)의 재료. 숫자·날짜만 통과한다.
+      recent: (Array.isArray(h.recent) ? h.recent : []).slice(-60)
+        .map(pt => ({ d: safeDate(pt && pt.d), p: num(pt && pt.p) }))
+        .filter(pt => pt.d && pt.p > 0)
     };
     if (hist.count > 0 && hist.low > 0) out.hist = hist;
   }
@@ -1574,7 +1578,19 @@ function toCard(it, stat) {
    *   않는다. 근거가 없으면 아무 줄도 붙이지 않는다.
    */
   const price = card.lprice;
+  /*
+   * 지금 살지 기다릴지 (2026-12-26, api/_buytiming.js). 답변 첫 줄·상품 창과 같은 판정이다.
+   * 날짜별 기록이 있으면 이것 하나만 말한다 — «평균보다 5% 저렴» 과 «기다리세요» 가 한 카드에 붙지 않게.
+   */
+  let timing = null;
+  const today = require('./_price').kstToday();
   if (stat && price > 0) {
+    try { timing = require('./_deal').dealOf(stat, price, today).timing; } catch (_) { timing = null; }
+  }
+  if (timing) {
+    if (timing.call !== 'unknown') card.call = { call: timing.call, head: timing.head, why: timing.why, target: timing.target };
+    if (timing.note) card.note = timing.note;
+  } else if (stat && price > 0) {
     if (hasConfirmedRecordLow(stat) && price <= stat.low) {
       card.note = price < stat.low ? '최근 관측 기록 최저보다 낮음' : '최근 관측 기록 최저';
     }
@@ -1599,8 +1615,13 @@ function toCard(it, stat) {
    * 카드 안 작은 가격 흐름 (2026-10-24, public/index.html Chat.sparkSvg).
    * 그 옵션의 최근 관측가(loadStats strictOption — 다른 옵션·옛 행은 섞이지 않는다)만, 오래된 것부터.
    * 날짜·통계는 싣지 않는다 — 그림만 그리고 숫자로 말하는 것은 note 한 곳이다.
+   * 판정이 붙은 카드는 판정이 본 두 달을 그리고 지금 가격으로 끝낸다. 최근 6개만 그렸더니
+   * «13일 전이 더 쌌어요» 옆에서 지금이 바닥처럼 보였다.
    */
-  if (stat && Array.isArray(stat.points) && stat.points.length >= 3) {
+  if (timing) {
+    const seen = require('./_buytiming').judgedPoints(stat.recent, today);
+    if (seen.length >= 3) card.spark = seen.filter(x => x.date < today).map(x => x.price).concat(price);
+  } else if (stat && Array.isArray(stat.points) && stat.points.length >= 3) {
     const spark = stat.points.slice(-6).map(pt => num(pt && pt.p)).filter(v => v > 0);
     if (spark.length >= 3) card.spark = spark;
   }
@@ -4544,22 +4565,58 @@ module.exports = async function handler(req, res) {
    * 나머지는 예전과 똑같이 동작한다.
    */
   const prevTop = safeText(prevTopRaw, 60);
-  const q = clip(question, MAX_QUESTION_LEN).trim();
+  // 쿠팡 주소는 추적 값이 길게 붙는다 — 먼저 줄여야 뒤에 쓴 질문이 잘리지 않는다.
+  const link = require('./_coupanglink');
+  const q = clip(link.compact(question), MAX_QUESTION_LEN).trim();
   if (!q) return res.status(400).json({ error: '질문 없음', text: '' });
 
   /*
-   * AI lite 엔진 (2026-12-06, AI 단순화 1단계 — api/_ai-lite.js).
-   * AI_LITE_ENABLED=1 이고 요청이 engine:'lite' 일 때만 탄다. 운영 기본값은 꺼짐.
+   * AI lite 엔진 (api/_ai-lite.js) — 운영 기본값. 끄려면 AI_LITE_ENABLED=0, 요청 하나만 옛 엔진으로 보내려면 engine:'legacy'.
    * 신원·속도 제한·키 확인은 위에서 이미 같은 규칙으로 끝났다. 실패하면 기존 엔진으로 넘어간다.
    */
   const Lite = require('./_ai-lite');
   if (Lite.shouldUse(body)) {
     try {
-      const liteHistory = normalizeHistory(chatHistory, Date.now())
-        .slice(-6).map(h => historyMessage(h, 1200)).filter(Boolean);
-      const out = await Lite.answer({ question: q, history: liteHistory, contextProducts });
+      const now = Date.now();
+      const turns = normalizeHistory(chatHistory, now);
+      // 화면은 이번 질문을 기록에 먼저 넣고 보낸다 — 같은 말이 두 번 들어가지 않게 걷어낸다.
+      const said = h => clip(link.compact(h.text || h.content), MAX_HISTORY_LEN).trim();
+      while (turns.length && turns[turns.length - 1].role !== 'assistant'
+        && said(turns[turns.length - 1]) === clip(q, MAX_HISTORY_LEN).trim()) turns.pop();
+      /*
+       * 앞 대화의 예산·제외 조건·찾던 상품 (api/_convstate.js). 화면은 대화를 10개만 보내므로, 그보다 앞의 말은
+       * 지난 응답에 서명해 보낸 convState 로만 돌아온다. 읽지 못하면 이번 질문만으로 답한다.
+       */
+      let prior = null, conv = null;
+      try {
+        prior = AC.verifyConversationState(body && body.convState, now);
+        conv = CS.resolve(prior, turns, q, { window: MAX_HISTORY_MSGS, textLimit: MAX_HISTORY_LEN });
+      } catch (e) {
+        console.warn(`[ai-lite] 대화 상태 해석 실패(상태 없이 진행): ${e.message}`);
+      }
+      // 화면 상품이 없으면(앱·새로고침한 웹) 서명된 직전 추천이 «이거» 다.
+      const useRef = previousRecommendation && !AC.selectorsFrom(contextProducts).length;
+      const { remember, ...out } = await Lite.answer({
+        question: q, history: turns.slice(-MAX_PROMPT_HISTORY_MSGS).map(h => historyMessage(h, 1200)).filter(Boolean),
+        contextProducts: useRef ? [previousRecommendation] : contextProducts, view: useRef ? { source: 'chat' } : view,
+        memory: conv, lastProduct: prior ? prior.product : ''
+      });
+      // 다음 질문의 «이거» — 권한 상품이든 물어본 상품이든 방금 이야기한 그 상품이다.
+      const subject = out.topRecommendation || (remember && remember.about);
+      if (subject) {
+        const ref = AC.createRecommendationRef(subject, now);
+        if (ref) out.topRecommendationRef = ref;
+      }
+      let state = '';
+      if (conv && conv.next) {
+        // 찾던 상품은 이번에 실제로 검색한 말로 적는다 — 정규식은 «둘 중 뭐가 나아?» 에서 «나아» 를 상품으로 읽었다.
+        if (remember && remember.product) conv.next.product = remember.product;
+        else if (prior && prior.product) conv.next.product = prior.product;
+        conv.next.constraints.avoid = ((remember && remember.avoid) || []).join(',');
+        state = AC.createConversationState(conv.next, now);
+      }
       res.setHeader('x-ai-engine', 'lite');
-      return res.json(withTurnSig(out));
+      return res.json(withConvState(withTurnSig(out), state));
     } catch (e) {
       console.warn(`[ai-lite] 실패 — 기존 엔진으로 진행: ${e.message}`);
     }

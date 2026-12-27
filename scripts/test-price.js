@@ -1048,8 +1048,8 @@ function recordedPrice(productId) {
   });
   await runAlerts();
   check(sentMail.length === 1, '★★ 목표가 0 이어도 AI 판정으로 발송된다', String(sentMail.length));
-  check(sentMail[0] && /구매 시점 판정이 "(BUY|GOOD_BUY)"/.test(sentMail[0].payload.analysis.timing),
-        '★ 메일에 판정 글자가 그대로 실린다',
+  check(sentMail[0] && /지금 사도 좋아요\. 최근 30일 중 가장 싸요\./.test(sentMail[0].payload.analysis.timing),
+        '★ 상품 창과 같은 판정 문장이 그대로 실린다',
         sentMail[0] && sentMail[0].payload.analysis.timing);
   check(sentMail[0] && sentMail[0].payload.product.currentPrice === 98000,
         '현재가는 오늘 관측값', sentMail[0] && String(sentMail[0].payload.product.currentPrice));
@@ -1094,8 +1094,8 @@ function recordedPrice(productId) {
   reset();
   sentMail.length = 0;
   // 위 "발송된다" 케이스와 같은 데이터인데 on_deal 만 없다.
-  // 오늘이 최저가 되지 않도록 기록 안에 더 싼 날을 하나 둔다.
-  pushDaily('A-1111', 30, i => (i === 0 ? 98000 : i === 1 ? 99000 : (i === 15 ? 90000 : 118000)));
+  // 오늘이 최저가 되지 않도록 기록 안에 더 싼 날을 하나 둔다 (3% 안쪽 — 그보다 싸면 «사도 좋다» 가 아니다).
+  pushDaily('A-1111', 30, i => (i === 0 ? 98000 : i === 1 ? 99000 : (i === 15 ? 96000 : 118000)));
   db.alerts.push({
     id: 13, email: 'u@example.com', title: '무선 이어폰', mall: '쿠팡',
     product_id: 'A-1111', target_price: 0, sent: false, link: '', image: ''
@@ -1108,7 +1108,7 @@ function recordedPrice(productId) {
   section('알림. 같은 데이터에서 on_deal 을 켜면 발송된다 (조건이 실제로 일한다)');
   reset();
   sentMail.length = 0;
-  pushDaily('A-1111', 30, i => (i === 0 ? 98000 : i === 1 ? 99000 : (i === 15 ? 90000 : 118000)));
+  pushDaily('A-1111', 30, i => (i === 0 ? 98000 : i === 1 ? 99000 : (i === 15 ? 96000 : 118000)));
   db.alerts.push({
     id: 16, email: 'u@example.com', title: '무선 이어폰', mall: '쿠팡',
     product_id: 'A-1111', target_price: 0, on_deal: true, sent: false, link: '', image: ''
@@ -1117,8 +1117,33 @@ function recordedPrice(productId) {
   check(sentMail.length === 1,
         '★★ on_deal 만 켜면 같은 데이터가 발송된다 — 다른 조건이 대신 발동한 게 아니다',
         sentMail.length ? sentMail[0].payload.analysis.timing : '발송 0건');
-  check(sentMail[0] && /구매 시점 판정/.test(sentMail[0].payload.analysis.timing),
+  check(sentMail[0] && sentMail[0].payload.alerts.map(a => a.type).join() === 'deal' && /지금 사도 좋아요/.test(sentMail[0].payload.analysis.timing),
         '★ 발송 사유가 AI 판정이다', sentMail[0] && sentMail[0].payload.analysis.timing);
+
+  section('알림. 보름 전에 더 쌌으면 «사도 좋다» 메일을 보내지 않는다 (상품 창도 «지켜보세요»)');
+  reset();
+  sentMail.length = 0;
+  pushDaily('A-1111', 30, i => (i === 0 ? 98000 : i === 1 ? 99000 : (i === 15 ? 90000 : 118000)));
+  db.alerts.push({
+    id: 17, email: 'u@example.com', title: '무선 이어폰', mall: '쿠팡',
+    product_id: 'A-1111', target_price: 0, on_deal: true, sent: false, link: '', image: ''
+  });
+  await runAlerts();
+  check(sentMail.length === 0, '★ 화면과 메일이 다른 말을 하지 않는다', sentMail.length ? sentMail[0].payload.analysis.timing : '발송 0건');
+
+  section('알림. 목표가가 됐어도 어제가 더 쌌으면 그 사실을 함께 적는다');
+  reset();
+  sentMail.length = 0;
+  pushDaily('A-1111', 30, i => (i === 0 ? 98000 : i === 1 ? 94000 : 118000));
+  db.alerts.push({
+    id: 18, email: 'u@example.com', title: '무선 이어폰', mall: '쿠팡',
+    product_id: 'A-1111', target_price: 99000, on_deal: false, sent: false, link: '', image: ''
+  });
+  await runAlerts();
+  {
+    const t = sentMail[0] ? sentMail[0].payload.analysis.timing : '';
+    check(/정해 두신 가격이 됐어요/.test(t) && /지금은 기다리세요\. 어제는 94,000원이었어요\./.test(t) && !/추천/.test(t), '★ «지금 구매를 추천» 이라고 등 떠밀지 않는다', t);
+  }
 
   section('알림. 목표가와 AI 조건을 같이 켤 수 있다');
   reset();
@@ -1132,7 +1157,7 @@ function recordedPrice(productId) {
   check(sentMail.length === 1, '두 조건이 동시에 맞아도 메일은 한 통', String(sentMail.length));
   {
     const t = sentMail[0] ? sentMail[0].payload.analysis.timing : '';
-    check(/목표 가격에 도달/.test(t) && /구매 시점 판정/.test(t),
+    check(/정해 두신 가격이 됐어요/.test(t) && /지금 사도 좋아요/.test(t),
           '★ 두 조건을 한 메일에 모아 적는다', t);
   }
 

@@ -14,21 +14,19 @@ function numberFrom(re, text, label) {
 }
 
 const chatTimeoutMs = numberFrom(/CHAT_TIMEOUT_MS:\s*(\d+)/, html, 'CHAT_TIMEOUT_MS');
-const historyWaitMs = numberFrom(/AI_HIST_WAIT_MS:\s*(\d+)/, html, 'AI_HIST_WAIT_MS');
 const requestBudgetMs = numberFrom(/REQUEST_BUDGET_MS\s*=\s*(\d+)/, ai, 'REQUEST_BUDGET_MS');
 
 const sendAt = html.indexOf('send: function(preset)');
 assert(sendAt >= 0, 'Chat.send not found');
-const ensureAt = html.indexOf('Chat.ensureHistory(ctx.items, function()', sendAt);
-assert(ensureAt >= 0, 'Chat.ensureHistory call not found inside Chat.send');
-const requestAt = html.indexOf("Api.call('askAI'", ensureAt);
-assert(requestAt >= 0, 'askAI request not found after history prefetch');
+const requestAt = html.indexOf("Api.call('askAI'", sendAt);
+assert(requestAt >= 0, 'askAI request not found inside Chat.send');
 const timerAt = html.indexOf('timer = setTimeout(function()', sendAt);
 assert(timerAt >= 0, 'AI response timer not found');
 
-// The 4s optional history prefetch must not consume the response timeout.
-assert(timerAt > ensureAt && timerAt < requestAt,
-  'AI response timer must start after history prefetch and immediately before askAI');
+// 서버는 브라우저가 보낸 가격 이력을 읽지 않는다(api/_aicontext.js). 질문마다 이력을 먼저 받느라
+// 최대 4초를 기다리던 단계는 없앴다 (2026-12-26) — 다시 생기면 답이 그만큼 늦어진다.
+assert(!/getHistoryBatch|ensureHistory/.test(html.slice(sendAt, requestAt)), 'Chat.send must not wait for a history prefetch');
+assert(timerAt < requestAt, 'AI response timer must start before askAI');
 
 // Keep enough client-side headroom for cold start, network transit, and JSON parsing.
 assert(chatTimeoutMs >= requestBudgetMs + 5000,
@@ -39,12 +37,14 @@ assert(aiFn && Number(aiFn.maxDuration) > 0, 'vercel.json must set api/ai.js max
 assert(Number(aiFn.maxDuration) * 1000 >= requestBudgetMs + 5000,
   `Vercel maxDuration needs >=5s headroom: max=${aiFn.maxDuration}s, backend=${requestBudgetMs}ms`);
 
-assert(historyWaitMs <= 5000, `history prefetch wait unexpectedly high: ${historyWaitMs}ms`);
+// lite 엔진(기본)도 화면이 포기하기 전에 답한다.
+const liteTotalMs = numberFrom(/TOTAL_MS\s*=\s*(\d+)/, fs.readFileSync('api/_ai-lite.js', 'utf8'), 'TOTAL_MS');
+assert(chatTimeoutMs >= liteTotalMs + 3000, `client=${chatTimeoutMs}, lite=${liteTotalMs}`);
 
 console.log(JSON.stringify({
   ok: true,
   chatTimeoutMs,
-  historyWaitMs,
+  liteTotalMs,
   requestBudgetMs,
   vercelMaxDurationSec: Number(aiFn.maxDuration)
 }));

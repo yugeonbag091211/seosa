@@ -938,7 +938,7 @@ async function sitemapFileHandler(req, res) {
 module.exports = {
   categoryHandler, brandHandler, hubHandler, sitemapIndexHandler, sitemapFileHandler, productContext,
   _internal: {
-    categoryProducts, brandProducts, brandPrefixes, listStats, loadHistory, hubData, renderListing,
+    layout, categoryProducts, brandProducts, brandPrefixes, listStats, loadHistory, hubData, renderListing,
     rpcRange, productFileCount, pagesEntries, productSitemap, eligibleProductIds, categoryGate, brandGate,
     reconcile, listingPage, listingPageUrl, PRODUCT_ID_RANGE, LIST_SHOW, DROP_RATIO, DROP_MIN,
     resetMemo() { hubMemo = null; hubInflight = null; smLastGood = null; smInflight = null; categoryMembersMemo.clear(); },
