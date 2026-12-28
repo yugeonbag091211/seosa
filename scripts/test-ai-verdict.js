@@ -105,6 +105,27 @@ const first = text => String(text).split('\n')[0];
     check(f.text === '방수 표시가 없어요.' && !f.alert && !f.followups.length, '성능을 물었으면 묻지 않은 결론·알림을 붙이지 않는다', f.text);
   }
 
+  {
+    const q = '소니 WF-1000XM5 재고와 지금 결제 가격만 찾아줘';
+    const d = deps({ rows: [SONY], plan: { queries: ['소니 WF-1000XM5'] },
+      answer: { text: '재고가 있어요. 실제 결제 금액은 289,000원이에요. 무선 이어폰이에요.' } });
+    const r = await Lite.answer({ question: q }, d);
+    check(/289,000원/.test(first(r.text)) && !r.topRecommendation && !/추천해요/.test(r.text), '결제 가격만 물으면 추천하지 않고 확인한 값을 말한다', r.text);
+    check(!/재고가 있어요|결제 금액은 289/.test(r.text) && /무선 이어폰이에요/.test(r.text)
+      && r.lite.gate.includes('UNVERIFIED_STOCK') && r.lite.gate.includes('UNVERIFIED_CHECKOUT'), '카드와 같은 숫자여도 결제액·재고를 지어낸 말은 걷어 낸다', r.text);
+    check(/\n재고와 실제 결제 금액은 판매처에서 확인해 주세요\.$/.test(r.text), '재고와 결제 금액을 물었으면 우리가 모른다고 한 줄로 알린다', r.text);
+    const say = (question, text) => Lite.answer({ question }, deps({ rows: [SONY], plan: { queries: ['소니 WF-1000XM5'] }, answer: { text: text || '무선 이어폰이에요.' } }));
+    const plain = await say('소니 WF-1000XM5 현재가 알려줘');
+    check(/289,000원/.test(first(plain.text)) && !/추천해요|판매처에서/.test(plain.text), '값만 물었으면 묻지 않은 안내를 붙이지 않는다', plain.text);
+    const coupon = await say('소니 WF-1000XM5 쿠폰 쓰면 얼마야?'), stock = await say('소니 WF-1000XM5 재고 있어?');
+    check(/\n쿠폰과 배송비까지 더한 금액은 판매처에서 확인해 주세요\.$/.test(coupon.text) && /\n재고는 판매처에서 확인해 주세요\.$/.test(stock.text), '쿠폰이나 재고를 물었을 때', [coupon.text, stock.text]);
+    const own = await say('소니 WF-1000XM5 재고 있어?', '재고가 넉넉한지는 판매처에서 확인해 주세요.');
+    check((own.text.match(/판매처에서/g) || []).length === 1 && /넉넉한지는/.test(own.text), '글에서 이미 모른다고 했으면 되풀이하지 않고, 그 말도 지우지 않는다', own.text);
+    check(!V.sellerOnly('배터리가 얼마나 가?', '') && V.asksRecommend('저렴한 무선 이어폰 찾아줘') && V.asksRecommend('가격도 알려주고 이어폰 추천해줘') && !V.asksRecommend('소니 WF-1000XM5 최저가 찾아줘'), '상품을 찾아 달라는 말은 추천이고, 가격을 찾아 달라는 말은 아니다');
+    const advice = '재고가 있는지 판매처에서 확인해 주세요. 쿠폰에 따라 실제 결제 금액은 달라질 수 있어요.';
+    check(V.check(advice, [], null, q).text === advice, '재고와 실제 결제 금액을 확인하라는 조언은 남긴다');
+  }
+
   section('2. 모델이 다른 말을 해도 결론은 하나다');
   {
     const bad = ['지금 사셔도 좋아요.', '지금이 구매 적기예요.', '서두르세요.', '조금 더 기다려 보세요.', '곧 더 내려갈 수 있어요.', '역대 최저가예요.', '30일 평균보다 27% 저렴해요.', '「소니 WF-1000XM5 무선 이어폰」을 추천합니다.'];

@@ -299,6 +299,7 @@ function matcher(target, titles, o) {
   const graded = device && !whole && !other && !C.aside(text) && !!(contract && contract.variants && contract.variants.size);
   const model = !!(want && want.model) || graded;
   const colours = other ? [] : [...C.coloursOf(name)];
+  const region = other || REGIONS_COMPARED.test(says) ? '' : regionOf(says);
   const sizes = other || RANGE.test(text) ? [] : C.sizesIn(name);
   const kinds = C.kindsOf(name);
   // «아이폰 17 케이스» · «공기청정기 필터» 를 찾는 말이면 그것이 본품이다.
@@ -309,7 +310,7 @@ function matcher(target, titles, o) {
   // «맥세이프 케이스» · «기계식 키보드» — 상품 이름에 없으면 적혀 있지 않다고 밝히고, 다른 종류가 적혀 있으면(두부 모래에 벤토나이트) 다른 것으로 본다.
   const traits = other ? [] : traitsOf(wantsSpare ? SPARE_KINDS.reduce((s, k) => s.replace(new RegExp(k.asks.source, 'g'), ' '), core) : asked, list, {
     spare: wantsSpare, small: !device && !(want && want.model),
-    skip: w => devicesIn(w).length > 0 || C.isName(w) || (!!want && [want.by, want.line].some(x => x && flat(x).includes(flat(w)))) || C.coloursOf(w).size > 0, kind: w => C.kindsOf(w).length > 0,
+    skip: w => devicesIn(w).length > 0 || C.isName(w) || (!!want && [want.by, want.line].some(x => x && flat(x).includes(flat(w)))) || C.coloursOf(w).size > 0 || (region && regionOf(w) === region), kind: w => C.kindsOf(w).length > 0,
     searched: (o && o.searched) || ''
   });
   // «브라운 시리즈 9» 를 찾으면 «시리즈 9 PRO+» 도 그 상품이다. 전자기기의 프로·울트라는 다른 모델이다.
@@ -420,6 +421,12 @@ function matcher(target, titles, o) {
       if (has.length && !has.some(x => colours.includes(x))) add('colour', 2, `색이 ${be(colorLabel(has[0]))}`);
       else if (!has.length) add('colour?', 1);
     }
+    // 국내판·해외판을 직접 지정하면 순서만 바꿔서는 모델이 반대쪽 가격을 고를 수 있다.
+    if (region) {
+      const actual = regionOf(t);
+      if (!actual) add('region?', 1);
+      else if (actual !== region) add('region', 2, `${actual}으로 표시돼 있어요`);
+    }
     const rival = traits.map(x => x.rival(t)).find(Boolean), bare = traits.find(x => !x.in(t));
     if (rival) add('kind', 2, be(rival));
     else if (bare) add('trait?', 1, bare.word);
@@ -435,7 +442,7 @@ function matcher(target, titles, o) {
   };
 
   return {
-    named, model, akin, abroad: ABROAD.test(text), line: (want && want.line) || '', label: want ? want.label : name, called: want ? calledBy((o && o.name) || says, want.label, o && o.searched) : name, want, spare: wantsSpare,
+    named, model, akin, region, line: (want && want.line) || '', label: want ? want.label : name, called: want ? calledBy((o && o.name) || says, want.label, o && o.searched) : name, want, spare: wantsSpare,
     // 이 검사가 이미 맞춰 본 말인가 — 꾸미는 말(«맥세이프»), 개수, 부속을 부르는 말(«PS5 컨트롤러 충전기»). 상품 이름에 없으면 «적혀 있지 않다» 고 따로 밝힌다.
     read: w => w.length > 1 && (traits.some(x => flat(x.word).includes(w) || w.includes(flat(x.word))) || (!!count && flat(count.text).includes(w)) || (wantsSpare && (spareKinds.some(k => k.asks.test(w)) || flat(core).includes(w)))),
     chip: chip.toUpperCase(),
@@ -467,6 +474,14 @@ function unrelated(query, titles) {
 /** 우리나라에 팔려고 만든 것이 아닌 상품 («아랍어 버전» · «병행수입»). */
 const ABROAD = /해외\s*(?:판|직구|구매|배송|버전|모델|정품)|\(\s*해외\s*\)|병행|직구|(?:아랍어|영문|영어|중국어|일본어|글로벌|말레이시아|베트남|홍콩)\s*버전/;
 const isAbroad = title => ABROAD.test(nfkc(title));
+// 국내 배송만으로는 국내판인지 알 수 없다. 두 표기가 함께 있어도 확인이 필요하다.
+const DOMESTIC = /국내\s*(?:판|정품|모델|버전|정발)|정식\s*발매|정발(?:판|(?![가-힣]))/;
+/** «국내랑 해외직구 가격 차이» · «직구로 살까 국내에서 살까?» — 어느 한쪽을 찾는 말이 아니다. */
+const REGIONS_COMPARED = /^(?=[^]*(?:국내|정발))(?=[^]*(?:해외|직구|병행))|(?:국내|해외|직구|병행|정발)[^.!?\n]{0,10}(?:보다|차이|비교|아니면|\bvs\b|(?:랑|하고|와|과)\s)/i;
+function regionOf(text) {
+  const overseas = ABROAD.test(text), domestic = DOMESTIC.test(text);
+  return overseas === domestic ? '' : overseas ? '해외판' : '국내판';
+}
 
 const median = list => { const s = list.slice().sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : 0; };
 
@@ -501,7 +516,7 @@ function sift(items, M, o) {
   // 본품은 이름에 안 적었을 뿐인 것이 많아(«사무용 의자» 에 시디즈 T50) 빼지 않고 뒤에 둔다.
   const only = it => M.of(it.title).why.every(w => w.kind === 'trait?');
   // 안 적힌 것이 적은 상품부터 («30롤» 에 30개입, 그다음 개수를 모르는 것). 똑같으면 해외판은 뒤에 둔다 — 값을 물었을 때 아랍어 버전의 값부터 말했다. 해외판을 찾으면 그것이 먼저다.
-  const blanks = it => M.of(it.title).why.length + (isAbroad(it.title) !== M.abroad ? 0.5 : 0), byBlanks = (a, b) => blanks(a) - blanks(b);
+  const blanks = it => M.of(it.title).why.length + (isAbroad(it.title) ? 0.5 : 0), byBlanks = (a, b) => blanks(a) - blanks(b);
   const rest = at(1, true).sort(byBlanks), same = at(0, true).sort(byBlanks).concat(M.spare ? [] : rest.filter(only));
   const told = rest.filter(plain), bare = rest.filter(it => !plain(it) && (M.spare || !only(it))), maybe = M.spare && same.length + told.length >= 3 ? told : told.concat(bare);
   // 상품 하나를 콕 집었으면 그 상품만, 종류로 물었으면 고를 수 있게 셋은 있어야 한다.
@@ -516,7 +531,7 @@ function sift(items, M, o) {
 /* ── 먼저 밝힐 말 ──────────────────────────────────────────────── */
 
 /** 물어봤는데 상품 이름에 없는 것 — [이름, 물어본 값]. */
-const unwritten = (M, r) => [r.has('maker?') && ['회사 이름', M.want.by], r.has('chip?') && ['칩', M.chip], r.has('size?') && M.size && [M.size.name, M.size.label], r.has('count?') && ['개수', M.count], r.has('colour?') && ['색', M.colour]].filter(Boolean);
+const unwritten = (M, r) => [r.has('maker?') && ['회사 이름', M.want.by], r.has('chip?') && ['칩', M.chip], r.has('size?') && M.size && [M.size.name, M.size.label], r.has('count?') && ['개수', M.count], r.has('colour?') && ['색', M.colour], r.has('region?') && ['출시 지역', M.region]].filter(Boolean);
 
 /** 상품 이름에 적혀 있지 않은 것 — 결론 바로 뒤에 붙인다. 없으면 ''. */
 function notice(M, title) {
@@ -794,6 +809,8 @@ function unfounded(s, about, M) {
   if (softened) return '';
   if (claims(ON_SALE, said) && !/라고|라지만|라는|다는/.test(said) && !(about.timing && about.timing.call === 'low')) return 'UNVERIFIED_SALE';
   if (GENUINE.test(said) && !/정품|공식/.test(title)) return 'UNVERIFIED_GENUINE';
+  const region = regionOf(said);
+  if (region && region !== regionOf(title)) return 'UNVERIFIED_REGION';
   if (SAYS_NEW_TALK.test(said) && usedMark(title)) return 'UNVERIFIED_NEW';
   if (M && M.of(title).rank > 0 && FITS_ASK.test(said)) return 'UNVERIFIED_FIT';
   const claimed = [...C.coloursOf(C.plain(said))];

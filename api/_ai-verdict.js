@@ -32,10 +32,14 @@ const TIMING_RE = /(?:지금|오늘|당장|바로|이번\s*(?:주|달))\s*(?:사
 const RECOMMEND_RE = /추천|골라|찾아|뭐\s*(?:사|살)|뭐가\s*(?:좋|나)|어떤\s*(?:게|거|걸|것|제품)|비교|차이/;
 /** «노트북 알려줘» 는 골라 달라는 말이지만 «가격 알려줘» · «배터리 용량 알려줘» 는 그것만 묻는 말이다. */
 const TELL_RE = /(?:보여|알려)\s*(?:줘|주)/;
-const FACT_RE = /가격|얼마|최저가|시세|판매가|용량|무게|크기|사이즈|배터리|스펙|사양|화소|소음|성능|후기|리뷰|재고|배송|언제|방법|이유|뜻|(?:인지|는지|은지|한지|될지|할지)\s*(?:좀\s*)?알려/;
+const FACT_RE = /가격|얼마|최저가|시세|판매가|현재가|결제|실구매가|용량|무게|크기|사이즈|배터리|스펙|사양|화소|소음|성능|후기|리뷰|재고|배송|언제|방법|이유|뜻|(?:인지|는지|은지|한지|될지|할지)\s*(?:좀\s*)?알려/;
 
 const asksTiming = q => TIMING_RE.test(String(q || ''));
-const asksRecommend = q => { const s = String(q || ''); return RECOMMEND_RE.test(s) || (TELL_RE.test(s) && !FACT_RE.test(s)); };
+function asksRecommend(q) {
+  // «가격만 찾아줘» 는 가격 조회다. «저렴한 상품을 찾아줘» 는 추천이다.
+  const s = String(q || '').replace(/(가격|최저가|판매가|현재가|결제가|결제액|실구매가)(?:만|을|를)?\s*(?:좀\s*)?찾아/g, '$1');
+  return RECOMMEND_RE.test(s) || (TELL_RE.test(s) && !FACT_RE.test(s));
+}
 
 /** 가리키는 말 — «이거», «두 번째 거», «방금 추천한 거». */
 const ORDINALS = [[/첫\s*번?\s*째|1\s*번|맨\s*(?:위|앞|처음)/, 0], [/두\s*번?\s*째|둘\s*째|2\s*번/, 1], [/세\s*번?\s*째|셋\s*째|3\s*번/, 2], [/네\s*번?\s*째|넷\s*째|4\s*번/, 3]];
@@ -146,6 +150,16 @@ function unseen(name, hist, today) {
   return `**아직 판단하기 어려워요.**\n${name ? quoted(name) + '의' : '이 상품의'} 지금 가격을 확인하지 못했어요.${last}`;
 }
 
+/** 재고와 실제 결제 금액은 판매처 화면에만 있다 — 그것을 물었을 때만 한 줄로 알린다. 우리 값은 판매 페이지에 적힌 값이다. */
+const ASKS_STOCK = /재고|품절|매진/;
+const ASKS_PAYMENT = /결제(?:가|액|\s*(?:가격|금액))|실구매가|최종\s*(?:가격|금액)|쿠폰|배송비/;
+const UNSURE_TALK = /확인|알\s*수\s*없|모르|몰라/;
+function sellerOnly(question, text) {
+  const told = re => sentences(text).flat().some(s => re.test(s) && UNSURE_TALK.test(s));
+  const stock = ASKS_STOCK.test(question) && !told(ASKS_STOCK), pay = ASKS_PAYMENT.test(question) && !told(/결제|쿠폰|배송비/);
+  return stock && pay ? '재고와 실제 결제 금액은 판매처에서 확인해 주세요.' : stock ? '재고는 판매처에서 확인해 주세요.' : pay ? '쿠폰과 배송비까지 더한 금액은 판매처에서 확인해 주세요.' : '';
+}
+
 /** 기다리라고 했거나 애매하거나 아직 모르는 상품 옆에, 지금 사도 되는 다른 추천이 있으면 한 줄. */
 function instead(first, others) {
   const call = first && first.timing ? first.timing.call : '';
@@ -169,6 +183,9 @@ const FORETELL = /(?:더|곧|조만간|다음\s*(?:달|주)에?|며칠\s*(?:안�
 const RECORD_LOW = /(?:역대|사상|기록상|관측)\s*(?:중\s*)?(?:가장\s*(?:싼|낮은|저렴)|최저)|최저가\s*(?:수준|근처|에\s*가까|예요|입니다|이에요|네요|를\s*기록)/;
 const CHEAPEST = /(?:가장|제일)\s*(?:싸|싼|저렴)/;
 const PRICE_WORD = /저렴|싸|싼|비싸|비싼|할인|하락|상승|내렸|내린|올랐|오른|낮|높|평균|정가|최저/;
+/** 재고와 결제 금액은 확인한 적이 없다. 금액이 카드의 값과 같아도 그렇다. */
+const STOCK_CLAIM = /재고(?:가|는|를|도)?\s*(?:현재|아직|지금|충분히|넉넉히)?\s*(?:[있없](?:어요|습니다|음|고|다|네요)|확보|충분|넉넉|남아|\d+\s*개)|(?:품절|매진)\s*(?:이에요|입니다|됐|이\s*아니|이\s*아닙)|구매\s*가능(?:해요|합니다)/;
+const CHECKOUT_CLAIM = /(?:결제\s*(?:가|액|가격|금액)|실구매가|최종\s*금액)(?:은|는|이|가|:)?\s*(?:약\s*)?\d[\d,.]*\s*만?\s*원|\d\s*만?\s*원(?:에|으로)\s*결제\s*(?:가능|할\s*수\s*있)/;
 
 /**
  * «가격 기록이 3일뿐이라 구매 시점은 판단하기 어려워요» 만 있는 문장 — 첫 줄에서 이미 한 말이다.
@@ -216,12 +233,12 @@ function wrongOwner(s, o, all) {
 const GENERAL = /(?:이면|라면|정도면|이상|필요|권장|넉넉|충분|없|아니|않|일반적|보통|대체로|흔히|알려져|하루|매일)/;
 /** «화이트는 139,000원» — 색으로만 부른 상품에 다른 색의 값을 붙였다. */
 function wrongColour(s, all) {
-  const { colorsOf } = require('./_aiidentity');
-  const said = [...colorsOf(s)];
+  const { coloursOf } = require('./_ai-conditions');
+  const said = [...coloursOf(s)];
   if (said.length !== 1 || /보다|차이|비교|대신|반면/.test(s)) return false;
-  const is = o => colorsOf(o.title || '').has(said[0]);
+  const is = o => coloursOf(o.title || '').has(said[0]);
   const worth = o => { const h = o.history || {}; return [o.price, o.listPrice, h.low, h.high, h.avg30, o.timing && o.timing.target].map(Number); };
-  return amounts(s).some(n => !all.some(o => is(o) && worth(o).includes(n)) && all.some(o => !is(o) && colorsOf(o.title || '').size && Number(o.price) === n));
+  return amounts(s).some(n => !all.some(o => is(o) && worth(o).includes(n)) && all.some(o => !is(o) && coloursOf(o.title || '').size && Number(o.price) === n));
 }
 function wrongSpec(s, title) {
   if (GENERAL.test(s)) return false;
@@ -264,6 +281,8 @@ function check(text, lines, first, question, o) {
     const scope = named.length ? named : (first ? [first] : list);
     const fail = why => { dropped.push(why); return false; };
 
+    if (STOCK_CLAIM.test(s) && !UNSURE_TALK.test(s)) return fail('UNVERIFIED_STOCK');
+    if (CHECKOUT_CLAIM.test(s)) return fail('UNVERIFIED_CHECKOUT');
     if (FORETELL.test(s)) return fail('FORETELL');
     if (named.length === 1 && wrongOwner(s, named[0], list)) return fail('PRICE_OWNER');
     if (!named.length && wrongColour(s, list)) return fail('PRICE_OWNER');
@@ -349,6 +368,6 @@ function followups(o) {
 }
 
 module.exports = {
-  callFor, asksTiming, asksRecommend, asksDiscount, focusOf, points, onlyTiming, lead, discount, unseen, instead, beside, check, followups, good,
+  callFor, asksTiming, asksRecommend, asksDiscount, focusOf, points, onlyTiming, lead, discount, unseen, sellerOnly, instead, beside, check, followups, good,
   _internal: { BUY_TALK, WAIT_TALK, sentences, percentsOf, NO_RECORD }
 };

@@ -161,7 +161,8 @@ const ANOTHER = /다른\s*(?:거|것|걸|건|상품|제품|모델|후보|브랜�
 /** 새 후보를 찾는 말 — 화면에 상품이 있어도 다시 찾아야 한다. */
 const FIND_MORE = /비슷한\s*(?:거|것|걸|건|상품|제품|모델)|더\s*(?:보여|추천|찾)/;
 
-const SIMILAR = /비슷한\s*(?:거|것|걸|건|상품|제품|모델)/;
+/** «비슷한 거» · «비슷한 이어폰» · «비슷한 가격대로». «비슷해?» · «비슷한 거야?» · «비슷한 성능이야?» 는 찾는 말이 아니다. */
+const SIMILAR = /(?:비슷|유사)한\s*(?!(?:[거건]\s?(?:야|지|죠|니|가|예요|에요|인가)|[가-힣]{1,8}(?:이?야|이지|이죠|이니|이?예요|이에요|인가|인지))요?\s*[?!.~]*\s*$)[가-힣]/;
 
 const asksSimilar = q => SIMILAR.test(String(q || ''));
 
@@ -183,10 +184,21 @@ function opposite(query, title) {
 }
 
 /** 방금 본 상품은 빼고 찾는 말. «비슷한 거랑 비교해줘» 는 그 상품도 함께 봐야 한다. */
-const skipsShown = q => { const s = String(q || ''); return NOT_THIS.test(s) || ANOTHER.test(s) || (SIMILAR.test(s) && !/비교/.test(s)); };
+const skipsShown = q => { const s = String(q || ''); return NOT_THIS.test(s) || ANOTHER.test(s) || anotherKind(s) || (SIMILAR.test(s) && !/비교/.test(s)); };
+/** «다른 이어폰 보여줘». «다른 이어폰보다 나아?» · «다른 색은?» 은 지금 보는 상품 이야기다. */
+function anotherKind(s) {
+  const m = /다른\s+([가-힣A-Za-z]+(?:\s+[가-힣A-Za-z]+)?)([^?.!]*)/.exec(s);
+  return !!m && kindsOf(m[1]).length > 0 && !/보다|비교|차이|처럼|만큼|대비|(?:이랑|랑|하고|[과와])(?=\s|$)/.test(m[1] + m[2]);
+}
 const BETTER = /(?:더|좀)\s*(?:좋|나은|괜찮|가벼|가볍|조용|예쁜|이쁜|고급|최신|센|강한|편한)[가-힣]{0,3}\s*(?:거|것|건|걸|상품|제품|모델)/;
 /** 앞에서 본 것이 아닌 상품을 찾는 말 («비슷한 거» · «다른 브랜드는?» · «더 좋은 거 없어?») — 검색어에 앞 상품의 이름이 남아 있어도 그 이름만 찾는 말이 아니다. */
 const wantsOther = q => { const s = String(q || ''); return (skipsShown(s) || SIMILAR.test(s) || BETTER.test(s)) && !/같은\s*(?:회사|브랜드|메이커)/.test(s); };
+/** «비슷한 거 삼성으로» 의 삼성 — 지켜야 할 새 조건이다. «에어팟이랑 비슷한 거» 의 에어팟은 견주는 말이라 ''. */
+function addedMaker(question) {
+  const s = String(question || ''), m = /(?:비슷한|유사한|다른)\s*\S+|말고/.exec(s);
+  const after = m ? tokens(s.slice(m.index + m[0].length)) : [], by = [...s.matchAll(/(\S+?)으?로(?=[\s?!.~]|$)/g)].map(x => x[1]);
+  return after.concat(by).find(w => isMaker(w) && !kindsOf(w).length) || '';
+}
 const wantsMore = q => skipsShown(q) || FIND_MORE.test(String(q || '')) || asksCheaper(q);
 
 /* ── 지금 사기 좋은 것 찾기 ────────────────────────────────────── */
@@ -199,7 +211,7 @@ const wantsBuyable = q => { const s = String(q || ''); return BUYABLE_RE.test(s)
  * 질문에서 찾는 상품 이름만 남긴다. 남는 게 없으면 ''.
  * 모델이 검색 계획을 세우지 못했을 때의 검색어, 그리고 «핫딜 노트북» 처럼 상품이 적혀 있는지 보는 데 쓴다.
  */
-const MONEY_PHRASE = /\d[\d,.]*\s*(?:만\s*\d*\s*천?|천|백)?\s*원?\s*(?:대|이하|이내|이상|미만|안쪽|안에서?|안으로|까지|정도|쯤|초반|중반|후반|선)+(?:의|로|에서|에|은|는)?|\d[\d,.]*\s*(?:만\s*\d*\s*천?|천)?\s*원(?:짜리|으로|에|이면)?|\d+\s*만(?=\s|$)/g;
+const MONEY_PHRASE = /\d[\d,.]*\s*(?:만\s*\d*\s*천?|천|백)?\s*원?\s*(?:대|이하|이내|이상|미만|안쪽|안에서?|안으로|까지|정도|쯤|초반|중반|후반|선)+(?:의|으?로|에서|에|은|는)?|\d[\d,.]*\s*(?:만\s*\d*\s*천?|천)?\s*원(?:짜리|으로|에|이면)?|\d+\s*만(?=\s|$)/g;
 const ASK_WORD = /^(?:추천\S*|걸로|거로|걸루|것으로|한번만?|이번엔|이번에는?|아까|방금|저번에?|지난번에?|말한|말했던|(?:골라|찾아|보여|알려|비교해|사려|살려|구매하|구입하|고르)\S*|(?:거|건|것|가격|값|얼마|뭐|어떤|비슷|비교)(?:이|인|한)?(?:야|가|지|죠|예요|에요|이에요|거|것|건)?|그중에?|이중에?|지금|오늘|요즘|요새|당장|바로|이번|이번주|주말|올해|혹시|그럼|그러면|그냥|좀|제발|나|내|나한테|제|저|저는|나는|이|그|저|이거|그거|저거|이것|그것|이중|그중|중|중에|둘|것들?|거|것|걸|건|게|제일|가장|젤|더|덜|싼|싸게|싸고|싼거|저렴한|저렴하게|저렴하고|비싼|좋은|좋고|괜찮은|무난한|쓸|쓸만한|살|살만한|만한|사도|사면|사기|되는|돼는|나온|나왔어|파는|가성비|인기|있는|있어|있나|있을까|있을까요|있어요|있나요|없어|없나|없을까|없나요|뭐|뭐가|뭐야|뭘|뭔가|무엇|어떤|어떤게|어떤거|어느|해|해줘|해주세요|해봐|줘|주세요|줄래|부탁|부탁해|얼마|얼마야|얼마예요|얼마에요|얼마나|얼마임|가격|값|최저가|시세|핫딜|특가|떨이|세일|세일중인|세일하는|할인|할인중인|할인하는|할인중|중인|하는|내려간|내린|떨어진|상품|제품|물건|아이템|사고|싶어|싶은데|싶어요|필요해|필요한데|구매|구입|구매하고|살까|살까요|사야|할까|할까요|돼|되나|되나요|될까|될까요|어때|어때요|좋을까|좋을까요|좋아|좋아요|나아|나을까|찾고|찾는|찾는데|찾아요|원해|원하는데|비교|비교해|비교해줘|예산|예산은|하나|몇|개|개만|들|수|곳|데|재고|건데|말까|얼마\S*|언제\S*|사는|사려는데|스펙|사양|후기|고민\S*|때|할|궁금\S*|어디\S*|싸|싸요|싸지|싼지|싼가요|판매가|확인\S*|링크|주소|처음|오래|최대|최소|있는데|있으면|있음|있니|있냐|좋겠\S*|면|정도\S*|떴\S*|뜬|뜨면|나왔\S*|중이(?:야|에요|예요|냐|니|지|죠|던데|라던데|라는데)|중인(?:가|지|가요|거|건|게|데)|할인\S*|세일(?:중\S*|하\S*|해\S*|이\S*|가|로)|특가\S*|핫딜\S*|떨이\S*|최저가\S*|쿠폰\S*|먹이면|편|편이\S*|편인\S*|정보|소식|싸[질졌지]\S*|(?:내려갈|내렸|떨어질|떨어졌)\S*|블랙프라이데이\S*|블프\S*|이내\S*|필요\S*|새|새거|새것|새제품|본품|파나요|파는지|팔아\S*|안녕\S*|서사야?)$/;
 
 /**
@@ -289,8 +301,8 @@ const compound = name => {
   return words.filter((w, i) => i >= last || !/^(?:필터|(?:물)?걸레|스탠드|빨대|브러[시쉬]|리모컨|뚜껑|커버|거치대)$/.test(w)).join(' ');
 };
 
-/** 토씨처럼 끝나는 이름 — «닌텐도 스위치 3» 을 «닌텐 스위치 3» 으로 자르지 않는다. */
-const ENDS_LIKE_TAIL = /^(?:(?:닌텐|아보카|콜로라|엘도라|토르나|코만|제주|울릉|강화|거제|해상|선명|난이|신선|정확|만족|(?:초|저)?고?농)도|(?:오토|헤르)만)$/;
+/** 토씨처럼 끝나는 이름 — «닌텐도 스위치 3» 을 «닌텐 스위치 3» 으로, «전기요» 를 «전기» 로 자르지 않는다. */
+const ENDS_LIKE_TAIL = /^(?:(?:닌텐|아보카|콜로라|엘도라|토르나|코만|제주|울릉|강화|거제|강원|해상|선명|난이|신선|정확|만족|다용|다각|색온|(?:골|공기|열)전|(?:초|저)?고?농|(?:초|저)?고(?:경|감|휘|밀|당|습|해상))도|(?:오토|헤르)만|(?:전기|코쿠|[가-힣]+담)요|[가-힣]*블랑|면사랑)$/;
 /** 글에서 묻는 말과 토씨를 뗀 낱말들. */
 function tokens(text) {
   const s = String(text || '').normalize('NFC').replace(/핫\s*딜/g, '핫딜').replace(MONEY_PHRASE, ' ').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
@@ -298,9 +310,12 @@ function tokens(text) {
     // «실버로» · «256GB로» 의 «로» — «프로» 와 헷갈리지 않게 색과 용량 뒤에서만 뗀다.
     .replace(/(그레이|블랙|화이트|실버|골드|블루|핑크|레드|그린|퍼플|네이비|베이지|브라운|색|gb|tb|kg|기가|테라|인치)으?로(?=\s|$)/gi, '$1');
   const words = s.split(/\s+/).filter(Boolean)
+    // «소니로» · «골전도로» 의 «로». «고프로» · «코드제로» 는 그대로 둔다.
+    .map(w => (/[^프제으]로$/.test(w) && (isMaker(w.slice(0, -1)) || ENDS_LIKE_TAIL.test(w.slice(0, -1))) ? w.slice(0, -1) : w))
     .map(w => (ASK_WORD.test(w) ? '' : w === '선물로' ? '선물' : ENDS_LIKE_TAIL.test(w) ? w : w.replace(/(?:으로|에서|한테|에게|이나|이랑|랑|은|는|을|를|도|만|요)$/, m => (w.length - m.length >= 2 ? '' : m))))
     .filter(w => w && !ASK_WORD.test(w));
-  return words;
+  // «다른 소니 이어폰» 의 다른은 상품의 이름이 아니다.
+  return words[0] === '다른' && words.length > 1 ? words.slice(1) : words;
 }
 const coreWords = question => tokens(positiveOf(String(question || '').normalize('NFC')));
 const coreQuery = question => coreWords(question).join(' ').slice(0, 60).trim();
@@ -486,8 +501,22 @@ function withoutName(question) {
 }
 
 /** 색 이름이 들어 있지만 색이 아닌 말 («모카골드» · «골드키위»). */
-const NOT_COLOUR = /블랙\s*(?:박스|프라이\S*)|화이트\s*(?:보드|라벨)|모카\s*골드|골드\s*(?:키위|바(?![가-힣]))|실버\s*바(?![가-힣])|(?:레드|화이트)\s*와인|화이트\s*(?:닝|데이|초코|초콜릿|머스크)|그린\s*(?:티|빈|커피|주스)|핑크\s*(?:솔트|퐁)|오렌지\s*(?:주스|쥬스|즙)|블랙\s*(?:커피|라벨|핑크|헤드|베리)|레드\s*(?:불(?![가-힣])|향)|브라운관/gi;
-const coloursOf = text => require('./_aiidentity').colorsOf(String(text || '').normalize('NFKC').replace(NOT_COLOUR, ' '));
+const NOT_COLOUR = /블랙\s*(?:박스|프라이\S*)|화이트\s*(?:보드|라벨)|모카\s*골드|골드\s*(?:키위|바(?![가-힣]))|실버\s*바(?![가-힣])|(?:레드|화이트)\s*와인|화이트\s*(?:닝|데이|초코|초콜릿|머스크)|그린\s*(?:티|빈|커피|주스)|핑크\s*(?:솔트|퐁)|오렌지\s*(?:주스|쥬스|즙)|블랙\s*(?:커피|라벨|핑크|헤드|베리)|레드\s*(?:불(?![가-힣])|향)|브라운관|검(?:은|정)\s*(?:콩|깨|쌀)|블랙\s*(?:야크|앤\s*데커|모어스|다이아몬드)|블루\s*(?:에어|보틀|투스|레이|라이트)|바비\s*브라운|찰리\s*브라운/gi;
+const COLOUR_WORD = /블랙|검정|검은|흑색|화이트|흰색|하얀|백색|실버|은색|그레이|회색|네이비|블루|파란|파랑|청색|레드|빨간|빨강|핑크|분홍|그린|초록|녹색|골드|금색|퍼플|보라|베이지|아이보리|브라운|갈색|오렌지|주황|옐로우|노란|노랑|민트|미드나이트|스타라이트/g;
+/** 붙여 쓴 낱말에서 색 이름 뒤에 와도 되는 말 («블랙색상» · «화이트로»). */
+const COLOUR_TAIL = /^(?:색상?|컬러|계열|톤|차콜|에디션|버전)?(?:(?:으로|로|은|는|이|가|을|를|도|만|의|랑|이랑|하고|와|과|이나|나|인|이면|면|라|이라|말고|있)(?:는|도|만|나|요|서|고)?|이?요)?$/;
+/** 색 이름으로 끝나지만 색이 아닌 이름. */
+const COLOUR_ENDING = /(?:유그린|올레드|알프레드|바이레드|프레드|휴보라|올드네이비|바비브라운|찰리브라운|페퍼민트|애플민트|스피아민트)$/;
+/**
+ * 상품 이름이나 질문에 적힌 색. 낱말 속에 든 색 이름은 뒤에 이어지는 글자로 가린다 —
+ * «S25블랙» · «화이트키보드» 는 색이고, «블랙야크» · «레드미» · «업그레이드» 는 아니다.
+ */
+const coloursOf = text => require('./_aiidentity').colorsOf(String(text || '').normalize('NFKC').replace(NOT_COLOUR, ' ').replace(/[가-힣]+/g, run => {
+  const last = [...run.matchAll(COLOUR_WORD)].pop();
+  if (!last) return run;
+  const end = last.index + last[0].length, tail = run.slice(end);
+  return !COLOUR_ENDING.test(run.slice(0, end)) && (COLOUR_TAIL.test(tail) || kindsOf(tail).length) ? run : ' ';
+}));
 
 /** 묶음 개수 — «24캔» · «350ml×24» · «5입 8봉». 세는 말은 가게마다 달라 숫자만 견준다. */
 const COUNT = /(\d+)\s*(?:개입|개들이|매입|켤레|묶음|봉지|입(?![가-힣])|개(?![월년국인발사])|캔|봉(?![가-힣])|병(?![가-힣])|팩|롤(?!링|러|업)|매(?![가-힣])|정(?![가-힣])|알(?![가-힣])|포(?![가-힣])|권(?![가-힣])|구(?![가-힣])|ea(?![a-z])|p(?:cs)?(?![a-z0-9]))|[x×*]\s*(\d{1,3})(?![\d.]|\s*(?:cm|mm|m(?![a-z])|인치))/gi;
@@ -561,10 +590,24 @@ function optionGap(asked, title) {
 }
 
 /** 색 앞에 붙는 말 («스페이스 그레이» · «제트 블랙»). */
-const SHADE = /^(?:스페이스|제트|미스틱|팬텀|내추럴|네추럴|티타늄|코스믹|오닉스|로즈|딥|라이트|다크|매트|펄)$/;
-/** 색·용량·개수를 뗀 이름 («갤럭시 S25 256GB 블랙» → «갤럭시 S25»). */
-const bareName = name => String(name || '').normalize('NFKC').replace(/(\d)\s+(?=(?:gb|tb|mah|mm|cm|kg|g|ml|l|기가|테라|리터|인치|인용)(?![a-z가-힣]))/gi, '$1').split(/\s+/)
-  .filter((w, i, a) => w && !coloursOf(w).size && !sizesIn(w).length && !countsIn(w).length && !(SHADE.test(w) && coloursOf(a[i + 1]).size)).join(' ');
+const SHADE = /(?:스페이스|제트|미스틱|팬텀|내추럴|네추럴|티타늄|코스믹|오닉스|로즈|딥|라이트|다크|매트|펄)$/;
+/** 붙여 쓴 옵션만 떼고 그 앞 모델명은 살린다 («갤럭시 S25블랙» · «아이폰17프로256GB»). */
+function bareName(name) {
+  const words = String(name || '').normalize('NFKC').replace(UNIT, m => m.replace(/\s/g, '')).split(/\s+/);
+  return words.map((word, i) => {
+    const size = word.search(UNIT), count = countsIn(word)[0];
+    const w = word.slice(0, Math.min(size < 0 ? word.length : size, count ? count.at : word.length));
+    if (coloursOf(w).size) {
+      // 기존 색 사전으로 색 이름이 시작하는 자리를 찾는다. «블루투스»는 색이 아니다.
+      let at = w.length - 1;
+      while (at > 0 && !coloursOf(w.slice(at)).size) at--;
+      return w.slice(0, at).replace(SHADE, '');
+    }
+    if (coloursOf(words[i + 1]).size) return w.replace(SHADE, '');
+    if (/^(?:색상?|컬러)$/.test(w) && coloursOf(words[i - 1]).size) return '';
+    return w;
+  }).filter(Boolean).join(' ');
+}
 /** 조건이 아닌 말 («아무거나» · «하나만» · «집에서 쓸»). */
 const NO_CONDITION = /^(?:다시|새로|한번|빨리|얼른|급해|급하게|같이|말고|대신|아무거나|아무|딱|부탁.*|장만.*|가능.*|해요|하는데|하려는데|하려고|인데|이에|이고|으로|베스트|인기.*|많은|적당한|적당히|가격의|가성비.*|\d+개|한|두|세|하나|둘|셋|집|집에서|회사|브랜드|믿을|산다면|살래|이유.*|설명.*)$/;
 /** 질문의 낱말 가운데 상품 이름으로는 확인할 수 없는 것 («운동할 때 쓸» · «배터리 오래가는»). 묻는 말 · 금액 · 물건의 종류는 빼고 본다. */
@@ -645,6 +688,8 @@ const PLAIN = [
   // «G304 X» 는 G304 가 아니라 G304X 다. «G304 x 2개» 는 아니다.
   [/(?<![a-z0-9])([a-z]{1,2}\d{2,3})\s+([xv])(?![a-z0-9]|\s*\d)/gi, '$1$2'],
   [/그램\s*프로/g, '그램 pro '],
+  // «Redmi Note 14» · «Xiaomi Pad 7» · «Smart Band 9» 처럼 영문으로 적힌 이름도 한글 이름으로 읽는다.
+  [/(?<![a-z])note(?=\s*\d)/gi, '노트'], [/(?<![a-z])pad(?=\s*\d)/gi, '패드'], [/xiaomi(?=\s)/gi, '샤오미'], [/(?<![a-z])smart\s*band(?=\s*\d)/gi, '스마트밴드'], [/(?<![a-z])mi\s*band(?=\s*\d)/gi, '미밴드'],
   // 샤오미는 같은 것을 «미밴드 9» 라고도 «스마트 밴드 9» 라고도 적고, 브라운은 «시리즈 7» 을 «7시리즈» 라고도 적는다.
   [/(샤오미[^,]{0,6}?)스마트\s*밴드/g, '$1미밴드'],
   [/(브라운|braun)([^,]{0,14}?)(?<![\d.])(\d)\s*시리즈/gi, '$1$2시리즈 $3 '],
@@ -719,7 +764,10 @@ const MAKERS = [['네스프레소', 'nespresso'], ['네스카페', 'nescafe'], [
   ['롬앤', 'rom&nd'], ['토리든', 'torriden'], ['아누아', 'anua'], ['라운드랩', 'round lab'], ['에스트라', 'aestura'], ['피지오겔', 'physiogel'], ['일리윤', 'illiyoon'], ['바세린', 'vaseline'], ['코렐', 'corelle'], ['키친아트'], ['해피콜', 'happycall'], ['써모스', 'thermos'],
   ['시디즈', 'sidiz'], ['듀오백', 'duoback'], ['시몬스', 'simmons'], ['템퍼', 'tempur'], ['바디프랜드', 'bodyfriend'], ['세라젬', 'ceragem'], ['호카', 'hoka'], ['아식스', 'asics'], ['리복', 'reebok'], ['푸마', 'puma'], ['컨버스', 'converse'], ['반스', 'vans'], ['크록스', 'crocs'],
   ['노스페이스', 'the north face'], ['아크테릭스', "arc'teryx"], ['휠라', 'fila'], ['데상트', 'descente'], ['언더아머', 'under armour'], ['룰루레몬', 'lululemon'], ['젝시믹스', 'xexymix'], ['안다르', 'andar'], ['카시오', 'casio'], ['세이코', 'seiko'],
-  ['후지필름', 'fujifilm'], ['니콘', 'nikon'], ['고프로', 'gopro'], ['인스타360', 'insta360'], ['DJI'], ['위니아', 'winia'], ['린나이', 'rinnai'], ['신지모루', 'sinjimoru'], ['유그린', 'ugreen'], ['베이스어스', 'baseus']];
+  ['후지필름', 'fujifilm'], ['니콘', 'nikon'], ['고프로', 'gopro'], ['인스타360', 'insta360'], ['DJI'], ['위니아', 'winia'], ['린나이', 'rinnai'], ['신지모루', 'sinjimoru'], ['유그린', 'ugreen'], ['베이스어스', 'baseus'],
+  // 색 이름이 들어 있어 식별 규칙이 색으로 읽는 회사.
+  ['블랙야크', 'blackyak'], ['블랙앤데커', 'black+decker', 'black&decker'], ['블랙모어스', 'blackmores'], ['블랙다이아몬드', 'black diamond'], ['블루에어', 'blueair'], ['블루보틀', 'blue bottle'], ['레드불', 'red bull'], ['핑크퐁', 'pinkfong'],
+  ['바비브라운', 'bobbi brown'], ['프레드페리', 'fred perry'], ['올드네이비', 'old navy'], ['려', 'ryo']];
 /** 회사 이름 바로 뒤에 숫자가 오면(«Samsung 990 PRO» · «New Balance 990v6») 한글 이름으로 읽는다 — 회사와 숫자를 묶은 모델 이름으로 오해하지 않게. */
 const LATIN_NAMES = new Map(MAKERS.concat(require('./_ai-v32-brands').BRANDS.map(b => b[1])).flatMap(names => { const ko = names.find(n => /^[가-힣]/.test(n)); return ko ? names.filter(n => /^[a-z]/i.test(n)).map(en => [en.toLowerCase(), ko]) : []; }));
 const LATIN_MAKER = new RegExp('(?<![a-z0-9])(' + [...LATIN_NAMES.keys()].map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s+(?=\\d)', 'gi');
@@ -736,7 +784,8 @@ const LINE_NAMES = [['큐레보', 'q레보', 'qrevo'], ['에어랩', 'airwrap'],
   ['포르쉐', 'porsche'], ['페라리', 'ferrari'], ['람보르기니', 'lamborghini'], ['울트라부스트', 'ultraboost'], ['보메로', 'vomero'], ['코르테즈', 'cortez'], ['클리프톤', 'clifton'], ['본디', 'bondi']].concat(PRODUCTS, require('./_ai-v32-brands').LINES);
 const knownLine = w => LINE_NAMES.some(names => names.includes(flat(w)));
 /** 회사나 제품의 이름인가 («다이슨» · «에어랩» · «울트라»). */
-const isName = w => GRADE_WORD.test(w) || knownLine(w) || MAKERS.some(names => names.some(a => flat(a) === flat(w))) || require('./_aiidentity').namesBrand(w);
+const isMaker = w => knownLine(w) || MAKERS.some(names => names.some(a => flat(a) === flat(w))) || require('./_aiidentity').namesBrand(w);
+const isName = w => GRADE_WORD.test(w) || isMaker(w);
 function lineIn(line, title) {
   // «윤조에센스» 는 «윤조 6세대 에센스» 다.
   const w = flat(line), t = String(title || '').normalize('NFKC').toLowerCase().replace(/(?<=[가-힣]\s*)(?:\d+\s*세대|(?<=\s)뉴(?=\s)|리뉴얼)(?=\s*[가-힣])/g, ' ');
@@ -747,7 +796,7 @@ function lineIn(line, title) {
 /** «다이슨 에어랩» 의 에어랩처럼 회사 이름 바로 뒤에 온 제품 이름. 물건 종류나 꾸미는 말이면 ''. */
 const NOT_LINE = /^(?:시계|화장품|옷|셔츠|티셔츠|바지|모자|양말|벨트|폰|제품|상품|신상|정품|세트|선물\S*|과자|음료|우유|치약|비누|로션|크림|선크림|샴푸|냄비|팬|후라이팬|그릇|물병|보온병|침대|소파|조명|스탠드|오븐|토스터|정수기|믹서기|다리미|고데기|칫솔|체중계|안마기|매트|이불|베개|러닝화|런닝화|구두|슬리퍼|샌들|레깅스|후드티?|바람막이|골프채|라켓|유모차|카시트|기저귀|분유|물티슈|장난감|인형|블록|잉크|토너|외장하드|메모리카드|유산균|비타민|홍삼|영양제|사료|간식|모래|드럼|통돌이|벽걸이|압력|열풍|초음파|스팀|보온|보냉|급속|고속|저소음|노이즈\S*|게이밍|인체공학|저당|유기농|프리미엄|고급|정속|인버터|빌트인|프리스탠딩|타워|일체|분리|양문|클래식|베이직|스탠다드|오리지널|스니커즈|단화|티비|핸드폰|휴대폰|스마트폰|데스크탑|컴퓨터|노트북|키보드|마우스|모니터|라면|생수|커피|원두|만두|피자|치킨|참치|닭가슴살|견과|과일|패딩|자켓|재킷|코트|점퍼|니트|가디건|맨투맨|원피스|치마|속옷|브라|팬티|잠옷|수건|가방|백팩|지갑|반지|목걸이|귀걸이|우산|텀블러|식탁|책상|의자|책장|커튼|쿠션|방석|카펫|텐트|타프|골프공|덤벨|요가매트|폼롤러|자전거|킥보드|마스크|마스크팩|팩|립스틱|쿠션팩트|파운데이션|향수|디퓨저|캔들|칼|도마|수저|접시|볼|제로)$|(?:한|은|는|된|용|형|식)$|..(?:기|화|제|복|솥|컵|등|대|함|통|장|지|채)$/;
 /** 회사 이름 뒤에 흔히 오는 물건 이름 — 제품 이름이 아니라서, 상품 이름에 없어도 알리지 않는다 («크리넥스 휴지» 에 «화장지»). */
-const GOODS = new RegExp('^(?:휴지|티슈|타월|면봉|가글|립밤|립스틱|마스카라|섀도우?|에센스|세럼|앰플|클렌징\\S*|바디\\S*|핸드크림|수분크림|향초|락스|방향제|건전지|배터리|전구|호일|지퍼백|비닐\\S*|수세미|행주|반찬통|도시락|주전자|프라이팬|뚝배기|가위|집게|쟁반|젓가락|숟가락|포크|머그\\S*|유리잔|와인잔|아이스크림|빵|케이크|떡|쿠키|초콜릿|사탕|젤리|껌|시리얼|통조림|햄|소시지|어묵|김치|반찬|국|찌개|카레|소스|케첩|마요네즈|식용유|참기름|간장|된장|고추장|소금|설탕|밀가루|쌀|즉석밥|잡곡|계란|치즈|버터|요거트|요구르트|두유|주스|탄산수|콜라|사이다|맥주|와인|녹차|홍차|차|꿀|잼|린스|트리트먼트|염색약|왁스|거울|면도날|생리대|연고|파스|찜질기|신발|부츠|장화|실내화|깔창|장갑|목도리|머플러|넥타이|스타킹|내복|조끼|블라우스|청바지|슬랙스|반바지|수영복|정장|운동복|이어폰|헤드폰|헤드셋|스피커|카메라|렌즈|프린터|복합기|공유기|태블릿|워치|충전기|케이블|케이스|필름|로봇|안경|선글라스|모기장|돗자리|아이스박스|랜턴|버너|화로|그릴|침낭|튜브|구명조끼|카약|악기|기타|피아노|우쿨렐레|책|노트|펜|연필|볼펜|지우개|필통|풀|테이프|스티커|파일|봉투|달력|다이어리)$');
+const GOODS = new RegExp('^(?:(?:전동|충전|임팩트?)?\\s?(?:드릴|드라이버)|휴지|티슈|타월|면봉|가글|립밤|립스틱|마스카라|섀도우?|에센스|세럼|앰플|클렌징\\S*|바디\\S*|핸드크림|수분크림|향초|락스|방향제|건전지|배터리|전구|호일|지퍼백|비닐\\S*|수세미|행주|반찬통|도시락|주전자|프라이팬|뚝배기|가위|집게|쟁반|젓가락|숟가락|포크|머그\\S*|유리잔|와인잔|아이스크림|빵|케이크|떡|쿠키|초콜릿|사탕|젤리|껌|시리얼|통조림|햄|소시지|어묵|김치|반찬|국|찌개|카레|소스|케첩|마요네즈|식용유|참기름|간장|된장|고추장|소금|설탕|밀가루|쌀|즉석밥|잡곡|계란|치즈|버터|요거트|요구르트|두유|주스|탄산수|콜라|사이다|맥주|와인|녹차|홍차|차|꿀|잼|린스|트리트먼트|염색약|왁스|거울|면도날|생리대|연고|파스|찜질기|신발|부츠|장화|실내화|깔창|장갑|목도리|머플러|넥타이|스타킹|내복|조끼|블라우스|청바지|슬랙스|반바지|수영복|정장|운동복|이어폰|헤드폰|헤드셋|스피커|카메라|렌즈|프린터|복합기|공유기|태블릿|워치|충전기|케이블|케이스|필름|로봇|안경|선글라스|모기장|돗자리|아이스박스|랜턴|버너|화로|그릴|침낭|튜브|구명조끼|카약|악기|기타|피아노|우쿨렐레|책|노트|펜|연필|볼펜|지우개|필통|풀|테이프|스티커|파일|봉투|달력|다이어리)$');
 function lineAfter(words, at, AIID) {
   if (knownLine(words[at + 1])) return words[at + 1];
   // «로지텍 MX Keys S» 처럼 영문으로 이어진 이름은 끝까지 하나다.
@@ -834,7 +883,7 @@ function wanted(question, titles, name) {
     },
       rest: words.filter(w => !label.includes(w.replace(/[^가-힣A-Za-z0-9.+\-/&]/g, '')) && !size.includes(w) && !coloursOf(w).size).join(' ') };
     const makers = entry ? [...entry[1], ...Object.keys(entry[2] || {})].map(B.aliasRegex) : [];
-    const byMaker = title => makers.some(re => re.test(String(title || '').normalize('NFKC'))) || named(entry[0], title);
+    const byMaker = title => makers.some(re => re.test(String(title || '').normalize('NFKC'))) || (entry[0].length > 1 && named(entry[0], title));
     if (product) return { ...of, model: true, line: '', is: title => lineIn(product[0], title) };
     if (!model.length && entry) {
       const sold = fitsOther(asked) ? () => true : title => !madeFor([...entry[1], ...Object.keys(entry[2] || {})], title);
@@ -857,4 +906,4 @@ function wanted(question, titles, name) {
   } catch (_) { return null; }
 }
 
-module.exports = { spot, undress, compound, readBy, hasPart, knownLine, isName, MAKERS, aim, respell, carry, aside, positiveOf, sameName, kindsOf, namedAmong, withoutName, wanted, plain, reader, madeFor, sizesIn, sizeText, optionGap, missing, addedGrade, extraGrade, lacksGrade, headOf, lineIn, bareName, untold, ownOrder, coloursOf, countsIn, countGap, countText, PRODUCTS, withOption, avoidList, exclusion, budgetOf, inBudget, asksCheaper, asksSimilar, skipsShown, wantsMore, wantsOther, wantsBuyable, coreQuery, kindOf, opposite, namesModel, GAMING, priceOf, _internal: { named, literal } };
+module.exports = { spot, undress, compound, readBy, hasPart, knownLine, isName, MAKERS, aim, respell, carry, aside, positiveOf, sameName, kindsOf, namedAmong, withoutName, wanted, plain, reader, madeFor, sizesIn, sizeText, optionGap, missing, addedGrade, extraGrade, lacksGrade, headOf, lineIn, bareName, untold, ownOrder, coloursOf, countsIn, countGap, countText, PRODUCTS, withOption, avoidList, exclusion, budgetOf, inBudget, asksCheaper, asksSimilar, skipsShown, wantsMore, wantsOther, addedMaker, wantsBuyable, coreQuery, kindOf, opposite, namesModel, GAMING, priceOf, _internal: { named, literal } };
