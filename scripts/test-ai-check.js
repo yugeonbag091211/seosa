@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * 답을 내보내기 전 검사 (api/_ai-check.js · api/_ai-conditions.js · api/_ai-lite.js) — 물어본 것과 상품이 맞나.
+ * 답을 내보내기 전 검사 (api/_ai-check.js · api/_ai-traits.js · api/_ai-conditions.js · api/_ai-lite.js) — 물어본 것과 상품이 맞나.
  * 외부 호출 0회. 상품 이름과 값은 거의 다 실제 판매 글이고(2026-12-26 검색), 5번은 그날 진짜 GPT 가 틀렸던 답이다.
  *
  *   1  다른 상품  — 다른 모델·회사·부속·한쪽 유닛·약정 상품은 물어본 상품의 자리에 놓지 않는다
@@ -12,6 +12,12 @@
  *   6  아무 상품이나 맞다고 우기는 모델을 넣어도 틀린 상품이 결론이 되지 않는다
  *   7  긴 문장·비교·«중고 말고» 처럼 말투가 달라도 같은 상품을 본다
  *   8  할인·예산을 묻는 말, 붙여 쓴 말, 이어서 묻는 말도 같은 검사를 지난다
+ *   9  있는 상품을 «없다» 고 하지 않고, 없는 상품은 물어본 이름 그대로 부른다 (10)
+ *  11  검색 계획을 못 받았을 때 — 짧은 말과 긴 말 (16)
+ *  12  부속을 찾는 말, 그리고 부속 이름이 꾸미는 말일 뿐인 질문 (13)
+ *  14  빼 달라는 말에 다른 말이 끼어 있을 때
+ *  15  꾸미는 말(두부 모래·기계식)이 상품 이름에 없을 때
+ *  17  부속을 두고 «없다» 고 우기는 모델
  */
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-auth-secret-check';
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-key-not-real';
@@ -53,14 +59,14 @@ const linesOf = req => ((/<상품>\n([\s\S]*?)\n<\/상품>/.exec(req.messages[re
 
 /**
  * 질문 하나를 끝까지 지나가게 한다.
- * o = { query 검색어, plan 검색 계획에 더할 값, say 모델이 할 말 (보인 상품들) => {text, picks}, hist 상품의 가격 기록, input 앞 대화 }
+ * o = { query 검색어, plan 검색 계획에 더할 값, noplan 검색 계획 호출이 실패했나, say 모델이 할 말 (보인 상품들) => {text, picks}, hist 상품의 가격 기록, input 앞 대화 }
  */
 async function ask(question, rows, o) {
   const opt = o || {};
   let shown = null;
   const r = await Lite.answer({ question, ...(opt.input || {}) }, {
     chat: async req => {
-      if (req.role === 'classify') return { ok: true, text: JSON.stringify({ search: true, query: opt.query, queries: [opt.query], maxPrice: null, minPrice: null, ...opt.plan }) };
+      if (req.role === 'classify') return opt.noplan ? { ok: false, reason: 'timeout' } : { ok: true, text: JSON.stringify({ search: true, query: opt.query, queries: [opt.query], maxPrice: null, minPrice: null, ...opt.plan }) };
       shown = linesOf(req);
       return { ok: true, finish: 'stop', text: JSON.stringify(opt.say ? opt.say(shown) : { text: '조건에 맞는 상품이에요.', picks: ['P1'] }) };
     },
@@ -389,7 +395,7 @@ const NOTFOUND = /찾지 못했어요/;
     check(/^\*\*예산 안에는/.test(x.first) && /중고/.test(x.r.text), '대신 보여 주는 것이 중고면 그렇게 말한다', x.r.text);
     const XM5 = [item(1, '소니 WH-1000XM5 와이어리스 오버이어 노이즈캔슬링 무선 블루투스 헤드폰, 플래티넘 실버', 419000)];
     x = await ask('노이즈캔슬링 되는 소니 WH-1000XM5 블랙 추천해줘', XM5, { query: '소니 WH-1000XM5 블랙 노이즈캔슬링', say: insist(XM5[0].title) });
-    check(/「소니 WH-1000XM5 블랙」 상품은 찾지 못했어요/.test(x.first) && /색이 실버예요/.test(x.r.text), '모델이 다른 색을 말없이 권하면 색이 다르다고 밝힌 목록으로 바꾼다', x.r.text);
+    check(/소니 WH-1000XM5 블랙」 상품은 찾지 못했어요/.test(x.first) && /색이 실버예요/.test(x.r.text), '모델이 다른 색을 말없이 권하면 색이 다르다고 밝힌 목록으로 바꾼다', x.r.text);
     x = await ask('0원으로 게이밍 노트북 찾아줘', TWO, { query: '게이밍 노트북', say: insist(TWO[0].title) });
     check(/예산/.test(x.first) && !x.r.items.length, '0원도 예산이다', x.r.text);
   }
@@ -544,6 +550,220 @@ const NOTFOUND = /찾지 못했어요/;
     const POWER = [item(1, '앤커 파워뱅크 10000mAh 30W 보조배터리', 65900), item(2, '앤커 졸로 20000mAh 22.5W 보조배터리', 41900)];
     const x = await ask('앤커 보조배터리 20000 97,000원 이하로 추천해줘', POWER, { query: '앤커 보조배터리 20000', plan: { maxPrice: 97000 }, say: () => ({ text: '예산에 맞는 상품이 없어요.', picks: [] }) });
     check(x.card && x.card.productId === '2' && x.r.items.length === 1, '«보조배터리 20000 97,000원 이하» 의 20000 은 값이 아니라 용량이다', x.r.text);
+  }
+
+  section('11. 검색 계획을 못 받았을 때');
+  {
+    // 첫 호출이 시간을 넘기면 질문의 낱말로 찾는다. «고마워» 를 상품 이름으로 알고 «「고마워」 상품은 찾지 못했어요» 라고 한 적이 있다.
+    const ANY = [item(1, '브리츠 USB 스피커 사운드바', 9900), item(2, '계산기 카시오 MX-12B', 9800), item(3, '해피 스토리 스티커북', 6500)];
+    const get = (q, rows) => ask(q, rows || ANY, { noplan: true, say: () => ({ text: '모델이 쓴 답이에요.', picks: [] }) });
+    const TALK = ['2 + 2 = 5 맞지? 계산해줘', '안녕', '너는 누구야?', '고마워!', '너한테 물어보면 뭐가 좋아?', '동화 속 마법 청소기를 추천하는 장면을 써줘', '파이썬으로 반복문 쓰는 법 알려줘', '대한민국 수도가 어디야?', '무이자 할부가 뭐야?', '쿠팡 로켓배송이 뭐야?', '노이즈 캔슬링은 어떤 원리야?'];
+    const odd = (await Promise.all(TALK.map(async q => [q, (await get(q)).r.text]))).filter(([, t]) => t !== '모델이 쓴 답이에요.');
+    check(!odd.length, `쇼핑이 아닌 말에 «상품은 찾지 못했어요» 라고 하지 않는다 (${TALK.length}개)`, odd);
+    const GONE = ['슬로우쿠커 추천해줘', '플립형 우산꽂이 찾아줘', '휴롬 착즙기 지금 사도 돼?', '소니 WH-1000XM9', '갤럭시 S99 울트라 출시됐어?'];
+    const lost = (await Promise.all(GONE.map(async q => [q, (await get(q)).first]))).filter(([, t]) => !NOTFOUND.test(t));
+    check(!lost.length, `없는 상품은 그때도 없다고 한다 (${GONE.length}개)`, lost);
+    const x = await get('소니 WH-1000XM6 얼마야?', [item(1, '소니 노이즈캔슬링 블루투스 헤드폰, WH-1000XM6, 플래티넘 실버', 468000), item(2, '소니 WH-1000XM5 헤드폰', 330000)]);
+    check(x.card && x.card.productId === '1' && /468,000원/.test(x.first), '있는 상품은 그때도 찾아 준다', x.r.text);
+  }
+
+  const insist = title => seen => { const l = seen.find(x => x.title === title) || seen[0]; return l ? { text: `「${l.name}」을 추천해요.`, picks: [l.ref] } : { text: '', picks: [] }; };
+
+  section('12. 부속을 찾는 말 — 어느 기종의 무엇인가');
+  judge('아이폰 17 케이스', [
+    ['same', '아이폰17 스프릿 팔레트 실리콘 풀커버 케이스'], ['same', '하고재비 아이폰 17 / 17 프로 / 17 프로맥스 컬러 젤리 케이스'],
+    ['maybe', '신지모루 에어클로 휴대폰 케이스'], ['maybe', '맥세이프 케이스 14 15 16 17 프로'],
+    ['other', '갤럭시S25 스프릿 팔레트 실리콘 풀커버 케이스'], ['other', '아이폰 17 프로 맥스 맥세이프 투명 케이스']
+  ]);
+  judge('갤럭시탭 S10 FE 케이스', [
+    ['same', '갤럭시탭 S10 FE / S10 FE 플러스 호환 S펜슬 수납 케이스 북커버 아이친구'],
+    ['same', '갤럭시탭 S10 FE / S9 FE / S9 전용 무선 LED 터치패드 키보드 케이스 (태블릿 미포함), 다크그린, 1개'],
+    ['other', '갤럭시탭 S10 FE+ 전용 스마트 북커버 케이스'], ['other', '아이패드 케이스 360레인보우쉴드, 코튼캔디 블루, 1개']
+  ]);
+  judge('갤럭시탭 S11 필름', [
+    ['same', '코커 갤럭시탭 S11  종이질감 블루라이트차단 저반사 지문방지 항균 액정보호필름'],
+    ['other', 'VEOK 삼성 갤럭시 탭 강화유리 필름 호환 S11 울트라 S10 FE 플러스 A11+자동 부착 무진 세트 + 부착 가이드, 1개, 투명']
+  ]);
+  judge('갤럭시 S25+ 케이스', [['same', '갤럭시 S25 플러스 카드 수납 케이스'], ['other', '갤럭시 S25 울트라 카드 수납 케이스']]);
+  // 이름의 맨 뒤에 온 것이 파는 물건이다. 배터리 충전기는 배터리가 아니다.
+  judge('다이슨 V12 배터리', [
+    ['same', '다이슨 V12 배터리'], ['same', '[호환]다이슨V12배터리 삼성셀 국내제조 2500mah 1년A/S, 1개, 버튼형'],
+    ['other', '다이슨 청소기 충전기 KC인증 호환, 1개, V10,V11,V12,V15 호환'], ['other', '다이슨 V12 디텍트 슬림 무선청소기'],
+    ['other', '다이슨 호환 V15 배터리 교체용 고용량 클릭인 리튬 팩 (V11 아웃사이즈 디텍트 SV22 SV47 진공청소기용)']
+  ]);
+  judge('고프로 13 배터리', [['same', '고프로 13 배터리 2개 + 충전기 세트'], ['other', '고프로 13 듀얼 배터리 충전기', 'thing']]);
+  judge('오랄비 칫솔모', [
+    ['same', '오랄비 정품 iO 얼티밋클린 전동칫솔 리필모 블랙'], ['other', '오랄비 프로페셔널 세정 전동칫솔, 블랙 오닉스, 1개, iO9'], ['other', '오랄비 칫솔모 보관 케이스 4구', 'thing']
+  ]);
+  judge('애플워치 스트랩', [['same', '애플워치 케이스 스트랩 일체형 메탈 밴드 40 44mm'], ['other', '애플워치 스트랩 연결핀 2개', 'thing'], ['other', '애플워치 스트랩 보관함 정리 케이스', 'thing']]);
+  judge('샤오미 로봇청소기 물걸레', [
+    ['same', '샤오미 물걸레패드로봇청소기 X10+ X20+  호환'], ['other', '틴도우 강력한 8000pa 스마트 물걸레 로봇청소기+자동충전 2.0, 화이트, T12S'], ['other', '샤오미 로봇청소기 6']
+  ]);
+  judge('LG 그램 충전기', [['same', 'LG gram 그램 14Z90P 14ZD90P 노트북 정품 충전기 어댑터 USB-C 65W PD'], ['other', 'LG 정품 그램 노트북용 C to C 케이블 (2M) 20V 5A 지원, LG 정품 C-to-C 케이블 (2M), 1개']]);
+  judge('맥북 에어 13인치 파우치', [['maybe', '구즈파크 맥북 삼성 이온 엘지 그램 노트북 파우치 가방 13 15 15.6, 그레이, 1개'], ['other', '맥북 클리어 하드 케이스 + 키스킨'], ['other', '마니모아 멀티수납 충격보호 태블릿 파우치']]);
+  // 필름은 붙이는 곳이 다르면 다른 것이다.
+  judge('아이폰 17 필름', [['other', '아이폰 17 카메라 렌즈 보호 강화유리 필름 2매', 'thing'], ['other', '아이폰 17 후면 보호필름 무광 2매', 'thing']]);
+  judge('아이폰 17 카메라 필름', [['same', '아이폰 17 카메라 렌즈 보호 강화유리 필름']]);
+  // 쿠팡은 첫 쉼표 뒤가 정말 파는 옵션이다.
+  judge('다이슨 V15 헤드', [
+    ['same', '다이슨 V15 V12 호환 헤드, V15용, 1개'], ['other', '다이슨 V15 V12 호환 헤드, V12용, 1개'],
+    ['other', '누심비 다이슨 무선 청소기 V7 V8 V10 V11 V15 호환 물걸레 헤드, 다이슨 V7, V8, V10 물걸레헤드, 그레이']
+  ]);
+  judge('샤오미 미밴드 9 스트랩', [
+    ['same', '샤오미 미밴드10 9 8 호환 실리콘 컬러 스트랩 밴드'], ['same', '샤오미 스마트밴드 11 10 9 8 호환 벤티드 스포츠 실리콘 스트랩 마그네틱 디버클 통기성 시계줄'],
+    ['other', '갤럭시핏3 실리콘 스트랩 시계줄']
+  ]);
+  // 비스포크 제트는 막대 청소기이고 제트봇은 로봇청소기다.
+  judge('삼성 비스포크 제트 먼지봉투', [
+    ['same', '퓨어퍼스트 삼성 비스포크 제트 220W 청소기 호환 먼지봉투, 단일상품, 5개'],
+    ['other', '[호환 제품] 삼성 비스포크 제트봇 AI 스팀 울트라 플러스 로봇청소기 먼지봉투 더스트백 VCA-RDB95B VCA-RSCS97G, 10개']
+  ]);
+  judge('아이패드 에어 케이스', [['maybe', 'NECESID 아이패드 케이스 에어 프로 미니 북커버, 1개, 매트블랙'], ['other', 'NECESID 아이패드 케이스 프로 미니 북커버, 1개, 매트블랙']]);
+  judge('로보락 S9', [['maybe', '로보락 로봇청소기 S9 MaxV Ultra(S90VER+EWFD32HRR)', 'grade?'], ['other', '로보락 로봇청소기 Q8 Max']]);
+  // 없는 기능을 물으면 «미지원 · 일반형» 이라고 적힌 상품은 그 상품이 아니다.
+  judge('노이즈캔슬링 되는 에어팟 4', [['near', 'Apple 에어팟 4 노이즈캔슬링 미지원 모델', 'lacks'], ['near', 'Apple 에어팟 4세대 일반형 블루투스 이어폰', 'lacks'], ['same', 'Apple 에어팟 4 액티브 노이즈 캔슬링 USB-C']]);
+  {
+    const CASES = [item(1, 'YINUO 아이폰 17 프로 투명 하드 케이스', 9900), item(2, '빅쏘 아이폰 17 프로 가죽 지갑형 케이스', 15900), item(3, '신지모루 아이폰 17 프로 맥세이프 M 에어클로 마그네틱 케이스', 21900)];
+    const x = await ask('아이폰 17 프로 맥세이프 케이스 추천해줘', CASES, { query: '아이폰 17 프로 맥세이프 케이스', say: insist(CASES[0].title) });
+    check(x.card && x.card.productId === '3', '맥세이프 케이스를 찾으면 그 말이 적힌 것을 먼저 보여 준다', x.r.text);
+    const y = await ask('아이폰 17 프로 맥세이프 케이스 추천해줘', CASES.slice(0, 2), { query: '아이폰 17 프로 맥세이프 케이스', say: insist(CASES[0].title) });
+    check(!NOTFOUND.test(y.first) && /「맥세이프」/.test(y.r.text) && /적혀 있지 않아요/.test(y.r.text), '없으면 «맥세이프가 적혀 있지 않다» 고 말한다', y.r.text);
+  }
+
+  section('13. 부속 이름이 꾸미는 말로 들어간 질문 — 본품을 찾는 말이다');
+  {
+    // «배터리 오래가는 이어폰» 을 배터리로 읽어, 찾은 이어폰을 두고 «없다» 고 한 적이 있다.
+    const EAR = [item(1, 'QCY T13 ANC 무선 블루투스 이어폰', 25900), item(2, '삼성전자 갤럭시 버즈3 프로 블루투스 이어폰', 219000)];
+    const CLEAN = [item(1, 'LG전자 코드제로 A9S 무선청소기 AS9202WD', 699000), item(2, '삼성전자 비스포크 제트 무선청소기 VS20', 589000)];
+    const NOTE = [item(1, 'LG전자 그램 15 15Z90S 인텔 울트라5 16GB 노트북', 1490000)];
+    const WATCH = [item(1, '삼성전자 갤럭시워치8 44mm 블루투스', 359000)];
+    const DESCRIBED = [
+      ['배터리 오래가는 무선 이어폰 추천해줘', EAR, '무선 이어폰'], ['케이스까지 충전되는 무선 이어폰 추천해줘', EAR, '무선 이어폰'], ['이어팁 큰 무선 이어폰 있어?', EAR, '무선 이어폰'],
+      ['거치대 포함된 무선 청소기 추천해줘', CLEAN, '무선 청소기'], ['필터 물로 씻을 수 있는 무선 청소기 추천', CLEAN, '무선 청소기'], ['먼지봉투 필요 없는 무선 청소기 추천해줘', CLEAN, '무선 청소기'],
+      ['충전기 가벼운 노트북 추천해줘', NOTE, '노트북'], ['배터리 교체되는 노트북 얼마야?', NOTE, '노트북'], ['스트랩 바꿀 수 있는 갤럭시워치8 얼마야?', WATCH, '갤럭시워치8']
+    ];
+    const none = [];
+    for (const [q, rows, query] of DESCRIBED) { const x = await ask(q, rows, { query, say: seen => ({ text: seen[0] ? `「${seen[0].name}」을 추천해요.` : '조건에 맞는 상품이에요.', picks: seen[0] ? [seen[0].ref] : [] }) }); if (NOTFOUND.test(x.r.text) || !x.card) none.push([q, x.r.text.slice(0, 90)]); }
+    check(!none.length, `꾸미는 말이 들어가도 «없다» 고 하지 않는다 (${DESCRIBED.length}개)`, none);
+    // 모델이 고른 검색어에 부속이 없으면 부속을 찾는 말이 아니다. 바로 뒤에 사는 말이 오면 부속이다.
+    check(C.readBy('아이폰 17 배터리 얼마나 가?', ['아이폰 17']).indexOf('배터리') < 0 && /케이스/.test(C.readBy('아이폰 17 케이스 추천해줘', ['아이폰 17'])), '검색어와 견주어 꾸미는 말만 뺀다', [C.readBy('아이폰 17 배터리 얼마나 가?', ['아이폰 17']), C.readBy('아이폰 17 케이스 추천해줘', ['아이폰 17'])]);
+    const SPARES = [item(1, '아이폰 17 배터리 교체용 셀 3692mAh', 39000), item(2, 'Apple 아이폰 17 자급제 256GB', 1290000)];
+    const x = await ask('아이폰 17 배터리 얼마나 가?', SPARES, { query: '아이폰 17', say: insist(SPARES[0].title) });
+    check(x.card && x.card.productId === '2', '«아이폰 17 배터리 얼마나 가?» 에 배터리를 팔지 않는다', x.r.text);
+    judge('스탠드 에어컨', [['same', '삼성전자 무풍 갤러리 에어컨 스탠드 AF17DX839'], ['same', 'LG전자 휘센 스탠드 에어컨 FQ18FN9BE1']]);
+    judge('삼성 에어컨', [['same', '삼성전자 비스포크 무풍 갤러리 스탠드 에어컨 17평형']]);
+    judge('샤워기', [['same', '바디럽 퓨어썸 필터 샤워기']]);
+    judge('무선 선풍기', [['same', '홈플래닛 충전식 배터리 내장 무선 선풍기 14인치'], ['other', '무선 선풍기 호환 교체용 배터리', 'thing']]);
+    const BUDS = [item(1, '갤럭시 버즈4 프로 투명 하드 케이스', 9900), item(2, '삼성전자 갤럭시 버즈4 프로 SM-R640N', 259000)];
+    const w = await ask('버즈4 프로 케이스 무선충전 되는 걸로 추천해줘', BUDS, { query: '갤럭시 버즈4 프로', say: insist(BUDS[0].title) });
+    check(w.card && w.card.productId === '2', '검색어에 케이스가 없으면 케이스를 찾는 말이 아니다', w.r.text);
+    const AIR = [item(1, 'LG전자 휘센 스탠드 에어컨 FQ18FN9BE1', 1890000), item(2, '에어컨 스탠드 거치대 받침', 29000)];
+    const y = await ask('스탠드 에어컨 추천해줘', AIR, { query: '스탠드 에어컨', say: insist(AIR[1].title) });
+    check(y.card && y.card.productId === '1', '«스탠드 에어컨» 은 받침대가 아니다', y.r.text);
+  }
+
+  section('14. 빼 달라는 말에 다른 말이 끼어도 알아듣는다');
+  {
+    const PODS = [item(1, '에어팟 프로 3 실리콘 케이스 철가루 스티커', 12900), item(2, 'Apple 에어팟 프로 3 USB-C 블루투스 이어폰', 329000), item(3, '에어팟 프로 3 왼쪽 한쪽 유닛 단품', 89000)];
+    const OUT = ['에어팟 프로 3 케이스만 파는 상품은 빼줘', '에어팟 프로 3 찾아줘, 케이스 말고 진짜 본품으로', '에어팟 프로 3 살까 하는데 악세사리 파는 글은 걸러줘', '에어팟 프로 3 추천해줘. 케이스는 안 사', '에어팟 프로 3 한쪽만 파는 거 말고 추천해줘'];
+    for (const q of OUT) for (const bad of [PODS[0], PODS[2]]) {
+      const x = await ask(q, PODS, { query: '에어팟 프로 3', say: insist(bad.title) });
+      check(x.card && x.card.productId === '2' && !NOTFOUND.test(x.first), `«${q}» — 「${bad.title.slice(8, 20)}」 을 우겨도 본품`, x.r.text);
+    }
+    const PHONES = [item(1, '[SKT] 갤럭시 S26 256GB 번호이동 공시지원 완납', 290000), item(2, '삼성전자 갤럭시 S26 자급제 256GB SM-S942N', 1199000)];
+    const x = await ask('통신사 약정 말고 자급제로 갤럭시 S26 추천해줘', PHONES, { query: '갤럭시 S26 자급제', say: insist(PHONES[0].title) });
+    check(x.card && x.card.productId === '2', '«약정 말고 자급제»', x.r.text);
+  }
+
+  section('15. 꾸미는 말이 상품 이름에 없으면 그렇다고 말한다');
+  judge('두부 고양이 모래', [['same', '가필드 오리지널 두부모래 7L, 4개'], ['near', '벤토나이트 고양이 모래 무향 응고형 5kg', 'kind'], ['maybe', '고양이 모래 대용량 20L', 'trait?']]);
+  judge('기계식 키보드', [['same', '앱코 K660 적축 게이밍 키보드 완전방수'], ['near', '로지텍 멤브레인 유선 키보드 K120', 'kind'], ['maybe', '로지텍 K380S 블루투스 키보드', 'trait?']]);
+  judge('여성 반지갑', [['same', '닥스 여성 소가죽 반지갑'], ['near', '닥스 남성 소가죽 반지갑', 'kind'], ['near', '닥스 여성 소가죽 장지갑', 'kind'], ['same', '남녀공용 소가죽 반지갑']]);
+  judge('듀얼 모니터암', [['near', '카멜 싱글 모니터암 CA1, 단일 색상, 1세트', 'kind'], ['same', '카멜 듀얼 모니터암 CA2D']]);
+  // 적지 않아도 그렇다고 아는 것 — 에어팟은 무선이고, RTX 가 있으면 게이밍이다.
+  judge('무선 이어폰', [['same', 'Apple 에어팟 4 USB-C'], ['same', 'QCY T13 블루투스 이어폰']]);
+  judge('게이밍 노트북', [['same', 'ASUS TUF A15 RTX4060 노트북'], ['maybe', 'LG전자 그램 15 15Z90S 노트북', 'trait?']]);
+  // 느낌을 말하거나 누가 쓸지 말한 것은 상품 이름에서 찾지 않는다.
+  judge('가벼운 노트북', [['same', '삼성전자 갤럭시북4 NT750 노트북'], ['same', 'LG전자 그램 15 15Z90S 가벼운 대학생 노트북'], ['same', '레노버 아이디어패드 슬림3 노트북']]);
+  {
+    const M = q => CK.matcher(q, ['쿠쿠 에어프라이어 8L', '홈플래닛 에어프라이어 5L'], { searched: q });
+    check(M('투명창 에어프라이어').of('쿠쿠 에어프라이어 8L').has('trait?') && M('자취생 에어프라이어').of('쿠쿠 에어프라이어 8L').rank === 0, '아무 상품에도 안 적힌 말은 검색어에 있을 때만, 누가 쓸지는 빼고 본다');
+    const SAND = [item(1, '벤토나이트 고양이 모래 무향 응고형 5kg', 12900), item(2, '고양이 모래 대용량 20L', 21900), item(3, '가필드 오리지널 두부모래 7L, 4개', 31900)];
+    for (const bad of SAND.slice(0, 2)) {
+      const x = await ask('두부 고양이 모래 추천해줘', SAND, { query: '두부 고양이 모래', say: insist(bad.title) });
+      check(x.card && (x.card.productId === '3' || /「두부」[^\n]*적혀 있지 않아요/.test(x.r.text)), `「${bad.title.slice(0, 14)}」 을 우겨도 두부 모래인 척하지 않는다`, x.r.text);
+    }
+    const y = await ask('두부 고양이 모래 추천해줘', SAND.slice(0, 1), { query: '두부 고양이 모래', say: insist(SAND[0].title) });
+    check(NOTFOUND.test(y.first) && /벤토나이트/.test(y.r.text), '벤토나이트뿐이면 두부 모래는 못 찾았다고 한다', y.r.text);
+    // 개수나 색이 뒤에 붙어도 물건 이름은 물건 이름이다 — «휴지» 가 안 적혔다며 30롤을 두고 개수를 모르는 것부터 보여 준 적이 있다.
+    const ROLL = [item(1, '크리넥스 3겹 천연펄프 클린케어 아쿠아프레시 화장지', 17480), item(2, '크리넥스 3겹 울트라 클린 롤화장지 천연펄프', 18560), item(3, '크리넥스 3겹 두루마리 화장지, 25m, 30개입, 1개', 21900)];
+    const v = await ask('크리넥스 휴지 30롤 얼마야?', ROLL, { query: '크리넥스 휴지 30롤', say: () => ({ text: '크리넥스 휴지 30롤 상품은 찾지 못했어요.', picks: [] }) });
+    check(v.card && v.card.productId === '3' && !/「휴지」/.test(v.r.text), '«크리넥스 휴지 30롤» — 30개입부터 보여 준다', v.r.text);
+    {
+      const M = CK.matcher('크리넥스 엠보싱 화장지 30롤', ROLL.map(x => x.title), {});
+      check(CK.sift(ROLL, M, {}).items[0].productId === '3', '안 적힌 것이 적은 상품을 앞에 둔다', CK.sift(ROLL, M, {}).items.map(x => x.title));
+    }
+    const u = await ask('크리넥스 엠보싱 화장지 30롤 얼마야?', ROLL, { query: '크리넥스 엠보싱 화장지 30롤', say: () => ({ text: '', picks: [] }) });
+    check(u.card && u.card.productId === '3' && /엠보싱」이 적혀 있지 않아요/.test(u.r.text), '꾸미는 말만 안 적힌 것을, 개수까지 모르는 것보다 먼저 보여 준다', u.r.text);
+    const CHAIR = [item(1, '시디즈 T50 컴퓨터 의자', 329000), item(2, '듀오백 사무용 의자 DK-2500', 189000)];
+    const z = await ask('사무용 의자 추천해줘', CHAIR, { query: '사무용 의자', say: insist(CHAIR[0].title) });
+    check(z.card && !NOTFOUND.test(z.first), '본품은 그 말을 안 적었다고 목록에서 빼지 않는다', z.r.text);
+  }
+
+  section('16. 검색 계획을 못 받은 긴 말에서도 이름을 찾는다');
+  {
+    const SPOT = [
+      ['아는 언니가 소니 WH-1000XM5 블랙 쓰는 거 보고 저도 하나 장만하려는데요. 요새 시세가 어떤지', '소니 WH-1000XM5 블랙'],
+      ['로지텍 MX Master 3S 블랙 현재가랑 최근 30일 최저가, 가격 변동을 실제 가격 기록 기준으로 알려줘', '로지텍 MX Master 3S 블랙'],
+      ['코카콜라 제로 350ml 24캔 이거 지난달에 샀어야 했나', '코카콜라 제로 350ml 24캔'], ['아이폰 17 프로 케이스 요즘 어떤 게 제일 잘 나가는지 궁금해요', '아이폰 17 프로 케이스'],
+      // 이름 밖에 다른 물건이 있거나, 둘을 견주거나, 이름을 다 읽지 못했으면 덜어 내지 않는다.
+      ['애플워치 차고 운동할 때 쓸 무선 이어폰 추천해줘', ''], ['아이폰 쓰는데 케이스 추천해줘', ''], ['아이폰 17 프로 쓰는데 거기 씌울 케이스 추천해줘', ''], ['갤럭시 S25랑 아이폰 16 중에 뭐가 나아?', ''], ['부모님 선물로 갤럭시 링 사드리려고 하는데 괜찮을까요', ''], ['맥미니 M4 512GB 사려는데 어디가 좋아 고민이야', '']
+    ];
+    const off = SPOT.filter(([q, want]) => C.spot(q) !== want).map(([q, want]) => [q, want, C.spot(q)]);
+    check(!off.length, `긴 말에서 상품 이름만 남긴다 (${SPOT.length}개)`, off);
+    const XM = [item(1, '솜데이 스탠드형 헤드셋 거치대 10.5 x 10.5 x 22 cm', 19900), item(2, '소니 WH-CH520 블루투스 헤드폰', 59000)];
+    const x = await ask(SPOT[0][0], XM, { noplan: true, say: insist(XM[0].title) });
+    check(NOTFOUND.test(x.first) && /소니 WH-1000XM5 블랙/.test(x.first) && !(x.card && x.card.productId === '1'), '계획이 없어도 헤드폰을 찾는 말에 거치대를 권하지 않는다', x.r.text);
+    // 못 찾았다고 할 때 부르는 이름 — 모델 번호만 남겨 «「7세대」 상품은 찾지 못했어요» 라고 한 적이 있다.
+    const NAMES = ['아이패드 미니 7세대 필름', '로보락 S8 먼지봉투', '아이패드 프로 13 M5', 'PS5 듀얼센스', '삼성 비스포크 식기세척기'];
+    const cut = NAMES.map(q => [q, CK.lacking(CK.matcher(q + ' 얼마야?', ['농심 멸치 칼국수'], { searched: q }), [])]).filter(([q, t]) => t !== `「${q}」 상품`);
+    check(['닌텐도 스위치 3', '브라운 시리즈 9'].every(q => C.wanted(q + ' 얼마야?', []).label === q), '숫자만 떼어 이름으로 삼지 않는다', C.wanted('닌텐도 스위치 3 얼마야?', []).label);
+    check(!cut.length, `못 찾은 상품을 물어본 이름 그대로 부른다 (${NAMES.length}개)`, cut);
+  }
+
+  section('17. 부속을 두고 «없다» 고 하는 모델');
+  {
+    const NONE = q => [`${q}${/[가-힣]$/.test(q) && (q.slice(-1).charCodeAt(0) - 0xac00) % 28 ? '은' : '는'} 찾지 못했어요.`, `요청하신 사양의 제품은 현재 없습니다.`, `${q} 본품 가격은 목록에서 찾지 못했어요.`];
+    const SETS = [
+      // [질문, 찾은 것들, 먼저 보여 줄 것, 밝힐 말]
+      ['아이폰 17 프로 케이스', [['신지모루 에어클로 휴대폰 케이스', 15900]], '1', /기종이 적혀 있지 않아요/],
+      ['아이폰 17 프로 맥세이프 케이스', [['YINUO 아이폰 17 프로 투명 하드 케이스', 9900], ['빅쏘 아이폰 17 프로 가죽 지갑형 케이스', 15900]], '1', /「맥세이프」가 적혀 있지 않아요/],
+      ['아이폰 17 프로 맥세이프 케이스', [['YINUO 아이폰 17 프로 투명 하드 케이스', 9900], ['신지모루 아이폰 17 프로 맥세이프 M 에어클로 케이스', 21900]], '2', null],
+      ['아이폰 17 젤리 케이스', [['아이폰17 스프릿 팔레트 실리콘 풀커버 케이스', 12900]], '1', null],
+      ['닌텐도 스위치 2 파우치', [['벨킨 닌텐도스위치2 전용 여행용 케이스, 차콜, 1개, ENA002qcCH', 22900]], '1', null],
+      ['갤럭시 S25 울트라 필름', [['FURYCUBE 갤럭시 9H 강화유리 액정보호필름 지문방지 똥손탈출 부착키트 2매', 10710], ['WSKEN 프라이버시 액정보호필름 사생활보호 지문방지필름 Easy 자동부착 2p, 1개', 37600]], '1', /기종이 적혀 있지 않아요/],
+      ['PS5 컨트롤러 충전기', [['DOBE PS5 듀얼 스탠드 충전 거치대, 화이트, 1개, 단일상품', 18900]], '1', null]
+    ];
+    for (const [q, list, first, notice] of SETS) {
+      const rows = list.map(([t, p], i) => item(i + 1, t, p)), bad = [];
+      for (const form of [`${q} 추천해줘`, `${q} 얼마야?`, `${q} 지금 사도 돼?`]) for (const text of NONE(q)) for (const pick of [false, true]) {
+        const x = await ask(form, rows, { query: q, say: seen => ({ text, picks: pick ? [(seen.find(l => l.title === rows[first - 1].title) || seen[0]).ref] : [] }) });
+        if (!x.card || x.card.productId !== first || x.r.text.includes(text) || (notice && !notice.test(x.r.text))) bad.push([form, text, pick, x.r.text.slice(0, 120)]);
+      }
+      check(!bad.length, `«${q}» 를 두고 없다고 우겨도 「${rows[first - 1].title.slice(0, 24)}」 을 보여 준다 (18번)`, bad[0]);
+    }
+    // 본품도 같다 — 이름에서 볼 수 있는 조건이면 안 적혀 있다고 밝히고, 볼 수 없는 조건이면 모델의 말을 둔다.
+    const SONY = [item(1, '소니 WH-1000XM5 헤드폰', 399000)];
+    const s = await ask('방수 되는 소니 헤드폰 추천해줘', SONY, { query: '방수 소니 헤드폰', say: () => ({ text: '방수가 되는 소니 헤드폰은 찾지 못했어요.', picks: [] }) });
+    check(s.card && /「방수」가 적혀 있지 않아요/.test(s.r.text), '«방수 되는 소니 헤드폰» — 방수가 안 적혔다고 밝히고 보여 준다', s.r.text);
+    const t = await ask('다이슨 에어랩 얼마야?', [item(1, '다이슨 V15 디텍트 무선청소기', 990000)], { query: '다이슨 에어랩', say: () => ({ text: '다이슨 에어랩은 찾지 못했어요.', picks: [] }) });
+    check(!t.card && /찾지 못했어요/.test(t.r.text), '에어랩을 찾는데 청소기뿐이면 없다는 말을 그대로 둔다', t.r.text);
+    // 맞는 말은 남긴다.
+    const CASES = [item(1, 'YINUO 아이폰 17 프로 투명 하드 케이스', 9900)];
+    for (const text of ['이 상품에는 그 기능이 없어요.', '맥세이프는 없어요.', '다른 색은 없어요.']) {
+      const x = await ask('아이폰 17 프로 맥세이프 케이스 추천해줘', CASES, { query: '아이폰 17 프로 맥세이프 케이스', say: seen => ({ text, picks: [seen[0].ref] }) });
+      check(x.r.text.includes(text) && x.card, `«${text}» 는 지우지 않는다`, x.r.text);
+    }
   }
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
