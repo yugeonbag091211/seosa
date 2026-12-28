@@ -39,7 +39,7 @@ const FACT_RE = /가격|얼마|최저가|시세|판매가|현재가|결제|실�
 const asksTiming = q => TIMING_RE.test(String(q || ''));
 function asksRecommend(q) {
   // «가격만 찾아줘» 는 가격 조회다. «저렴한 상품을 찾아줘» 는 추천이다.
-  const s = String(q || '').replace(/(가격|최저가|판매가|현재가|결제가|결제액|실구매가)(?:만|을|를)?\s*(?:좀\s*)?찾아/g, '$1');
+  const s = String(q || '').replace(/(가격|최저가|판매가|현재가|결제가|결제액|실구매가)(?:만|을|를)?\s*(?:좀\s*)?찾아/g, '$1').replace(/추천\s*(?:하지|은|는)?\s*(?:마|말아)\S*/g, ' ');
   return RECOMMEND_RE.test(s) || (TELL_RE.test(s) && !FACT_RE.test(s));
 }
 
@@ -70,7 +70,7 @@ function focusOf(q, items, o) {
 }
 
 /** 화면 상품을 가리키는 말이 있나. */
-const points = q => POINT_RE.test(String(q || '')) || ORDINALS.some(([re]) => re.test(String(q || ''))) || /둘\s*중|이\s*중|그\s*중|중에(?:서)?/.test(String(q || ''));
+const points = q => POINT_RE.test(String(q || '')) || ORDINALS.some(([re]) => re.test(String(q || ''))) || /둘\s*중|이\s*중|그\s*중|(?<!나)중에(?:서)?/.test(String(q || ''));
 
 /*
  * «지금 사도 돼?» 말고 다른 것을 함께 묻지 않았나.

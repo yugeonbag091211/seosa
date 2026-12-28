@@ -1317,6 +1317,11 @@ const NOTFOUND = /찾지 못했어요/;
     const odd = await ask('제일 싼 제습기 얼마야?', [item(1, '롯데알미늄 제습기 12L', 179000), item(2, '옷장 습기 제거 염화칼슘', 3900), item(3, '위닉스 제습기 16L', 389000)], { query: '제습기', say: seen => ({ text: '저렴해요.', picks: [seen.find(o => /염화/.test(o.title)).ref] }) });
     check(odd.card && odd.card.productId === '1', '그 물건인지 모르는 싼 것을 골라도 바로잡는다', odd.r.text);
 
+    // 말한 낱말이 이름에 적힌 것 가운데서 고른다.
+    const DETECT = [item(1, 'Dyson V15 무선 청소기 (다이슨 V15)', 899000), item(2, 'Dyson V15 Detect 무선 청소기 (다이슨 V15 Detect)', 1090000), item(3, 'Dyson V15 Detect Absolute 무선 청소기 (다이슨 V15 Detect Absolute)', 1190000)];
+    const detect = await Promise.all([() => ({ text: '', picks: [] }), seen => ({ text: '흡입력이 좋아요.', picks: [seen.find(o => !/Detect/.test(o.title)).ref] })].map(say => ask('V15 Detect 최저가 얼마야?', DETECT, { query: '다이슨 V15 Detect', say })));
+    check(detect.every(x => x.card && x.card.productId === '2' && !/「Dyson V15 무선[^」]*」[^\n]*가장 싸요/.test(x.r.text)), '«V15 Detect 최저가» 에 더 싼 V15 를 답하지 않는다', detect.map(x => x.r.text));
+
     // 이어서 묻는 말.
     const shown3 = [S28[0], S28[1], S28[3]], CS = require('../api/_convstate'), later = (q, rows, seen0, last, max) => ask(q, rows, { query: last, plan: { maxPrice: max || null }, input: { lastProduct: last, memory: CS.resolve(CS.resolve(null, [], `${last} 추천해줘`, {}).next, [{ role: 'user', content: `${last} 추천해줘` }], q, {}), view: { source: 'chat' }, history: [{ role: 'user', content: `${last} 추천해줘` }, { role: 'assistant', content: '추천해요.' }], contextProducts: seen0.map(x => ({ productId: x.productId, vendorItemId: x.vendorItemId, title: x.title, mall: '쿠팡', mallId: '쿠팡' })) }, context: seen0.map(x => ({ ...x, hist: steady(x.lprice) })), say: seen => ({ text: '넉넉해요.', picks: seen[0] ? [seen[0].ref] : [] }) });
     const less = await later('더 싼 거 없어?', S28.concat(item(7, '대우 미니 세탁기 3.5kg', 199000)), shown3, '세탁기'), nothing = await later('더 싼 거 없어?', S28, shown3, '세탁기');
@@ -1329,6 +1334,8 @@ const NOTFOUND = /찾지 못했어요/;
     const GOOD = S28.concat(item(6, '흡입력 좋은 물살 센 세탁기', 520000));
     const vague = await Promise.all(['세탁기 추천해줘', '세탁기 얼마야?', '세탁기 지금 사도 돼?', '세탁기 두 개만 비교해줘'].flatMap(q => [S28, GOOD].map(rows => wash(q, () => ({ text: '무난하게 쓰기 좋은 제품이에요.', picks: [] }), rows))));
     check(vague.every(x => x.r.items.length > 1 && /[\d,]+원/.test(x.r.text) && !/무난하게/.test(x.r.text)), '상품도 값도 없는 말만 했으면 찾은 것을 보여 준다', vague.map(x => x.r.text));
+    const never = await wash('검색 결과가 없는 것과 조회 실패를 구분해줘. 다른 상품을 억지로 추천하지 마.', () => ({ text: '네, 구분해서 말할게요.', picks: [] }), S28);
+    check(!never.r.items.length && !V.asksRecommend('중고는 추천하지 마') && V.asksRecommend('비싼 거 추천하지 말고 싼 거 알려줘') && V.asksRecommend('세탁기 추천해줘. LG는 추천하지 마'), '«추천하지 마» 는 추천해 달라는 말이 아니다', never.r.text);
     const askBack = await wash('세탁기 지금 사도 돼?', () => ({ text: '어떤 세탁기인지 알려 주시면 살 때인지 봐 드릴게요.', picks: [] }), S28);
     check(/알려 주시면/.test(askBack.r.text), '무엇인지 알려 달라는 말은 그대로 둔다', askBack.r.text);
   }
@@ -1393,10 +1400,19 @@ const NOTFOUND = /찾지 못했어요/;
 
     // 방금 본 상품과 견준다.
     const after = { input: { lastProduct: '삼성 세탁기', view: { source: 'chat' }, history: [{ role: 'user', content: '삼성 세탁기 추천해줘' }, { role: 'assistant', content: '추천해요.' }], contextProducts: [{ productId: '1', vendorItemId: '91', title: SS[0].title, mall: '쿠팡', mallId: '쿠팡' }] }, context: [{ ...SS[0], hist: steady(899000) }] };
-    const next = await each(['LG 거랑 비교하면 어때?', '이거랑 LG 거 중에 뭐가 나아?', '이게 나아 LG가 나아?', '이거보다 LG가 나아?'], ['LG 세탁기'], after);
+    const next = await each(['LG 거랑 비교하면 어때?', '이거랑 LG 거 중에 뭐가 나아?', '이게 나아 LG가 나아?', '이거보다 LG가 나아?', '삼성보다 LG가 나아?', 'LG보다 이게 나아?', '이거랑 비교하면 LG는 어때?', 'LG가 더 좋아?'], ['LG 세탁기'], after);
     check(next.every(bothSides), '«LG 거랑 비교하면?» 은 방금 본 상품과 견주는 말이다', text(next.filter(x => !bothSides(x))));
     const less = await each(['LG가 더 싸지 않아?', '이거랑 LG 거 중에 뭐가 더 싸?'], ['LG 세탁기'], after);
     check(less.every(x => /통돌이[^」]*」 449,000원이 가장 싸요/.test(x.first) && /그랑데[^」]*」 899,000원/.test(x.r.text)), '방금 본 것보다 싼지 물으면 그쪽에서 가장 싼 것으로 답한다', text(less));
+    const first2 = { input: { ...after.input, contextProducts: [{ productId: '2', vendorItemId: '92', title: SS[1].title, mall: '쿠팡', mallId: '쿠팡' }] }, context: [{ ...SS[1], hist: steady(380000) }] };
+    const dear = [].concat(await each(['LG가 더 싸지 않아?', '이거보다 LG가 싸?'], ['LG 세탁기'], first2), await each(['삼성 세탁기 LG 세탁기 뭐가 더 싸?'], TWO, first2));
+    check(dear.every(x => /통버블[^」]*」 380,000원이 가장 싸요/.test(x.first) && /통돌이[^」]*」 449,000원/.test(x.r.text) && !/예산|찾지 못했/.test(x.r.text)), '비싼 쪽도 얼마인지 말한다 — «더 싸?» 는 예산이 아니다', text(dear));
+    // 주제를 바꿔 둘을 견주는데 앞에서 보던 세탁기를 끌어오지 않는다.
+    const PHONES = { find: q => (/아이폰/.test(q) ? [item(21, 'Apple 아이폰 17 자급제 256GB', 1290000)] : /갤럭시/.test(q) ? [item(22, '삼성전자 갤럭시 S26 자급제 256GB', 1250000)] : find(q)), ...after };
+    const turn = [].concat(await each(['아이폰보다 갤럭시가 나아?', '아이폰이랑 비교해서 갤럭시는 어때?'], ['갤럭시'], PHONES), await each(['LG 세탁기가 더 좋아 보이는데 얼마야?', 'LG 거 지금 사는 게 나아 나중에 사는 게 나아?', 'LG는 더 저렴한 거 없어?'], ['LG 세탁기'], after));
+    check(turn.every(x => !(x.r.items || []).some(c => c.productId === '1') && !/그랑데/.test(x.r.text)), '새 상품끼리 견주거나 때를 묻는 말에 앞에서 보던 상품을 끌어오지 않는다', text(turn.filter(x => /그랑데/.test(x.r.text))));
+    const phones = await each(['아이폰보다 갤럭시가 나아?', '갤럭시보다 아이폰이 더 싸?'], ['아이폰', '갤럭시'], PHONES);
+    check(phones.every(x => shows(x, /아이폰/) && shows(x, /갤럭시/) && !/그랑데/.test(x.r.text)), '«A보다 B가 나아?» 에도 양쪽 값을 보여 준다', text(phones));
     const none = await each(['보쉬랑 비교하면?'], ['보쉬 세탁기'], after);
     check(none.every(x => /「보쉬 세탁기」 상품은 찾지 못했어요/.test(x.r.text)), '견주자는 상품이 없으면 없다고 한다', text(none));
     const better = await ask('이거보다 좋은 거 있어?', [], { query: '세탁기', find, ...after, say: PICKS.뒤 });
