@@ -117,7 +117,8 @@ const first = text => String(text).split('\n')[0];
       check(r.text.includes(s), `남긴다: ${s}`, r.text);
     }
     const other = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text: '「JBL TUNE 라이브 무선 이어폰」은 기다리는 게 좋아요. 저음이 넉넉해요.', picks: ['P1', 'P2'] } }));
-    check(!/기다리는 게 좋아요/.test(other.text) && /저음이 넉넉해요/.test(other.text), '다른 상품의 판정과 어긋나는 말도 뺀다', other.text);
+    check(!/기다리는 게 좋아요/.test(other.text) && /JBL TUNE/.test(other.text), '다른 상품의 판정과 어긋나는 말도 뺀다', other.text);
+    check(!/저음이 넉넉해요/.test(other.text), '그 상품을 두고 이은 말이 결론의 상품 이야기로 남지 않는다', other.text);
     const cheap = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text: '「JBL TUNE 라이브 무선 이어폰」이 가장 저렴해요. 가벼워요.', picks: ['P1', 'P2'] } }));
     check(!/가장 저렴해요/.test(cheap.text), '더 싼 상품이 목록에 있는데 «가장 저렴» 은 뺀다', cheap.text);
     const low = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text: '역대 최저가예요.', picks: ['P2'] } }));

@@ -223,6 +223,9 @@ function unlisted(s, known) {
   return /추천|권(?:해|합|할)/.test(s) && !/말고|대신|않|못|없/.test(s) && (s.match(MODEL_NAME) || []).some(m => !known.includes(flat(m)));
 }
 
+/** 앞 문장에 기대는 말 — 앞 문장을 뺐으면 혼자 서지 못한다. */
+const LEANS = /^\s*(?:다만|하지만|그러나|그렇지만|그런데|그래서|따라서|그러므로|게다가|또(?:한|는)?(?=[\s,])|(?:이|그|해당)\s*(?:제품|상품|모델)|이는|이것은|이건|그건)/;
+
 /**
  * 기록과 어긋나거나 결론을 되풀이하는 문장을 뺀다.
  *
@@ -292,9 +295,23 @@ function check(text, lines, first, question, o) {
     }
     return true;
   };
+  /*
+   * 다른 상품을 말한 문장을 뺐으면 그 말을 잇는 문장도 뺀다 — 남기면 결론의 상품을 두고 한 말로 읽힌다.
+   * («「아크로 프로버즈」는 화이트예요. 다만 버즈3 프로는 아니에요.» 에서 앞 문장만 빠져, 버즈3 프로를 두고 «버즈3 프로는 아니에요» 라고 했다. 실측 2026-12-28)
+   */
+  let astray = false;
+  const stays = (s, i) => {
+    if (!s.trim()) return true;
+    const names = list.some(o => o.name && s.includes(o.name)), quoted = /「[^」]+」/.test(s);
+    // 같은 줄이면 다른 이름이 나올 때까지, 다음 줄이면 앞 문장에 기대는 말일 때만.
+    if (astray && !names && !quoted && (i > 0 || LEANS.test(s))) { dropped.push('DANGLING'); return false; }
+    const ok = keep(s);
+    astray = !ok && (first ? (names || quoted) && !s.includes(first.name) : quoted && !names);
+    return ok;
+  };
   // «한국인의 라면! 맛있게 매운» 처럼 이름 속에 든 느낌표에서는 문장을 끊지 않는다.
   const whole = list.map(o => String(o.name || '')).filter(n => /[.!?。]\s/.test(n)).reduce((t, n) => t.split(n).join(n.replace(/([.!?。])\s+/g, '$1\u0001')), String(text || ''));
-  const out = sentences(whole).map(l => l.map(s => s.replace(/\u0001/g, ' ')).filter(keep).join(' ')).join('\n')
+  const out = sentences(whole).map(l => l.map(s => s.replace(/\u0001/g, ' ')).filter(stays).join(' ')).join('\n')
     // 우리가 아는 것은 SEOSA 가 모은 기록뿐이다. «역대» 는 그보다 넓은 말이다.
     .replace(/(?:역대|사상)\s*최저가?/g, '기록 중 최저가')
     .replace(/^\s*[-*•]\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
