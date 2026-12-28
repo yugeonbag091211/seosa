@@ -200,6 +200,8 @@ function positiveOf(question) {
   return bare(kept.join('')) === all ? kept.join(' ') : p;
 }
 
+/** 토씨처럼 끝나는 이름 — «닌텐도 스위치 3» 을 «닌텐 스위치 3» 으로 자르지 않는다. */
+const ENDS_LIKE_TAIL = /^(?:(?:닌텐|아보카|콜로라|엘도라|토르나|코만|제주|울릉|강화|거제|해상|선명|난이|신선|정확|만족|(?:초|저)?고?농)도|(?:오토|헤르)만)$/;
 function coreWords(question) {
   let s = positiveOf(String(question || '').normalize('NFC'));
   s = s.replace(/핫\s*딜/g, '핫딜').replace(MONEY_PHRASE, ' ').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
@@ -207,7 +209,7 @@ function coreWords(question) {
     // «실버로» · «256GB로» 의 «로» — «프로» 와 헷갈리지 않게 색과 용량 뒤에서만 뗀다.
     .replace(/(그레이|블랙|화이트|실버|골드|블루|핑크|레드|그린|퍼플|네이비|베이지|브라운|색|gb|tb|kg|기가|테라|인치)으?로(?=\s|$)/gi, '$1');
   const words = s.split(/\s+/).filter(Boolean)
-    .map(w => (ASK_WORD.test(w) ? '' : w === '선물로' ? '선물' : w.replace(/(?:으로|에서|한테|에게|이나|이랑|랑|은|는|을|를|도|만|요)$/, m => (w.length - m.length >= 2 ? '' : m))))
+    .map(w => (ASK_WORD.test(w) ? '' : w === '선물로' ? '선물' : ENDS_LIKE_TAIL.test(w) ? w : w.replace(/(?:으로|에서|한테|에게|이나|이랑|랑|은|는|을|를|도|만|요)$/, m => (w.length - m.length >= 2 ? '' : m))))
     .filter(w => w && !ASK_WORD.test(w));
   return words;
 }
@@ -486,6 +488,8 @@ const headOf = title => String(title || '').split(/\s\+(?=\s|[가-힣])/)[0];
 function nameIn(words, at, AIID) {
   const part = w => NAME_PART.test(w) || AIID.categoryNounOf(w);
   let from = at, to = at + 1;
+  // 숫자만으로는 이름이 아니다 («닌텐도 스위치 3» 을 «「3」 상품은 찾지 못했어요» 라고 했다).
+  if (/^\d+$/.test(words[at]) && from > 0) from--;
   const maker = w => AIID.namesBrand(w) || MAKERS.some(names => names.some(a => flat(a) === flat(w)));
   while (from > 0 && (maker(words[from - 1]) || knownLine(words[from - 1]) || /^(?:프로|에어|맥스|워치|버즈|탭)$|^[a-z]+$/i.test(words[from - 1]))) from--;
   // 브랜드 바로 뒤의 낱말은 모르는 말이라도 제품 이름이다 («다이슨 에어랩»).
@@ -517,8 +521,8 @@ const PLAIN = [
   [/(?:플레이\s*스테이션|플스|play\s*station)\s*(?=\d)/gi, 'ps'],
   // «모니터암 + 클램프» 의 클램프는 램프가 아니다.
   [/클램프/g, 'clamp'],
-  // «보조배터리 20000» 의 20000 은 용량이다. «20000원 이하» 는 아니다.
-  [/(보조\s*배터리[^\d]{0,12}?)(\d{4,5})(?!\s*(?:mah|원|\d|,|이하|이상|미만|안|넘|정도|짜리|언더|까지))/gi, '$1$2mAh'],
+  // «보조배터리 20000» 의 20000 은 용량이다. «보조배터리 20000 97,000원 이하» 도 그렇다. «20000원 이하» · «20000~30000원» 은 아니다.
+  [/(보조\s*배터리[^\d]{0,12}?)(\d{4,5})(?!\d|\s*(?:mah|원|,|~|-\s*\d|에서|부터|이하|이상|미만|안|넘|정도|짜리|언더|까지))/gi, '$1$2mAh'],
   [/(?<![\d,])(\d{4,5})(\s+(?:[가-힣]+\s+)?보조\s*배터리)/g, '$1mAh$2'],
   // «GPS 피트니스 트래커» 는 피트가 아니라 시계 이야기다.
   [/피트니스(?:\s*트래커)?/g, ' '],

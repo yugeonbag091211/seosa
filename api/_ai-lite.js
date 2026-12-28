@@ -761,8 +761,9 @@ function dropUnknownPrices(text, known, L) {
 
 /** 글이 상품을 권하는 말인가 · «권할 만한 게 없다» 는 말인가. */
 const RECOMMENDS = /추천(?:해|드|합|할)|권(?:해|합|할|하고)|골랐|고르면|제격/;
-const REFUSES = /확인된\s*(?:상품|제품)[^.!?\n]{0,4}없|추천(?:하지|드리지|하기\s*어(?:렵|려)|할\s*(?:만한\s*)?(?:상품|제품|것|게)[^.!?\n]{0,8}없)|권하지|찾지\s*못|못\s*찾|맞는\s*(?:상품|제품|것|게)[^.!?\n]{0,8}없/;
+const REFUSES = /확인된\s*(?:상품|제품)[^.!?\n]{0,4}없|추천(?:하지|드리지|(?:하|드리)기\s*어(?:렵|려)|할\s*(?:만한\s*)?(?:상품|제품|것|게)[^.!?\n]{0,8}없)|권하지|찾지\s*못|못\s*찾|맞는\s*(?:상품|제품|것|게)[^.!?\n]{0,8}없/;
 const FOUND_ONE = /(?:상품|제품|모델)\s*(?:이에요|예요|입니다|이\s*있|을\s*(?:찾|골))|추천(?:해|드|합)|골랐|찾았|정리했/;
+const NEGATIVE = /없|못|않|아니|아닙|아닌|다르|다른|다릅|모르|몰라|어렵|어려|힘들|힘드|실패|불가|품절|단종|비어/;
 const WANTS = /사려|사고\s*싶|필요|부탁|구해|구하|찾고|찾는/;
 const PRICE_ASK = /얼마|최저가|가격|판매가|몇\s*원|어디서\s*(?:사|파|팔|구)|파는\s*(?:곳|데)/;
 const COMPARE_ASK = /비교|차이|\bvs\b|둘\s*중|셋\s*중|중에\s*(?:뭐|어떤|어느)|뭐가\s*(?:더\s*)?나/i;
@@ -1172,27 +1173,44 @@ async function answer(input, depsIn) {
     const told = lines.filter(o => said.includes(o.price));
     if (told.length === 1) picks = [told[0].ref];
   }
+  const itemOf = o => pool[byRef.get(o.ref)];
+  // 찾던 바로 그 상품이 있다. spelled = 물어본 것이 이름에 다 적힌 상품, demanding = 이름만으로는 모르는 조건을 달았다 («방수 되는 ○○»), plainAsk = 그런 조건이 없다.
+  const known = !!only && only.state === 'found' && only.M.named;
+  const spelled = known ? lines.filter(o => !o.unclear && !o.differs && only.items.includes(itemOf(o))) : [];
+  const demanding = known && lines.length > 0 && CK.demands(only.M, itemOf(spelled[0] || lines[0]).title, question);
+  const plainAsk = spelled.length > 0 && !demanding;
   // 물어본 그 상품이 목록에 있는데 «없다» 고 답했으면 그 상품을 보여 준다. «방수 되는 ○○» 처럼 조건이 더 있으면 없다는 말이 맞을 수 있다.
   // 상품을 찾아 달라는데 상품도 값도 되묻는 말도 없는 짧은 글(«후보를 정리했어요»)은 답이 아니다.
-  const hollow = !picks.length && p.search && text.length < 80 && !/[?？]/.test(text) && !wonAmounts(text).some(n => lines.some(o => o.price === n))
-    && !lines.some(o => text.includes(o.name) || (L.namesProduct && L.namesProduct(text, o, lines)));
+  // 콕 집어 물은 상품이 있는데도 고르지 않고 «없다 · 어렵다» 고 한 글은 길어도 답이 아니다.
+  const hollow = !picks.length && p.search && (text.length < 80 || (plainAsk && NEGATIVE.test(text))) && !/[?？]/.test(text) && !wonAmounts(text).some(n => lines.some(o => o.price === n))
+    && !lines.some(o => text.includes(o.name) || (L.namesProduct && L.namesProduct(text.replace(/상품|제품|모델|본품|본체/g, ' '), o, lines)));
   // 보여 줄 상품이 하나도 없는데 찾은 것처럼 말한 짧은 글(«조건에 맞는 상품이에요»)도 답이 아니다.
   if (!lines.length && hollow && !dealsSeen && !REFUSES.test(text) && FOUND_ONE.test(text)) text = '';
-  const denies = !picks.length && (!text || REFUSES.test(text) || (hollow && (V.asksRecommend(question) || PRICE_ASK.test(question) || budgetNow)));
+  /** 맞는 상품을 두고 «찾지 못했다» · «그 상품이 아니다» 라고 쓴 글인가 (_ai-check.denied). */
+  const denial = o => (o && text ? CK.denied(text, { M: matcherOf(itemOf(o)), title: itemOf(o).title, name: o.name, question, price: o.price, recorded: !!(o.timing && o.timing.call !== 'unknown'), fits: !groups.some(g => g.above), compared }) : '');
+  // 상품을 고르지도 않고 «지금 가격은 확인하지 못했어요» 라고만 한 짧은 글도 같다.
+  const disowns = o => { const what = denial(o); return what === 'thing' || (!!what && hollow); };
+  const denies = !picks.length && (!text || REFUSES.test(text) || disowns(lines[0]) || (hollow && (V.asksRecommend(question) || PRICE_ASK.test(question) || budgetNow || (timingAsked && known))));
   // 비교할 상품마다 하나씩 — 모델이 고르지 못했을 때만 쓴다.
   const pair = sides.length > 1 ? sides.map(w => ofKind(lines.filter(isSide(w)), w.label)[0]).filter((o, i, a) => o && a.indexOf(o) === i) : [];
   let listed = settled === 'near' ? lines : null;
-  if (denies && !absent && pair.length > 1) picks = pair.map(o => o.ref);
+  // 견줄 상품이 다 있는데 «한쪽을 찾지 못했다» 고 했으면 비교한 글이 아니다 — 한쪽을 권하지 않고 나란히 보여 준다.
+  const both = compared && !absent && groups.length > 1 ? groups.map(g => lines.find(o => g.items.includes(itemOf(o)))).filter(Boolean) : [];
+  if (both.length > 1 && both.length === groups.length && both.some(disowns)) { listed = both; picks = []; text = ''; trace.gate.push('FALSE_EMPTY'); }
+  else if (denies && !absent && pair.length > 1) picks = pair.map(o => o.ref);
   else if (denies && !absent && !compared && p.search && (timingAsked || PRICE_ASK.test(question) || V.asksRecommend(question) || (text && (budget.any || WANTS.test(question))))) {
-    const name = C.coreQuery(target);
+    const name = (plainAsk && aimed) || C.coreQuery(target);
     const namesOne = !!(want && want.model);
     // 본품을 찾는데 부속만 있으면 없다는 말이 맞다. 프로를 찾는데 프로 맥스만 있어도 그렇다.
     const whole = lines.filter(o => (!PART.test(o.title) || PART.test(question)) && !(namesOne && C.extraGrade(name, o.title)));
-    const clear = want && (want.model ? !text || !want.rest || !V.asksRecommend(question) : text && !want.rest);
+    const bare = !!want && !want.rest && !demanding;
+    const clear = want && (want.model ? !text || bare || !V.asksRecommend(question) : text && bare);
     const right = clear ? exactRefs(target, whole, null, true) : [];
     let own = right.length ? right.map(ref => lines[byRef.get(ref)]) : clear ? ofKind(whole.filter(o => isWanted(o) && (want.model || !C.missing(name, o.title))), name, true) : [];
     // 이름을 다 말한 상품 («에어팟 맥스 실버 얼마야?») — 말한 낱말이 모두 상품명에 있다.
     if (!own.length && name.length > 1 && (text || name.includes(' '))) own = ofKind(whole.filter(o => !C.missing(name, o.title) && C.optionGap(name, o.title) < 2), name, true);
+    // 물어본 것이 이름에 다 적힌 상품이 있으면 그것부터 («코카콜라 제로 350ml 24캔» 에 용량을 모르는 레몬라임을 골랐다).
+    if (own.length && spelled.length) own = own.some(o => spelled.includes(o)) ? own.filter(o => spelled.includes(o)) : spelled;
     const least = Math.min(...own.map(o => C.missing(name, o.title)));
     own = own.filter(o => C.missing(name, o.title) === least);
     // «노트북 추천해줘» 에 노트북을 두고도 까닭 없이 없다고만 했다 — 권하지는 않고 찾은 것을 보여 준다.
@@ -1204,7 +1222,16 @@ async function answer(input, depsIn) {
       trace.gate.push('FALSE_EMPTY');
     } else picks = own.slice(0, 3).map(o => o.ref);
   }
+  // 하나를 고를 수 없어도, 이름이 다 맞는 상품이 있으면 «없다» 는 글 대신 보여 준다.
+  if (denies && !picks.length && !listed && text && plainAsk && !compared) { listed = spelled; text = ''; trace.gate.push('FALSE_EMPTY'); }
   if (denies && picks.length && text) { text = ''; trace.gate.push('FALSE_EMPTY'); }
+  // 콕 집은 상품을 추천해 달라는데 그 상품 이야기만 하고 번호를 빠뜨렸다 — 카드를 붙인다.
+  if (!picks.length && !listed && text && plainAsk && !absent && !compared && !browse && V.asksRecommend(question) && !lines.some(o => !spelled.includes(o) && text.includes(o.name))) picks = spelled.slice(0, 3).map(o => o.ref);
+  /*
+   * 상품을 고르고도 «일치하는 상품을 찾지 못했어요» 라고 쓴 글은 틀린 전제 위에 서 있다 — 통째로 버리고 코드가 쓴 결론만 남긴다.
+   * 고르지 않았으면 찾은 상품을 목록으로 보여 준다.
+   */
+  if (!absent && !browse && !compared && disowns(picks.length ? lines[byRef.get(picks[0])] : lines[0])) { text = ''; trace.gate.push('FALSE_EMPTY'); }
   /*
    * 모델 이름을 콕 집어 물었는데 형제 모델을 골랐으면(«에어팟 프로 3» 에 프로 2) 물어본 그 모델로 바로잡는다.
    * 글은 다른 상품을 권하는 말이라 함께 버린다. 비교·대신할 것을 찾는 말에는 끼어들지 않는다.
@@ -1255,7 +1282,6 @@ async function answer(input, depsIn) {
   const lead = browse || absent ? '' : first && first.timing && (p.search || recommend || timingAsked || compared || priced)
     ? V.lead(first, { timing: (timingAsked || dealAsked) && !recommend && !compared, price: priced && !recommend && !compared })
     : '';
-  const itemOf = o => pool[byRef.get(o.ref)];
   // 상품 이름에 적혀 있지 않은 것은 결론 바로 뒤에 말한다 — 색을 모르는 상품의 값을 «화이트» 의 값처럼 답하지 않는다.
   const caution = first && !absent && !browse && !compared && matcherOf(itemOf(first)) ? CK.notice(matcherOf(itemOf(first)), itemOf(first).title) : '';
   const ranked = CK.asksPopular(question);
@@ -1280,7 +1306,8 @@ async function answer(input, depsIn) {
   if (!text && (!head || absent)) {
     // 모델이 실패했거나 근거 없는 금액만 말했다 — 데이터만으로 답한다.
     const asked = C.coreQuery(question);
-    const sure = listed || (absent && pair.length ? pair : null) || sameKind(lines, !p.search ? '' : C.namesModel(asked) ? asked : p.queries.join(' '));
+    // 물어본 것이 이름에 다 적힌 상품부터 놓는다 («크리넥스 30롤» 에 개수를 모르는 것이 먼저 나왔다).
+    const sure = listed || (absent && pair.length ? pair : null) || spelled.concat(sameKind(lines, !p.search ? '' : C.namesModel(asked) ? asked : p.queries.join(' ')).filter(o => !spelled.includes(o)));
     const why = cheaper && (outside || trace.absent === 'over-budget') ? 'cheaper' : absent ? (trace.absent === 'over-budget' ? 'over' : only && only.lost ? 'lost' : 'absent') : reason;
     text = fixQuotes(L.stripRefs(nameRefs(cleanLlmArtifacts(fallbackText(sure, why, outside)), lines)));
     chosen = sure.slice(0, Math.min(3, MAX_CARDS));

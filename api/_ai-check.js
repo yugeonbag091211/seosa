@@ -386,6 +386,184 @@ function lacking(M, items) {
   return `${[only('colour') ? '' : M.size && M.size.label, only('colour') ? '' : M.count, only('size') || only('count') ? '' : M.colour].filter(Boolean).join(' ')} 상품`;
 }
 
+/* ── «없다» 는 거짓말 ──────────────────────────────────────────── */
+
+/*
+ * 움직임은 줄기만 적고, 부정하는 꼴은 한곳에서 붙인다 —
+ * «찾지 못했어요 · 못 찾겠어요 · 찾을 수 없어요 · 찾기 어려워요 · 찾는 데 실패했어요» 가 모두 같은 말이다.
+ */
+const DENIES = (() => {
+  const noun = '(?:검색|조회|확인|파악|특정|안내|답변)', soft = '(?:는|도|를|가|조차)?\\s*', hard = '(?:쉽지\\s*않|어렵|어려|힘들|힘드|불가|곤란)';
+  // 찾다 · 보이다 · 팔다 — 무엇을 두고 한 말인지 적지 않아도 상품 이야기다.
+  const find = '찾|구하|얻|건지|보이|보여지|나오|나와\\s*있|잡히|뜨|걸리|올라오|들어오|(?:올라와|들어와|들어|담겨|남아|실려)\\s*있|팔|팔리|존재하|특정하|취급하|불러오|가져오|(?:검색|조회|발견|등록|판매|제공|입고|수록)(?:되|하|돼\\s*있|되어\\s*있)';
+  // 알다 · 말하다 — 무엇을 모른다는 말인지 앞을 보아야 안다.
+  const know = '알|보|(?:확인|파악|안내|답)(?:하|되)|(?:표시|노출|공개)되|(?:말씀|알려|안내|답변?)\\s*드리';
+  const kinds = {
+    find: [`(?:${find}|보여\\s*드리)지${soft}(?:못|않|안)`, `(?:찾을|구할|얻을|건질|살|나올|불러올|가져올|보여\\s*(?:드릴|줄)|(?:검색|조회|발견|특정|취급|구매|구입|주문|판매)할)\\s*수\\s*${soft}없`,
+      '못\\s*(?:찾|구하|구했|구해|얻|건지|건졌)', '안\\s*(?:보이|보여|보였|보입|나오|나와|나왔|나옵|잡히|잡혀|잡혔|뜨|떠|떴|뜹|걸리|걸려|걸렸|팔|올라)', `(?:찾|구하|보여\\s*드리|(?:검색|특정)하)기${soft}${hard}`,
+      `(?:찾|구하|불러오|가져오)는\\s*데(?:는|에)?\\s*실패|(?:검색|조회)(?:에|을|를)?\\s*실패`, '목록\\s*밖|빠져\\s*있|비어\\s*있|비었|누락|미등록'],
+    know: [`(?:${know})지${soft}(?:못|않|안)`, `(?:알|볼|(?:확인|파악|안내|답|제공)할|(?:말씀|알려|안내|답변?)\\s*드릴)\\s*수\\s*${soft}없`, '못\\s*(?:보|봤|본)', `${noun}(?:이|가|은|는|도)?\\s*(?:잘\\s*)?안\\s*(?:돼|되|됐|됩|된)`,
+      `(?:알|보|(?:확인|파악|안내|답)하|(?:말씀|알려|안내|답변?)\\s*드리)기(?:에는|엔|란)?${soft}${hard}`, `${noun}(?:이|가|은|는|도)?\\s*${hard}`, '모르|몰라|모릅|미확인'],
+    // 재고는 알 수 없다 — 파는 곳이 있어서 찾은 상품이다.
+    gone: ['(?:품절|단종|매진|절판|판매\\s*(?:가|이|를)?\\s*(?:종료|중단|중지))(?:이(?:에요|라|네|고|며|었|지만|어서)|입니다|예요|되었|됐|되어|돼|라서|(?:된|인|\\s)\\s*(?:상태|것|거|걸|듯|모양|(?:상품|제품|모델)(?:이|입|예)))|재고(?:가|는|도)?\\s*(?:없|떨어|소진)'],
+    short: ['부족|모자라|모자란|불충분|미흡|충분(?:하지|치)(?:는|도)?\\s*(?:못|않)'],
+    other: ['아니(?:에요|예요|네요|고|며|라(?!면|도)|지만|므로|어서|었)|아닙니다|아닌\\s*(?:것|거|듯|걸)', '다른\\s*(?:상품|제품|모델|물건|기종)(?:이|입|예|(?:으로|로)\\s*(?:보|추정|판단)|같|인\\s*(?:것|거|듯))', '다르(?:네|고|며|지만|므로)|다릅니다|달라(?:요|서)|달랐',
+      '(?:일치하|동일하|해당하|같|맞)지(?:는|도)?\\s*않'],
+    none: ['없(?!이|애)']
+  };
+  return new RegExp(Object.entries(kinds).map(([k, list]) => `(?<${k}>${list.join('|')})`).join('|'), 'g');
+})();
+/** «찾지 못하면 · 못 찾을 수도 있어요 · 확인되지 않은 상품은» — 없다고 한 말이 아니다. «없는 것 같아요 · 목록에 없는 상품이에요» 는 없다는 말이다. */
+const NOT_SAID = /^[가-힣]{0,3}(?:면|때|경우|더라도|도록)|^[가-힣]{0,2}\s*수\s*(?:도\s*)?있|^(?:은|는|던|한|했던|을)\s+(?!(?:상품|제품|모델|것|거)(?:이|입|예|에|같|\s*같|으로)|걸로|듯|모양|상태|셈)/;
+/** 상품 · 판매처를 가리킬 뿐, 어떤 상품인지는 말하지 않는 낱말. */
+const THING_WORD = /^(?:(?:상품|제품|모델|물건|매물|기종|품목|아이템|기기|결과|정보|내용|판매처|판매자|구매처|후보|본품|본체|단품)들?|자체|곳)$/;
+/** «상품 목록이 없어요 · 목록이 비어 있어요» 는 상품이 없다는 말이고, «목록에서» 는 찾아본 자리다. */
+const LIST_WORD = /^(?:목록|리스트|후보군)$/;
+const IT_WORD = /^(?:것|건|게|걸|거)$/;
+const PRICE_WORD = /^(?:가격|값|판매가|금액|얼마(?:인지)?|시세)$/;
+const RECORD_WORD = /^(?:기록|이력|데이터|자료|추이|흐름|판정)$/;
+/** 가격 기록을 꾸미는 말. «작년 기록» · «한 달 기록» 은 정말 없을 수 있다. */
+const RECORD_KIND = /^(?:과거|지난|이전|최근|모인|모은|모아|쌓인|쌓아|둔|충분한|충분히|변동)$/;
+/** 물어본 것을 가리키는 말 — «요청하신 상품이 아니에요». «완벽한 상품은 아니에요» 와 다르다. */
+const ASKED_WORD = /^(?:(?:요청|말씀|질문|문의|언급|부탁|지정|입력|제시|희망)(?:하|한|된|되|해|주)[가-힣]{0,4}|찾(?:으|는|던)[가-힣]{0,4}|원(?:하|한|했)[가-힣]{0,3}|물(?:어보|으)신|물어본|(?:똑)?같은|동일한|그|해당|이)$/;
+/** 뜻을 좁히지 않는 말. 줄기가 같으면 어미는 가리지 않는다. */
+const PLAIN_WORD = new RegExp('^(?:(?:검색|확인|조회|제공|등록|보유|준비|수집|추천|안내|소개|판매|구매|구입|기록|저장|해당|일치|부합|만족|충족|비교)(?:하|한|할|해|했|되|된|될|돼|됐|드|주|중)?[가-힣]{0,4}|(?:죄송|미안|아쉽|안타깝|유감|정확|똑같|마땅|알맞|적당|적절|들어맞|맞)[가-힣]{0,5}'
+  + '|(?:찾아|찾을|보시|보신|보이|보여|보니|봐도|봤|볼|살펴|둘러|뒤져|훑어|적어|적으|적힌|나온|나와|올라|들어온|가지고|가진|갖고|주신|계신|드릴|드리|파는|팔고|파시|권할|권해|만한|쓸만|볼만)[가-힣]{0,4}|완전히|완벽(?:히|하게)|다루는|팔리[가-힣]{0,3}|있는|있던|하는|되는|된|될|대신|대상(?:이|으로)?|살|사(?:도|면|기(?:에|엔)?)|사는|수|저|제|저희|우리|이것|이거|이건|그것|그건|이런|그런|어떤|아무리?'
+  + '|지금|현재|오늘|이번|실시간|전체|최신|자체|내부|외부|서사|seosa|고객님?|손님|사용자|아직|당장|여기|(?:지금|현재|여태)까지|목록상|시중|특정|가능한|구체적(?:인|으로)|일반적(?:인|으로)|온라인|쿠팡|중|중인|가운데|안|안에|속|내|쪽|하나|전혀|도저히|거의|잘|별로|따로|별도로|도무지|아예|딱히|실제로|직접|제대로|바로|딱|꼭|여전히|이미|방금|다시|모두|모든|전부|관련(?:된|한)?|대한|대해|관한|관해|음|아|네|글쎄요?|일단|우선|먼저|사실|다만|하지만|그런데|그리고|그래서|또|또한|혹시|아무래도|참고로)$');
+/** 비추어 보는 자리 — «조건에 맞는» · «그 이름으로 나온». «사양을 확인할 수 없어요» 는 사양을 모른다는 말이라 다르다. */
+const FRAME_WORD = /^(?:사양|스펙|규격|조건들?|기준|이름|모델명|상품명|제품명|카탈로그|화면|시점|상황|상태)$/;
+/** 앞 절을 닫는 말 («다른 상품만 있고 ○○는 없어요» · «열심히 뒤져 봤더니 없어요»). 앞 절의 낱말은 이 말을 좁히지 않는다. */
+const JOINS = /^(?:있|없|나오|보이|되|하|이)고$|(?:지만|는데|은데|으나|으며|하며|면서|보니|봐도|해도|더니|다가|려고|아서|어서|해서|필요해)$/;
+/** «모델이 맞는지» · «방수가 되는지» — 무엇을 모르는지 말한 것이라, 바로 뒤에 모른다고 해도 상품이 없다는 말은 아니다. */
+const WHETHER = /[는은인을울될할일]지(?:는|도|를|가)?$/;
+const OPTION_WORD = /^(?:색상?|컬러|용량|개수|옵션|사이즈|크기|버전)$/;
+const BUDGET_WORD = /^(?:예산|가격대|금액대|이하|이내|미만|안쪽|정도|사이|원|원대|만원대?)$|^\d[\d,.]*(?:만|천)?원?(?:대|이하|이내|미만|안|선|쯤|정도)?$/;
+/** 상품의 조건이 아니라 사는 일에 대한 말. */
+const BUYING_WORD = /^(?:결제|구매|구입|주문|판매|재고|옵션|단일|조회|실시간|현재|정확|확인|비교|링크|사이트|쇼핑몰|쿠팡|네이버|온라인|시세|할인|세일|특가|핫딜|최저가)/;
+/** «방수 되는» · «가벼운» · «아이용» — 상품 이름만으로는 맞는지 모르는 조건. */
+const CONDITION = /(?:되는|있는|없는|가능한|달린|들어간|포함된?|지원(?:하|되)는|(?<![0-9가-힣])[가-힣]{1,6}용)(?=\s|$)|(?<![가-힣])(?!(?:괜찮|좋|싼|저렴|착|적당|무난|쓸만|만|비슷|다른|같|이런|그런|어떤|새로|필요|급|간단|정확|확실|유명))[가-힣]{1,4}(?:운|한|은|큰|쁜|작은|얇은)(?=\s+\S)/;
+/** 그 낱말이 있는 자리를 가리키는 토씨 — «이 상품에는 없어요» 는 상품이 없다는 말이 아니다. */
+const PLACE = '에서는 에서도 에서만 에서 에선 에는 에도 에만 에 엔'.split(' ');
+const TAILS = PLACE.concat('에게 으로는 으로도 으로 으론 로는 로도 로서는 로선 로 이라는 이라고 라는 라고 은 는 이 가 을 를 도 만 의 과는 와는 과 와 하고는 하고 이랑은 이랑 랑은 랑 이나'.split(' '));
+/** 낱말과, 거기서 토씨를 뗀 꼴들. «프로는» 은 «프로» 일 수도 «프» 일 수도 있어 다 본다. */
+const stems = word => { const w = flat(word); return [w, ...TAILS.filter(t => w.length > t.length && w.endsWith(t)).map(t => w.slice(0, -t.length))]; };
+
+/** «없다 · 아니다» 라고 말한 자리마다 {before 그 앞의 말, how 어떻게 부정했나, names 그 문장에 나온 상품}. */
+function denials(text) {
+  const out = [];
+  for (const sentence of nfkc(text).split(/(?<=[.!?。])\s+|\n+/)) {
+    if (/[?？]\s*$/.test(sentence)) continue;
+    const names = (sentence.match(/「[^」]*」/g) || []).map(x => flat(x).replace(/[「」]/g, ''));
+    // 상품 이름은 덜어 낸다 — 이름 속의 «없는» · «아닌» 은 하는 말이 아니다. «없는 건 아니에요» 는 있다는 말이다.
+    const clauses = sentence.replace(/「[^」]*」/g, ' ').replace(/(?:없|않|못하?)(?:는|은|한)\s*(?:건|것은|것이|게)\s*아니[가-힣]*/g, ' ')
+      .split(/(?<=[요다고며만데서면니까])\s*,\s*|(?<=지만|는데|으나|니까|므로|어서|아서|해서|하고|이고|면)\s+/);
+    clauses.forEach((clause, i) => {
+      if (i > 0 && /면$/.test(clauses[i - 1])) return;
+      // «맞는 상품이 없어 추천할 제품을 찾지 못했어요» 처럼 한 마디에 두 번 말하기도 한다.
+      let from = 0;
+      for (const hit of clause.matchAll(DENIES)) {
+        const end = hit.index + hit[0].length;
+        const before = clause.slice(from, hit.index);
+        if (!NOT_SAID.test(clause.slice(end))) out.push({ before: from ? before.replace(/^[가-힣]+/, '') : before, how: Object.keys(hit.groups).find(k => hit.groups[k]), verb: hit[0], names });
+        from = end;
+      }
+    });
+  }
+  return out;
+}
+
+const isBrand = w => { try { return !!require('./_aiidentity').namesBrand(w); } catch (_) { return false; } };
+const restOf = M => String((M && M.want && M.want.rest) || '').split(/\s+/).filter(Boolean);
+/** 그 낱말이 상품이나 회사의 이름인가. title = 띄어쓰기를 뺀 상품 이름 */
+function namer(M, title) {
+  const label = M ? [M.label, M.size && M.size.label, M.count, M.colour, ...restOf(M).filter(isBrand)].filter(Boolean).flatMap(x => [x, C.plain(x)]).join(' ').split(/\s+/).map(flat) : [];
+  return w => (w.length > 1 && title.includes(w)) || label.includes(w);
+}
+/**
+ * 질문에 상품 이름만으로는 맞는지 모르는 조건이 있나 («방수 되는 ○○»). 있으면 «조건에 맞는 상품이 없다» 는 말이 맞을 수 있다.
+ * «브라운» 의 «운» 은 꾸미는 말이 아니라서, 상품과 회사 이름은 빼고 본다.
+ */
+function demands(M, itemTitle, question) {
+  const title = flat(C.plain(itemTitle)) + flat(itemTitle), mine = namer(M, title);
+  return (M && !M.want && !M.model ? M.label.split(/\s+/) : restOf(M)).some(word => word && !stems(word).some(w => title.includes(w) || BUYING_WORD.test(w) || isBrand(w)))
+    || CONDITION.test(nfkc(question).split(/\s+/).map(w => (isBrand(w) || mine(flat(w)) ? '·' : w)).join(' '));
+}
+
+/**
+ * 맞는 상품을 두고 «찾지 못했다 · 그 상품이 아니다» 라고 하거나, 아는 가격과 기록을 모른다고 한 글인가.
+ * 상품 이름과 흔한 말을 덜어 내고 남는 낱말이 있으면(«방수 되는 상품은 못 찾았어요» · «다른 색은 없어요») 참말일 수 있어 건드리지 않는다.
+ *
+ * @param {string} text
+ * @param {{M?:object|null, title:string, name?:string, question?:string, price?:number, recorded?:boolean, fits?:boolean, compared?:boolean}} o
+ *   M = 물어본 것(matcher), title = 답으로 보여 줄 상품, name = 답에서 부르는 이름, recorded = 판정할 만큼 기록이 있나, fits = 말한 예산 안인가
+ * @returns {'thing'|'price'|'record'|''}
+ */
+function denied(text, o) {
+  const said = denials(text);
+  if (!said.length) return '';
+  const M = o.M || null, r = M ? M.of(o.title) : null;
+  // 회사나 제품 이름이 적혀 있지 않으면 정말 다른 상품일 수 있다 («다이슨 에어랩» 에 다이슨 청소기).
+  if (r && (r.rank > 1 || ['line?', 'model?', 'maker?', 'kind?', 'chip?'].some(k => r.has(k)))) return '';
+
+  const blank = M ? unwritten(M, r).map(x => flat(x[1])).filter(Boolean) : [];
+  const title = flat(C.plain(o.title)) + flat(o.title);
+  const mine = namer(M, title);
+  const asked = M ? flat(M.label) : '';
+  const conditioned = demands(M, o.title, o.question);
+
+  /** 그 말의 낱말들이 무엇을 가리키나. 뜻을 모르는 낱말이 하나라도 있으면 null. */
+  const read = before => {
+    const kinds = [];
+    let prev = [];
+    const words = C.plain(before).replace(/[^가-힣A-Za-z0-9.,+/-]+|[.,]+(?=\s|$)/g, ' ').trim().split(/\s+/).filter(Boolean);
+    const from = words.reduce((at, w, i) => (JOINS.test(w) ? i + 1 : at), 0);
+    for (const [i, word] of words.entries()) {
+      if (i < from || TAILS.includes(word)) continue;
+      const forms = stems(word), is = re => forms.some(w => re.test(w)), at = kinds[kinds.length - 1], place = PLACE.some(t => word.length > t.length && word.endsWith(t));
+      if (is(PRICE_WORD)) { if (place && !is(/^얼마$/)) return null; kinds.push('price'); }
+      else if (WHETHER.test(word)) { if (i === words.length - 1 && !words.some(w => /^얼마/.test(w))) return null; }
+      else if (is(RECORD_WORD)) { if (!place) kinds.push('record'); }
+      else if (is(THING_WORD) || is(LIST_WORD)) { if (!place) kinds.push('thing'); }
+      else if (is(IT_WORD)) kinds.push('it');
+      else if (is(ASKED_WORD)) kinds.push('asks');
+      else if ((o.compared && is(/^(?:두|둘|양쪽|한쪽|다|비교|비교할|견줄)$/)) || (o.fits && is(BUDGET_WORD))) continue;
+      else if (forms.some(w => (w.length > 1 || /\d/.test(w)) && blank.some(b => b.includes(w)))) kinds.push('blank');
+      // «블랙 색상» · «256GB 옵션» 은 그 값이 상품 이름에 있을 때만 그 상품을 가리킨다.
+      else if (is(OPTION_WORD) && at === 'blank') kinds.push('option');
+      else if (is(OPTION_WORD) && at === 'name' && prev.some(w => C.coloursOf(w).size || /\d/.test(w))) kinds.push('thing');
+      else if (is(FRAME_WORD)) { if (/(?:은|는|이|가|을|를|도)$/.test(word) && !/(?:에는|에도|으로는|로는|과는|와는)$/.test(word)) return null; }
+      else if (is(RECORD_KIND)) kinds.push('kind');
+      else if (is(PLAIN_WORD)) continue;
+      else if (forms.some(mine)) { if (!place) kinds.push('name'); }
+      else return null;
+      prev = forms;
+    }
+    return kinds;
+  };
+
+  for (const { before, how, verb, names } of said) {
+    // 그 문장이 다른 상품을 두고 한 말이면 맞는 말일 수 있다.
+    const ours = names.filter(n => n === flat(o.name) || !!asked && [n, flat(C.plain(n))].some(x => asked.includes(x) || x.includes(asked)) || (!o.name && title.includes(n)));
+    if (names.length > ours.length) continue;
+    const kinds = read(before);
+    if (!kinds) continue;
+    const has = k => kinds.includes(k), named = ours.length > 0 || has('name') || has('blank'), thing = has('thing') || has('it');
+    if (how === 'other') {
+      if (M && !o.compared && names.length < 2 && !has('price') && !has('record') && !has('kind') && !(conditioned && /조건|사양|스펙|기준/.test(before))
+        && (has('name') || has('blank') || (thing && has('asks')) || (/^다른/.test(verb) && named))) return 'thing';
+    } else if (has('record') || (how === 'short' && has('price'))) {
+      if (o.recorded) return 'record';
+    } else if (has('price')) {
+      // «가격 정보가 없어요» 도 가격 이야기다. «이 가격에 이런 상품은 없어요» 는 아니다.
+      const after = kinds.slice(kinds.indexOf('price') + 1).filter(k => k !== 'price');
+      if (Number(o.price) > 0 && after.length < 2 && after.every(k => k === 'thing')) return 'price';
+    } else if (how !== 'short' && !/^(?:모르|몰라|모릅)/.test(verb) && !has('kind') && (named || thing || how === 'find' || how === 'gone')
+      // «화이트 색상은 확인하지 못했어요» 는 맞는 말이다 — 상품 이름에 색이 없다. «화이트 제품은 없어요» 는 아니다: 적혀 있지 않을 뿐이다.
+      && !has('option') && !(has('blank') && how === 'know') && (named || !conditioned)) return 'thing';
+  }
+  return '';
+}
+
 /* ── 모델 문장에서 근거 없는 말 ────────────────────────────────── */
 
 /** 확인하라거나, 모른다거나, 고르는 법을 말하는 문장. */
@@ -418,6 +596,8 @@ function unfounded(s, about, M) {
   if (claims(POPULAR, said)) return 'UNVERIFIED_POPULAR';
   if (HEALS.test(said) && !softened) return 'UNVERIFIED_EFFECT';
   if (!about) return '';
+  // «지금 가격은 확인하지 못했어요» · «가격 기록이 없어요» — 바로 위에서 그 값과 판정을 말했다.
+  if (/^(?:price|record)$/.test(denied(s, { M, title: about.title, name: about.name, price: about.price, recorded: !!(about.timing && about.timing.call !== 'unknown') }))) return 'FALSE_UNKNOWN';
   if (claims(STEADY, said) && !(about.timing && about.timing.call === 'flat')) return 'UNVERIFIED_STEADY';
   if (softened) return '';
   if (claims(ON_SALE, said) && !/라고|라지만|라는|다는/.test(said) && !(about.timing && about.timing.call === 'low')) return 'UNVERIFIED_SALE';
@@ -438,6 +618,6 @@ const asksPopular = q => /(?:많이|잘|제일)\s*(?:팔리|팔린|나가)|판�
 const repeatsUnranked = s => /판매(?:량|\s*순위)|인기|많이\s*팔|잘\s*팔/.test(s) && NEGATES.test(s);
 
 module.exports = {
-  matcher, unrelated, sift, asksUsed, usedMark, isPart, notice, unclear, differs, tells, lacking, unfounded, asksPopular, repeatsUnranked, be,
+  matcher, unrelated, sift, asksUsed, usedMark, isPart, notice, unclear, differs, tells, lacking, denied, demands, unfounded, asksPopular, repeatsUnranked, be,
   _internal: { isContract, isSpare, onlyFor, RANGE }
 };
