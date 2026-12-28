@@ -306,16 +306,15 @@ function makeDeps(o = {}) {
     const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":1000,"minPrice":null}' },
       answer: { ok: true, finish: 'stop', text: '{"text":"예산 안에는 없어요. 가장 싼 건 「QCY T13 무선 이어폰」 19,900원이에요. 예산을 늘려도 될까요?","picks":["P1"]}' } });
     const r = await Lite.answer({ question: '1000원짜리 무선 이어폰' }, d);
-    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
-    check(/<예산밖>/.test(prompt) && /"price":19900/.test(prompt) && !/289000/.test(prompt), 'AI 에게 예산 밖 최저가 하나만 참고로 준다');
-    check(/19,900원/.test(r.text) && !r.lite.gate.includes('UNVERIFIED_PRICE'), '예산 밖 최저가는 말해도 된다', r.text);
+    check(d.calls.chat.length === 1, '예산 안에 상품이 없으면 AI 를 부르지 않고 코드가 답한다');
+    check(/^\*\*예산 안에서는 상품을 찾지 못했어요/.test(r.text) && /예산 밖에서 가장 가까운 건 「QCY T13 무선 이어폰」 19,900원이에요/.test(r.text), '예산에서 가장 가까운 상품 하나를 말로만 알려 준다', r.text);
     check(r.items.length === 0 && r.lite.outsideBudget, '예산 밖 상품은 카드로 안 나간다');
   }
   {
-    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":1000,"minPrice":null}' },
-      answer: { ok: false } });
-    const r = await Lite.answer({ question: '1000원짜리 무선 이어폰' }, d);
-    check(/예산 밖에서 가장 가까운 건 「QCY T13 무선 이어폰」 19,900원/.test(r.text), 'AI 실패해도 예산 밖 최저가를 안내', r.text);
+    // «40만원대» 에는 319,000원짜리가 가깝다 — 가장 싼 19,900원이 아니다.
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":499999,"minPrice":400000}' } });
+    const r = await Lite.answer({ question: '40만원대 무선 이어폰' }, d);
+    check(/예산 밖에서 가장 가까운 건 「애플 에어팟 프로 2」 319,000원이에요/.test(r.text) && !/19,900/.test(r.text), '예산에서 가장 가까운 것은 가장 싼 것이 아니다', r.text);
   }
   {
     const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":400000,"minPrice":null}' } });

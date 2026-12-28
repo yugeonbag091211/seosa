@@ -142,11 +142,12 @@ function unseen(name, hist, today) {
   return `**아직 판단하기 어려워요.**\n${name ? quoted(name) + '의' : '이 상품의'} 지금 가격을 확인하지 못했어요.${last}`;
 }
 
-/** 기다리라고 한 상품 옆에, 지금 사도 되는 다른 추천이 있으면 한 줄. */
+/** 기다리라고 했거나 애매하다고 한 상품 옆에, 지금 사도 되는 다른 추천이 있으면 한 줄. */
 function instead(first, others) {
-  if (!first || !first.timing || first.timing.call !== 'wait') return '';
+  const call = first && first.timing ? first.timing.call : '';
+  if (call !== 'wait' && call !== 'unsure') return '';
   const alt = (others || []).find(o => o && good(o.timing));
-  return alt ? `기다리기 어려우면 ${quoted(alt.name)} ${alt.priceText}도 있어요. ${alt.timing.head}.` : '';
+  return alt ? `${call === 'wait' ? '기다리기 어려우면' : '바로 사실 거면'} ${quoted(alt.name)} ${alt.priceText}도 있어요. ${alt.timing.head}.` : '';
 }
 
 /** 비교 질문 — 함께 고른 상품마다 한 줄. */
@@ -229,7 +230,8 @@ function unlisted(s, known) {
  * @param {Array} lines   모델에게 준 상품들 (name · price · history · timing)
  * @param {object|null} first  결론에 쓴 상품. 없으면 살 때 이야기는 건드리지 않는다
  * @param {string} question
- * @param {{specs?:(sentence:string, items:Array)=>string[]}} o  specs = 상품명에서 되짚어지지 않는 수치를 돌려주는 함수 (api/ai.js unverifiedSpecs)
+ * @param {{specs?:(sentence:string, items:Array)=>string[], unfounded?:(sentence:string, about:object|null)=>string}} o
+ *   specs = 상품명에서 되짚어지지 않는 수치를 돌려주는 함수 (api/ai.js unverifiedSpecs), unfounded = 근거 없는 말이면 그 까닭 (_ai-check)
  * @returns {{text:string, dropped:string[]}}
  */
 function check(text, lines, first, question, o) {
@@ -250,6 +252,10 @@ function check(text, lines, first, question, o) {
     if (!named.length && wrongColour(s, list)) return fail('PRICE_OWNER');
     const about = named.length === 1 ? named[0] : !named.length ? first || (list.length === 1 ? list[0] : null) : null;
     if (about && about.title && wrongSpec(s, about.title)) return fail('UNVERIFIED_SPEC');
+    // 같은 이름으로 여러 곳에서 팔면, 그 어느 것에도 맞지 않는 말만 뺀다.
+    const guesses = o && o.unfounded ? (named.length > 1 ? named : [about]).map(x => o.unfounded(s, x)) : [];
+    const guess = guesses.every(Boolean) ? guesses[0] || '' : '';
+    if (guess) return fail(guess);
     // «배터리는 최대 72시간» · «무게 0.83kg» — 상품명에 없는 수치. 널리 알려진 사실은 «일반적으로» 라고 밝히게 했다.
     if (o && o.specs && list.length && !GENERAL.test(s)) {
       const asked = flat(question);
@@ -286,7 +292,9 @@ function check(text, lines, first, question, o) {
     }
     return true;
   };
-  const out = sentences(text).map(l => l.filter(keep).join(' ')).join('\n')
+  // «한국인의 라면! 맛있게 매운» 처럼 이름 속에 든 느낌표에서는 문장을 끊지 않는다.
+  const whole = list.map(o => String(o.name || '')).filter(n => /[.!?。]\s/.test(n)).reduce((t, n) => t.split(n).join(n.replace(/([.!?。])\s+/g, '$1\u0001')), String(text || ''));
+  const out = sentences(whole).map(l => l.map(s => s.replace(/\u0001/g, ' ')).filter(keep).join(' ')).join('\n')
     // 우리가 아는 것은 SEOSA 가 모은 기록뿐이다. «역대» 는 그보다 넓은 말이다.
     .replace(/(?:역대|사상)\s*최저가?/g, '기록 중 최저가')
     .replace(/^\s*[-*•]\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();

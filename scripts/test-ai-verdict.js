@@ -91,7 +91,8 @@ const first = text => String(text).split('\n')[0];
   {
     const r = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { picks: ['P2'] } }));
     check(/추천해요\. 지금 사도 좋아요\.\*\*$/.test(first(r.text)) && /평소 119,000원이던 상품/.test(r.text) && !r.alert, '싼 때면 사도 된다고 말하고 알림은 권하지 않는다', r.text);
-    const u = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { picks: ['P6'] } }));
+    // 중고 에어팟은 모델에게 보이지 않으므로 브리츠가 P5 다.
+    const u = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { picks: ['P5'] } }));
     check(first(u.text) === '**「브리츠 어쿠스틱 무선 이어폰」 추천해요.**' && !/사도 좋아요|기다리세요/.test(u.text), '기록이 없으면 살 때를 지어내지 않는다', u.text);
   }
   {
@@ -365,12 +366,14 @@ const first = text => String(text).split('\n')[0];
     check(d.calls.search[0] === '삼성 노트북', '«삼성으로» 는 삼성 노트북을 찾는 말이다', d.calls.search);
     const P2 = row('421', 'Apple 에어팟 프로 2세대 USB-C', 289000, 'flat'), P3 = row('422', 'Apple 에어팟 프로 3 무선 이어폰', 359000, 'flat'), USED3 = row('423', 'Apple 에어팟 프로 3 케이스', 9000, 'flat');
     const ask = (question, answer, extra) => Lite.answer({ question }, deps({ rows: [P2, P3, USED3], answer, ...extra }));
-    // 물어본 상품이 목록 맨 앞에 온다 — P1 이 에어팟 프로 3, P2 가 프로 2.
-    r = await ask('에어팟 프로 3 얼마야?', { text: '「Apple 에어팟 프로 2세대 USB-C」이 289,000원으로 더 싸요.', picks: ['P2'] });
-    check(r.items[0].productId === '422' && /에어팟 프로 3/.test(first(r.text)) && !/프로 2/.test(r.text) && r.lite.gate.includes('WRONG_MODEL'), '다른 모델을 골랐으면 물어본 모델로 바로잡는다', r.text);
+    // 물어본 상품만 모델에게 보인다 — 프로 2 와 케이스는 목록에 없으니 고를 수도 없다.
+    d = deps({ rows: [P2, P3, USED3], answer: { text: '「Apple 에어팟 프로 2세대 USB-C」이 289,000원으로 더 싸요.', picks: ['P2'] } });
+    r = await Lite.answer({ question: '에어팟 프로 3 얼마야?' }, d);
+    check(r.items.length === 1 && r.items[0].productId === '422' && /에어팟 프로 3/.test(first(r.text)) && !/프로 2/.test(r.text) && !/2세대|케이스/.test(promptOf(d).split('</상품>')[0]), '다른 모델을 골랐으면 물어본 모델로 바로잡는다', r.text);
     r = await ask('에어팟 프로 3 대신 살 만한 거 추천해줘', { text: '프로 2도 좋아요.', picks: ['P1'] });
     check(r.items[0].productId === '421', '대신할 것을 찾는 말에는 끼어들지 않는다', r.items.map(c => c.title));
-    r = await ask('에어팟 프로 3랑 프로 2 중에 뭐가 나아?', { text: '프로 2가 값이 더 싸요.', picks: ['P1', 'P2'] });
+    // 견주는 상품은 물어본 순서대로 놓인다 — P1 이 프로 3, P2 가 프로 2.
+    r = await ask('에어팟 프로 3랑 프로 2 중에 뭐가 나아?', { text: '프로 2가 값이 더 싸요.', picks: ['P2', 'P1'] });
     check(r.items[0].productId === '421', '비교에도 끼어들지 않는다', r.items.map(c => c.title));
     r = await ask('에어팟 프로 3 얼마야?', { text: '에어팟 프로 3는 359,000원이에요.', picks: [] });
     check(r.items.length === 1 && r.items[0].productId === '422', '카드 번호를 빠뜨려도, 말한 값이 가리키는 상품이 하나면 카드를 붙인다', r.items.map(c => c.title));
@@ -411,12 +414,14 @@ const first = text => String(text).split('\n')[0];
     r = await shop('다이슨 에어랩 얼마야?', { text: '다이슨 에어랩은 찾지 못했어요. 청소기만 나왔어요.', picks: [] }, [IP('463', '다이슨 V15 디텍트 무선청소기', 990000)]);
     check(/에어랩은 찾지 못했어요/.test(r.text) && !r.items.length, '같은 브랜드의 다른 상품 값으로 답하지 않는다', r.text);
     r = await shop('아이폰16 프로 얼마야?', { text: '아이폰16 프로는 찾지 못했어요. 프로 맥스만 있어요.', picks: [] }, [IP('464', 'Apple 아이폰16 프로 맥스 256GB 자급제', 1900000)]);
-    check(/프로는 찾지 못했어요/.test(r.text) && !r.items.length, '프로를 물었는데 프로 맥스 값으로 답하지 않는다', r.text);
+    check(first(r.text) === '**「아이폰16 프로」 상품은 찾지 못했어요.**' && /대신 이런 상품이 있어요\.\n· Apple 아이폰16 프로 맥스/.test(r.text) && !r.topRecommendation, '프로를 물었는데 프로 맥스 값으로 답하지 않는다', r.text);
     const S25 = [IP('465', '삼성 갤럭시 S25 울트라 256GB', 1690000), IP('466', '삼성 갤럭시 S25 256GB 자급제', 1150000)];
     r = await shop('갤럭시 S25 얼마야?', { text: '1,690,000원이에요.', picks: ['P2'] }, S25);
     check(r.items[0].productId === '466' && !/1,690,000/.test(r.text), 'S25 값을 물었는데 S25 울트라 값을 답하면 S25 로 바로잡는다', r.text);
     r = await shop('갤럭시 S25 추천해줘', { text: '사진을 많이 찍으면 울트라가 좋아요.', picks: ['P2'] }, S25);
-    check(r.items[0].productId === '465', '추천에서 울트라를 권하는 것은 그대로 둔다', r.items.map(c => c.title));
+    check(r.items.length === 1 && r.items[0].productId === '466' && !/울트라/.test(r.text), 'S25 를 추천해 달라면 S25 만 보여 준다', [r.text, r.items.map(c => c.title)]);
+    r = await shop('갤럭시 S25 시리즈 추천해줘', { text: '사진을 많이 찍으면 울트라가 좋아요.', picks: ['P2'] }, S25);
+    check(r.items[0].productId === '465', '«S25 시리즈» 라고 하면 울트라도 권할 수 있다', r.items.map(c => c.title));
     [['갤럭시 S25', '삼성 갤럭시 S25+ 자급제', true], ['갤럭시 S25', '갤럭시 S25 256GB', false], ['아이폰16 프로', '아이폰16 프로 256GB', false], ['단백질 보충제', '프로틴 보충제', false], ['에어팟프로3', 'Apple 에어팟 프로 3세대', false], ['맥북에어 M4', 'Apple 맥북 에어 13 M4', false], ['아이폰16프로맥스', 'Apple 아이폰16 프로 맥스', false], ['아이폰16프로', 'Apple 아이폰16 프로 맥스', true], ['LG 그램16', 'LG전자 그램16 16Z90S 인텔 울트라7 32GB', false], ['LG 그램16', 'LG전자 그램16 인텔 코어 울트라 7', false], ['맥북 에어', '애플 맥북 에어 13', false]]
       .forEach(([q, title, extra]) => check(C.extraGrade(q, title) === extra, `묻지 않은 등급 — ${q} ↔ ${title}`));
     // 옵션만 바꿔 물은 말 — 앞에서 이야기한 상품의 그 옵션이다.
@@ -495,7 +500,7 @@ const first = text => String(text).split('\n')[0];
     check(first(r.text) === '**「갤럭시 S30 플러스」 상품은 찾지 못했어요.**' && /대신 이런 상품이 있어요/.test(r.text) && r.items.length === 1, '모델이 답하지 못해도 같다', r.text);
     r = await Lite.answer({ question: '소니 이어폰 추천해줘' }, deps({ rows: [PH, MP], plan: { query: '소니 이어폰', queries: ['소니 이어폰'] }, answer: { picks: ['P2'] } }));
     check(/^\*\*「소니 이어폰」 상품은 찾지 못했어요/.test(r.text) && r.items[0].productId === '502', '브랜드를 집어 물었는데 그 브랜드가 없어도 마찬가지', r.text);
-    r = await Lite.answer({ question: '10만원 이하 필립스 이어폰 추천해줘' }, deps({ rows: [MP, row('513', 'PHILIPS 필립스 헤드폰 이어폰 세트', 250000, 'flat')], plan: { query: '필립스 이어폰', queries: ['필립스 이어폰'], maxPrice: 100000 }, answer: { picks: ['P1'] } }));
+    r = await Lite.answer({ question: '10만원 이하 필립스 이어폰 추천해줘' }, deps({ rows: [MP, row('513', 'PHILIPS 필립스 무선 이어폰 TAT8508', 250000, 'flat')], plan: { query: '필립스 이어폰', queries: ['필립스 이어폰'], maxPrice: 100000 }, answer: { picks: ['P1'] } }));
     check(/^\*\*예산 안에는 「필립스 이어폰」 상품이 없어요/.test(r.text) && /250,000원/.test(r.text) && r.items.length === 1 && r.items[0].productId === '502', '예산 때문에 빠진 것이면 없다고 하지 않고 얼마인지 말한다', r.text);
     r = await Lite.answer({ question: '가벼운 이어폰 추천해줘' }, deps({ rows: [PH, MP], plan: { query: '가벼운 이어폰', queries: ['가벼운 이어폰'] }, answer: { picks: ['P1'] } }));
     check(!/찾지 못했어요/.test(r.text), '꾸밈말은 상품 이름으로 읽지 않는다', r.text);
