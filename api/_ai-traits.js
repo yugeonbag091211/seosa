@@ -69,7 +69,9 @@ const RIVALS = [
 const NOT_TRAIT = /^(?:호환|전용|정품|순정|국산|국내산?|세트|용|본체|액정|화면|휴대폰|핸드폰|스마트폰|폰|태블릿|노트북|보호|교체|교체용|리필|신형|최신|최신형|신상|새|거|것|제품|상품|기종|모델|시리즈|세대|사이즈|크기|컨트롤러|패드|정수|카메라|청소기|무선청소기|로봇청소기|사용|선물용|가정용|일반용|다용도|자동식)$/;
 const SUFFIX = /(?:용|형|식)$/;
 /** 누가 · 언제 쓸지 말한 것이라 상품 이름에 없는 것이 당연한 말. */
-const OCCASION = /^(?:입문|초보|자취|신혼|혼수|혼자|1인\s*가구|부모님?|어머니|아버지|엄마|아빠|효도|집들이|출퇴근|출근|통학|데일리|국민|대학생|직장인|신입생|친구|남친|여친|남편|아내|생일|명절|크리스마스)/;
+const OCCASION = /^(?:입문|초보|자취|신혼|혼수|혼자|1인\s*가구|시?부모님?|(?:시|친정)?(?:어머니|아버지)|어머님|아버님|엄마|아빠|할머니|할아버지|장인|장모|효도|집들이|출퇴근|출근|통학|데일리|국민|대학생|직장인|신입생|친구|남친|여친|(?:남자|여자)친구|남편|아내|와이프|동생|언니|누나|오빠|조카|선생님|상사|동료|생일|환갑|칠순|팔순|돌잔치|결혼|기념일|졸업|입학|취업|승진|퇴직|개업|출산|명절|추석|설날|어버이날|스승의날|발렌타인|화이트데이|크리스마스)/;
+/** 선물할 사람이나 때를 말하는 말 («회사 동료 답례 선물»). 선물이 아니면 «어린이 헤드폰» 처럼 상품의 조건이다. */
+const GIVEN_TO = /^(?:회사|직장|거래처|퇴사|이직|이사|신혼부부|부부|커플|남자|여자|남성|여성|아들|딸|아이|아기|어린이|초등학생|중학생|고등학생|[1-8]0대|형|누나|새해|신년|감사|답례)$/;
 /** 느낌을 말하거나(«가벼운») 말끝이 남은 것(«사지»)은 판매 글에서 찾을 말이 아니다. */
 const FEELING = /(?:[한운은는쁜른던된할될인큰작싼]|스러운|있는|없는)$|^(?:사지|살까|사면|사려|사서|사도|사고|골라|찾아|보여|추천|인기|가성비|선물|요즘|최고|고급)/;
 
@@ -84,30 +86,36 @@ const FEELING = /(?:[한운은는쁜른던된할될인큰작싼]|스러운|있�
 function traitsOf(text, titles, o) {
   const s = nfkc(text).trim(), skip = (o && o.skip) || (() => false), kind = (o && o.kind) || (() => false), out = [];
   const words = s.split(/\s+/).filter(Boolean);
-  const push = (word, has) => {
+  // «부모님 선물» 에 부모님이라고, «남자친구 선물» 에 남자라고 안 적힌 것은 흠이 아니다. 여성용이라고 적힌 것만 가린다.
+  const gift = !words.some(kind) && words.some(w => /^선물|선물$/.test(w)), given = w => OCCASION.test(w) || (gift && GIVEN_TO.test(w));
+  const push = (word, has, loose) => {
     if (out.some(x => x.word === word)) return;
     const group = RIVALS.find(list => list.some(([, re]) => re.test(word)));
     const others = group ? group.filter(([, re]) => !re.test(word)) : [];
-    out.push({ word, in: t => has(nfkc(t)), rival: t => { const x = nfkc(t); return has(x) ? '' : (others.find(([, re]) => re.test(x)) || [''])[0]; } });
+    const rival = t => { const x = nfkc(t); return has(x) ? '' : (others.find(([, re]) => re.test(x)) || [''])[0]; };
+    out.push({ word, in: t => has(nfkc(t)) || (!!loose && !rival(t)), rival });
   };
   for (const { asks, has } of o && o.spare ? SPARE : MAIN) {
     const m = asks.exec(s);
     // «네스프레소 캡슐» 의 캡슐처럼 맨 뒤에 온 말은 꾸미는 말이 아니라 찾는 물건이다. «반지갑» 은 지갑의 종류다.
     if (!m || (!(o && o.spare) && m.index + m[0].length === s.length && !/지갑$/.test(m[0])) ) continue;
     if ((/^(?:미니|소형)$/.test(m[0]) ? !(o && o.small) : skip(m[0])) || words.some(w => w.includes(m[0]) && w !== m[0] && skip(w))) continue;
-    push(m[0], t => has.test(t));
+    push(m[0], t => has.test(t), words.some(w => w.includes(m[0]) && given(w)));
   }
   // 맨 뒤에 온 말은 찾는 물건이다. 그 뒤의 개수·색은 세지 않는다 («크리넥스 휴지 30롤» 의 휴지).
-  const nouns = words.some(kind) ? words : words.filter(w => !/\d/.test(w) && !skip(w) && ![NOT_TRAIT, OCCASION, FEELING].some(re => re.test(w))), noun = nouns[nouns.length - 1];
+  const nouns = words.some(kind) ? words : words.filter(w => !/\d/.test(w) && !skip(w) && ![NOT_TRAIT, OCCASION, FEELING].some(re => re.test(w)));
+  // 질문의 차례로는 물건이 앞에 올 수 있다(«사료 … 말티즈인데 눈물이 많아»). 검색어는 물건 이름으로 끝나므로 그쪽을 믿는다.
+  const q = flat(o && o.searched), at = w => q.lastIndexOf(flat(w));
+  const noun = q && nouns.some(w => at(w) >= 0) ? nouns.reduce((a, b) => (at(b) > at(a) ? b : a)) : nouns[nouns.length - 1];
   // 표에 없는 말은 판매 글에 적는 말일 때만 본다. 본품은 절반 넘게 적은 말이면 종류의 이름이라 («블루투스 스피커») 안 적었다고 알리지 않는다.
   for (const w of words) {
-    if (w.length < 2 || /\d/.test(w) || NOT_TRAIT.test(w) || skip(w) || (kind(w) && !/용$/.test(w)) || out.some(x => w.includes(x.word)) || (!(o && o.spare) && (FEELING.test(w) || w === noun))) continue;
+    if (w.length < 2 || /\d/.test(w) || NOT_TRAIT.test(w) || given(w) || skip(w) || (kind(w) && !/용$/.test(w)) || out.some(x => w.includes(x.word)) || (!(o && o.spare) && (FEELING.test(w) || w === noun))) continue;
     const stem = flat(w.length > 2 ? w.replace(SUFFIX, '') : w);
     const n = stem.length > 1 ? titles.filter(t => flat(t).includes(stem)).length : 0;
-    const told = n ? (o && o.spare) || n * 2 < titles.length : stem.length > 1 && !FEELING.test(w) && !OCCASION.test(w) && flat(o && o.searched).includes(stem);
+    const told = n ? (o && o.spare) || n * 2 < titles.length : stem.length > 1 && !FEELING.test(w) && flat(o && o.searched).includes(stem);
     if (told) push(w, t => flat(t).includes(stem));
   }
   return out;
 }
 
-module.exports = { traitsOf };
+module.exports = { OCCASION, GIVEN_TO, traitsOf };

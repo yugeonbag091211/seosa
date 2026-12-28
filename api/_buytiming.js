@@ -188,7 +188,7 @@ function why(t) {
     default:
       if (t.reason === 'stale') return `가격을 마지막으로 본 지 ${t.stale}일 됐어요.`;
       if (t.reason === 'mismatch') return '평소 가격과 너무 달라서, 같은 상품이 맞는지 확인이 필요해요.';
-      return t.days > 0 ? `가격 기록이 아직 ${t.days}일뿐이에요. ${MIN_DAYS}일은 쌓여야 말할 수 있어요.` : '아직 모은 가격이 없어요.';
+      return t.days > 0 ? `최근 두 달 가격 기록이 ${t.days}일뿐이에요. ${MIN_DAYS}일은 쌓여야 말할 수 있어요.` : '아직 모은 가격이 없어요.';
   }
 }
 

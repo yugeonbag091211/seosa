@@ -18,6 +18,8 @@ const NO_RECORD = { call: 'unknown', head: '아직 판단하기 어려워요', w
  * 상품 하나의 살 때 판정.
  * @returns {object|null} _buytiming.publicTiming 모양. 날짜별 기록이 없는 옛 통계면 null (그때는 예전 판정을 쓴다)
  */
+/** 렌탈은 적힌 값이 한 달 요금이라, 사는 값으로 만든 판정을 붙이지 않는다. */
+const RENTED = Object.freeze({ call: 'unknown', head: NO_RECORD.head, why: '빌려 쓰는 상품이라 적힌 값이 한 달 요금일 수 있어요. 모두 얼마인지는 판매처에서 확인해 주세요.', note: '', target: 0, days: 0 });
 function callFor(stat, price, today, dealOf) {
   if (!stat) return NO_RECORD;
   try {
@@ -88,18 +90,20 @@ function onlyTiming(q) {
 /* ── 결론 문장 ─────────────────────────────────────────────────── */
 
 const quoted = name => `「${name}」`;
+const SEE_STOCK = '재고는 판매처에서 확인해 주세요.';
 const good = t => !!t && (t.call === 'low' || t.call === 'flat');
 
 /**
  * 답의 첫머리.
  * @param {{name:string, priceText:string, timing:object}} line  추천 1위(또는 물어본 상품)
- * @param {{timing?:boolean, price?:boolean, none?:boolean}} o  timing = «지금 사도 돼?» 에 대한 답, price = «얼마야?» 에 대한 답, 없으면 추천.
- *   none = «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다
+ * @param {{timing?:boolean, price?:boolean, none?:boolean, stock?:boolean}} o  timing = «지금 사도 돼?» 에 대한 답, price = «얼마야?» 에 대한 답, 없으면 추천.
+ *   none = «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다, stock = «품절이야?» — 재고는 우리가 모른다고 먼저 말한다
  */
 function lead(line, o) {
   const t = line && line.timing;
   if (!t || !line.name) return '';
   const price = `지금 ${line.priceText}이에요.`;
+  if (o && o.stock) return `**${SEE_STOCK}**\n${quoted(line.name)} ${price} ${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
   if (o && o.timing) return `**${t.head}.**\n${quoted(line.name)} ${price} ${t.why}`;
   if (o && o.price) return `**${quoted(line.name)} ${price}**\n${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
   // 없으면 없다고 먼저 말한다 — «추천해요» 로 시작하면 지금 사도 되는 것으로 읽힌다.
@@ -151,13 +155,15 @@ function unseen(name, hist, today) {
 }
 
 /** 재고와 실제 결제 금액은 판매처 화면에만 있다 — 그것을 물었을 때만 한 줄로 알린다. 우리 값은 판매 페이지에 적힌 값이다. */
-const ASKS_STOCK = /재고|품절|매진/;
+const ASKS_STOCK = /재고|품절|매진|재입고|입고\s*(?:예정|언제|됐|되|돼)|솔드\s*아웃/;
 const ASKS_PAYMENT = /결제(?:가|액|\s*(?:가격|금액))|실구매가|최종\s*(?:가격|금액)|쿠폰|배송비/;
 const UNSURE_TALK = /확인|알\s*수\s*없|모르|몰라/;
+/** «이거 품절이야?» 처럼 재고만 물었나. */
+const asksStock = q => ASKS_STOCK.test(String(q || ''));
 function sellerOnly(question, text) {
   const told = re => sentences(text).flat().some(s => re.test(s) && UNSURE_TALK.test(s));
   const stock = ASKS_STOCK.test(question) && !told(ASKS_STOCK), pay = ASKS_PAYMENT.test(question) && !told(/결제|쿠폰|배송비/);
-  return stock && pay ? '재고와 실제 결제 금액은 판매처에서 확인해 주세요.' : stock ? '재고는 판매처에서 확인해 주세요.' : pay ? '쿠폰과 배송비까지 더한 금액은 판매처에서 확인해 주세요.' : '';
+  return stock && pay ? '재고와 실제 결제 금액은 판매처에서 확인해 주세요.' : stock ? SEE_STOCK : pay ? '쿠폰과 배송비까지 더한 금액은 판매처에서 확인해 주세요.' : '';
 }
 
 /** 기다리라고 했거나 애매하거나 아직 모르는 상품 옆에, 지금 사도 되는 다른 추천이 있으면 한 줄. */
@@ -166,6 +172,12 @@ function instead(first, others) {
   if (!/^(?:wait|unsure|unknown)$/.test(call)) return '';
   const alt = (others || []).find(o => o && good(o.timing));
   return alt ? `${call === 'wait' ? '기다리기 어려우면' : '바로 사실 거면'} ${quoted(alt.name)} ${alt.priceText}도 있어요. ${alt.timing.head}.` : '';
+}
+
+/** 살 때를 물어 기록이 있는 상품으로 답했는데, 기록이 모자란 더 싼 것도 있으면 한 줄. */
+function cheaperUnknown(first, others) {
+  const o = first && (others || []).find(x => x && x.timing && x.timing.call === 'unknown' && x.price < first.price * 0.97);
+  return o ? `${quoted(o.name)} ${o.priceText}이 더 싸지만, 가격 기록이 아직 적어요.` : '';
 }
 
 /** 비교 질문 — 함께 고른 상품마다 한 줄. */
@@ -192,10 +204,22 @@ const CHECKOUT_CLAIM = /(?:결제\s*(?:가|액|가격|금액)|실구매가|최�
  * 다른 이야기가 섞여 있으면(«…어렵고, 방수 등급은 확인해 보세요») 남는 낱말이 있어 건드리지 않는다.
  */
 const THIN = /(?:기록|이력|데이터|시점|시기|타이밍|흐름|추이|추세|사도|살\s*때|적기)/;
-const THIN_WORDS = /다만|하지만|그리고|그래서|또한|또|아직은?|현재|지금|당장|오늘|정확히|확실히|충분히?|가격|시세|값|기록|이력|데이터|정보|흐름|추이|추세|변동|구매|구입|살지|살|사기|사도|사면|시점|시기|타이밍|적기|때|좋은|싼|비싼|되는|하루|이틀|사흘|\d+\s*일|뿐|밖에|정도|적어서?|적고|적은|적습니다|부족[가-힣]*|짧[가-힣]*|모자라[가-힣]*|없[가-힣]*|쌓[가-힣]*|모[인이아][가-힣]*|판단[가-힣]*|말씀드리[가-힣]*|말하[가-힣]*|알[기수려][가-힣]*|파악[가-힣]*|단정[가-힣]*|어[렵려][가-힣]*|힘들[가-힣]*|이르[가-힣]*|이릅[가-힣]*|일러[가-힣]*|상품|제품|이라서?|라서|인지는?|인[데가]|입니다|이에요|예요|있[가-힣]*|[은는이가을를의에도만고지며서요한]/g;
+const THIN_WORDS = /최근|두\s*달|저렴[가-힣]*|적정[가-힣]*|유리[가-힣]*|다만|하지만|그리고|그래서|또한|또|아직은?|현재|지금|당장|오늘|정확히|확실히|충분히?|가격|시세|값|기록|이력|데이터|정보|흐름|추이|추세|변동|구매|구입|살지|살|사기|사도|사면|시점|시기|타이밍|적기|때|좋은|싼|비싼|되는|하루|이틀|사흘|\d+\s*일|뿐|밖에|정도|적어서?|적고|적은|적습니다|부족[가-힣]*|짧[가-힣]*|모자라[가-힣]*|없[가-힣]*|쌓[가-힣]*|모[인이아][가-힣]*|판단[가-힣]*|말씀드리[가-힣]*|말하[가-힣]*|알[기수려][가-힣]*|파악[가-힣]*|단정[가-힣]*|어[렵려][가-힣]*|힘들[가-힣]*|이르[가-힣]*|이릅[가-힣]*|일러[가-힣]*|상품|제품|이라서?|라서|인지는?|인[데가]|입니다|이에요|예요|있[가-힣]*|[은는이가을를의에도만고지며서요한]/g;
 /** «가격 기록이 적어 흐름은 판단하기 어렵고, 방수 등급은 확인해 보세요» — 앞 마디만 되풀이면 뒤의 말만 남긴다. */
 const withoutThin = s => { const m = /^\s*(?:다만|하지만)?[^,.!?\n]*(?:고|며|는데|지만|니)\s*,\s*/.exec(s); return m && onlyThin(m[0].replace(/,\s*$/, '')) ? s.slice(m[0].length) : s; };
 const onlyThin = s => THIN.test(s) && !s.replace(THIN_WORDS, ' ').replace(/[^가-힣A-Za-z0-9]/g, '');
+
+/*
+ * «「…」는 93,590원이에요» · «최근 두 달 사이 5번 내렸으며 7일 전에는 60,790원이었어요» — 첫 줄의 값과 기록을 다시 적기만 한 문장 (실제 GPT 시험 3·4·6번).
+ * 숫자가 모두 첫 줄에 있고, 값과 기록을 말하는 낱말을 지우면 남는 것이 없을 때만이다.
+ */
+const RECORD_WORDS = /다만|하지만|그리고|또한|현재가?|지금|오늘|어제|가격상?|판매가|시세|값|기록상?|이력|흐름|추이|최근|두\s*달|사이|동안|평소|거의|그대로|약간|조금|정도|내[렸려린][가-힣]*|떨어[가-힣]*|[올오][랐라른르][가-힣]*|하락[가-힣]*|상승[가-힣]*|변동[가-힣]*|판매[가-힣]*|나와|나온|이었[가-힣]*|였[가-힣]*|이에요|예요|입니다|이며|이고|있[가-힣]*|원|번|일간?|전|뒤|총|약|에는|에서|까지|부터|[은는이가을를에의로도만과와]/g;
+function repeats(s, first) {
+  const said = s.split(first.name).join(' '), told = `${first.priceText || ''} ${(first.timing && first.timing.why) || ''}`;
+  const nums = t => (String(t).match(/\d[\d,]*/g) || []).map(n => n.replace(/\D/g, ''));
+  const own = new Set(nums(told)), mine = nums(said);
+  return mine.length > 0 && mine.every(n => own.has(n)) && !said.replace(/\d[\d,]*/g, ' ').replace(RECORD_WORDS, ' ').replace(/[^가-힣A-Za-z0-9]/g, '');
+}
 
 /** 문장으로 자른다. 줄바꿈은 살린다. */
 function sentences(text) {
@@ -254,6 +278,16 @@ function unlisted(s, known) {
   return /추천|권(?:해|합|할)/.test(s) && !/말고|대신|않|못|없/.test(s) && (s.match(MODEL_NAME) || []).some(m => !known.includes(flat(m)));
 }
 
+/** 「」 로 적은 상품 이름이 목록에도, 질문에도, 앞선 대화에도 없다 — 모델이 지어낸 상품이다. 상품 이름의 낱말이 반 넘게 맞으면 줄여 적은 것으로 본다. */
+function madeUp(s, list, known, told) {
+  const titles = list.map(o => flat(`${o.title || ''} ${o.name || ''}`));
+  return [...s.matchAll(/「([^」]{6,})」/g)].some(([, name]) => {
+    const words = name.split(/\s+/).map(flat).filter(Boolean), whole = flat(name);
+    if (words.length < 2 || known.includes(whole) || (told && flat(told).includes(whole))) return false;
+    return !titles.some(t => words.filter(w => t.includes(w)).length * 2 > words.length);
+  });
+}
+
 /** 앞 문장에 기대는 말 — 앞 문장을 뺐으면 혼자 서지 못한다. */
 const LEANS = /^\s*(?:다만|하지만|그러나|그렇지만|그런데|그래서|따라서|그러므로|게다가|또(?:한|는)?(?=[\s,])|(?:이|그|해당)\s*(?:제품|상품|모델)|이는|이것은|이건|그건)/;
 
@@ -264,8 +298,8 @@ const LEANS = /^\s*(?:다만|하지만|그러나|그렇지만|그런데|그래�
  * @param {Array} lines   모델에게 준 상품들 (name · price · history · timing)
  * @param {object|null} first  결론에 쓴 상품. 없으면 살 때 이야기는 건드리지 않는다
  * @param {string} question
- * @param {{specs?:(sentence:string, items:Array)=>string[], unfounded?:(sentence:string, about:object|null)=>string}} o
- *   specs = 상품명에서 되짚어지지 않는 수치를 돌려주는 함수 (api/ai.js unverifiedSpecs), unfounded = 근거 없는 말이면 그 까닭 (_ai-check)
+ * @param {{specs?:(sentence:string, items:Array)=>string[], unfounded?:(sentence:string, about:object|null)=>string, stock?:boolean, told?:string}} o
+ *   stock = 첫 줄에서 재고를 모른다고 말했다, told = 앞선 대화에 나온 글, specs = 상품명에서 되짚어지지 않는 수치를 돌려주는 함수 (api/ai.js unverifiedSpecs), unfounded = 근거 없는 말이면 그 까닭 (_ai-check)
  * @returns {{text:string, dropped:string[]}}
  */
 function check(text, lines, first, question, o) {
@@ -283,6 +317,7 @@ function check(text, lines, first, question, o) {
 
     if (STOCK_CLAIM.test(s) && !UNSURE_TALK.test(s)) return fail('UNVERIFIED_STOCK');
     if (CHECKOUT_CLAIM.test(s)) return fail('UNVERIFIED_CHECKOUT');
+    if (o && o.stock && ASKS_STOCK.test(s) && UNSURE_TALK.test(s)) return fail('REPEAT');
     if (FORETELL.test(s)) return fail('FORETELL');
     if (named.length === 1 && wrongOwner(s, named[0], list)) return fail('PRICE_OWNER');
     if (!named.length && wrongColour(s, list)) return fail('PRICE_OWNER');
@@ -298,7 +333,7 @@ function check(text, lines, first, question, o) {
       if (o.specs(s, (named.length ? named : list).map(x => ({ title: `${x.title || x.name} ${x.specs || ''}` }))).some(c => !asked.includes(flat(c)))) return fail('UNVERIFIED_SPEC');
     }
     if (/(?:^|[^\d,.])0\s*원/.test(s)) return fail('ZERO_PRICE');
-    if (list.length && unlisted(s, known)) return fail('UNLISTED_PRODUCT');
+    if (list.length && (unlisted(s, known) || madeUp(s, list, known, o && o.told))) return fail('UNLISTED_PRODUCT');
     // 1) 살 때 이야기 — 결론에 쓴 상품이면 이미 말했다. 다른 상품이면 그 상품의 판정과 맞아야 한다.
     const buy = BUY_TALK.test(s), wait = WAIT_TALK.test(s);
     if (buy || wait) {
@@ -310,6 +345,7 @@ function check(text, lines, first, question, o) {
       if (!judged.every(o => (buy ? good(o.timing) : o.timing.call === 'wait' || o.timing.call === 'unsure'))) return fail('TIMING_CONFLICT');
     }
     if (first && first.timing && first.timing.call === 'unknown' && (!named.length || named.includes(first)) && onlyThin(s.replace(first.name, ' '))) return fail('TIMING_REPEAT');
+    if (first && first.name && named.every(x => x === first) && repeats(s, first)) return fail('REPEAT');
     // 결론에서 이미 추천한 상품을 까닭 없이 한 번 더 추천하는 문장.
     if (first && named.length === 1 && named[0] === first && /추천/.test(s)
       && s.replace(first.name, '').replace(/[^가-힣A-Za-z0-9]/g, '').length <= 14) return fail('REPEAT');
@@ -351,7 +387,8 @@ function check(text, lines, first, question, o) {
     // 우리가 아는 것은 SEOSA 가 모은 기록뿐이다. «역대» 는 그보다 넓은 말이다.
     .replace(/(?:역대|사상)\s*최저가?/g, '기록 중 최저가')
     .replace(/^\s*[-*•]\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
-  return { text: out, dropped };
+  // 앞 문장을 뺐으면, 남은 글이 «다만» 으로 시작할 까닭이 없다.
+  return { text: dropped.length ? out.replace(/^(?:다만|하지만|그러나|그렇지만|그런데|그래도|그래서|따라서|그러므로|그리고|게다가|또한|또)[\s,]+/, '') : out, dropped };
 }
 
 /** 사람이 다음에 물을 만한 말 — 지금 답할 수 있는 것만, 많아야 둘. */
@@ -368,6 +405,6 @@ function followups(o) {
 }
 
 module.exports = {
-  callFor, asksTiming, asksRecommend, asksDiscount, focusOf, points, onlyTiming, lead, discount, unseen, sellerOnly, instead, beside, check, followups, good,
+  callFor, RENTED, asksTiming, asksRecommend, asksDiscount, asksStock, focusOf, points, onlyTiming, lead, discount, unseen, sellerOnly, instead, cheaperUnknown, beside, check, followups, good,
   _internal: { BUY_TALK, WAIT_TALK, sentences, percentsOf, NO_RECORD }
 };

@@ -102,18 +102,38 @@ const AMBIGUOUS = [
   ['inch', /\d{1,2}(?:\.\d)?\s*\/\s*\d{1,2}(?:\.\d)?\s*(?:\/\s*\d{1,2}(?:\.\d)?\s*)?인치/g]
 ];
 
-/* 단위 추출 규칙. [키, 정규식, 변환] — 정규식의 첫 캡처가 숫자다. */
+/*
+ * 숫자는 처음부터 읽는다.
+ *
+ * 실측(실제 상품 이름 5,353개): «대용량 24L» 을 «4L» 로, «22.5W» 를 «5W» 로, «1.13kg» 을 «13kg» 으로,
+ * «10.95인치» 를 «95인치» 로 읽었다. 숫자 가운데에서 읽기 시작했기 때문이다. 그 값이 AI 에게
+ * «상품명에서 확인된 사양» 으로 넘어가서 «용량이 4L 로 적혀 있어요» 라고 답했다.
+ *   · 앞이 숫자·소수점이면 그 자리에서 시작하지 않는다 («1,000ml» 의 쉼표도 숫자의 일부다).
+ *   · 모델 이름에 든 숫자(«CHP-264L» «PE11821W» «G242L750»)는 단위가 아니다.
+ *   · 범위(«80~81cm» «500GB~4TB»)는 하나로 정할 수 없어 읽지 않는다 (RANGE).
+ */
+const NUM = '(?<![\\d.]|\\d,)(\\d{1,3}(?:,\\d{3})+|\\d{1,6}(?:\\.\\d{1,3})?)';
+const NOT_CODE = '(?<![A-Za-z]-?|[A-Za-z]-?\\d{1,6})';
+const CODE_OK = '(?<=(?:^|[^A-Za-z])(?:PD|GaN|MAX|UP\\s*TO)-?)';
+const unit = (tail, flags) => new RegExp(NUM + '\\s*' + tail, flags || '');
+const codeUnit = (tail, flags) => new RegExp(`(?:${NOT_CODE}|${CODE_OK})${NUM}\\s*${tail}`, flags || '');
+/** 바로 앞이 «80~» «500GB~» 처럼 범위의 앞쪽인가 */
+const RANGE = /\d\s*(?:인치|ml|l|kg|g|mah|w|hz|cm|gb|tb|기가)?\s*[~∼〜～]\s*$|\d\s*-\s*$/i;
+/** 바로 뒤가 «~4TB» 처럼 범위의 뒤쪽인가 */
+const RANGE_NEXT = /^\s*[~∼〜～]\s*\d/;
+
+/* 단위 추출 규칙. [키, 정규식, 변환, 가장 큰 값] — 정규식의 첫 캡처가 숫자다. */
 const UNITS = [
-  ['size_inch',    /(\d{1,2}(?:\.\d)?)\s*인치/,                    v => toNum(v)],
-  ['size_inch',    /(\d{1,2}(?:\.\d)?)\s*"(?!\w)/,                 v => toNum(v)],
-  ['capacity_ml',  /(\d{2,5})\s*ml\b/i,                            v => toNum(v)],
-  ['capacity_ml',  /(\d(?:\.\d)?)\s*L(?![a-zA-Z])/,                v => Math.round(toNum(v) * 1000)],
-  ['weight_g',     /(\d{1,4}(?:\.\d)?)\s*kg\b/i,                   v => Math.round(toNum(v) * 1000)],
-  ['weight_g',     /(\d{2,4})\s*g(?![a-zA-Z가-힣])/,               v => toNum(v)],
-  ['battery_mah',  /(\d{3,6})\s*mAh/i,                             v => toNum(v)],
-  ['power_w',      /(\d{1,4})\s*W(?![a-zA-Z])/,                    v => toNum(v)],
-  ['refresh_hz',   /(\d{2,4})\s*Hz/i,                              v => toNum(v)],
-  ['length_cm',    /(\d{1,4}(?:\.\d)?)\s*cm\b/i,                   v => toNum(v)]
+  ['size_inch',    unit('인치'),                            v => toNum(v), 300],
+  ['size_inch',    unit('"(?!\\w)'),                        v => toNum(v), 300],
+  ['capacity_ml',  unit('ml\\b', 'i'),                      v => toNum(v), 99999],
+  ['capacity_ml',  codeUnit('L(?![a-zA-Z0-9])'),            v => Math.round(toNum(v) * 1000), 2000000],
+  ['weight_g',     unit('kg\\b', 'i'),                      v => Math.round(toNum(v) * 1000), 9999000],
+  ['weight_g',     unit('g(?![a-zA-Z가-힣0-9])'),           v => (toNum(v) >= 10 ? toNum(v) : null), 99999],
+  ['battery_mah',  unit('mAh', 'i'),                        v => (toNum(v) >= 100 ? toNum(v) : null), 999999],
+  ['power_w',      codeUnit('W(?![a-zA-Z0-9-])'),           v => toNum(v), 9999],
+  ['refresh_hz',   unit('Hz', 'i'),                         v => (toNum(v) >= 10 ? toNum(v) : null), 9999],
+  ['length_cm',    unit('cm\\b', 'i'),                      v => toNum(v), 9999]
 ];
 
 /*
@@ -122,11 +142,17 @@ const UNITS = [
  * GB 하나만으로는 램인지 저장장치인지 알 수 없다. 앞뒤 낱말로 가른다.
  * 가르지 못하면 뽑지 않는다 — 램 8GB 를 저장 8GB 로 말하면 틀린 스펙이다.
  */
+/*
+ * «그램 17인치» 의 «램 17» 은 메모리가 아니다 (실측 31건 — LG 그램 노트북이 «램 17GB» 가 됐다).
+ * 앞에 글자가 붙어 있으면 읽지 않고, 뒤는 GB 이거나 숫자로 끝나야 한다 («램 14Z90P» 는 모델 이름이다).
+ */
 const RAM_RE = [
-  /램\s*(\d{1,3})\s*(?:gb|기가)?/i,
-  /ram\s*(\d{1,3})\s*(?:gb|기가)?/i,
-  /(\d{1,3})\s*(?:gb|기가)\s*램/i
+  /(?<![가-힣])램\s*(\d{1,3})(?:\s*(?:gb|기가)|(?![\da-z.가-힣~-]))/i,
+  /(?<![a-z])ram\s*(\d{1,3})(?:\s*(?:gb|기가)|(?![\da-z.가-힣~-]))/i,
+  /(?<![\d.])(\d{1,3})\s*(?:gb|기가)\s*램/i
 ];
+/** 실제로 파는 메모리 크기 — 이 밖의 숫자는 잘못 읽은 것이다. */
+const RAM_SIZES = new Set([1, 2, 3, 4, 6, 8, 10, 12, 16, 18, 20, 24, 32, 36, 40, 48, 64, 96, 128, 192, 256, 512]);
 /*
  * 순서가 중요하다. "램 16GB SSD 256GB" 에서 앞의 16GB 를 저장으로 읽으면
  * 램과 저장이 통째로 뒤바뀐다(실측으로 실제 그랬다). "SSD 뒤의 숫자"를
@@ -134,15 +160,19 @@ const RAM_RE = [
  */
 const STORAGE_RE = [
   /ssd\s*(\d{2,4})\s*gb/i,
-  /(\d{1,2})\s*tb/i,
-  /(\d{2,4})\s*gb\s*(?:저장|용량)/i,
-  /(\d{2,4})\s*gb\s*ssd/i          // ← 램 표기가 앞에 있으면 아래에서 버린다
+  /(?<![\d.])(\d{1,2})\s*tb(?![a-z])/i,
+  /(?<![\d.])(\d{2,4})\s*gb\s*(?:저장|용량)/i,
+  /(?<![\d.])(\d{2,4})\s*gb\s*ssd/i          // ← 램 표기가 앞에 있으면 아래에서 버린다
 ];
 /** 저장 후보 바로 앞이 램 표기인가 ("램 16GB SSD" 의 16GB) */
 const RAM_PREFIX = /(램|ram|메모리)\s*$/i;
 
 /** 수량 — "4개입", "20켤레", "3박스" */
-const COUNT_RE = /(\d{1,3})\s*(개입|켤레|매입|매|팩|박스|입|개)(?![가-힣])/;
+const COUNT_RE = /(?<![\d.]|\d,)(\d{1,3})\s*(개입|켤레|매입|매|팩|박스|입|개)(?![가-힣])/g;
+/** 옵션 자리의 수량(«…, 2개, 블랙») — 있으면 이것이 산 사람이 받는 개수다. */
+const COUNT_OPTION = /,\s*(\d{1,3})\s*(개입|켤레|매입|매|팩|박스|입|개)(?=\s*(?:,|$|\)))/;
+/** «6개 조작 버튼» «3개 모드» «(용기 2개 포함)» — 물건의 개수가 아니다. */
+const COUNT_PART = /^\s*(?:의\s*)?(?:조작|버튼|포트|단자|모드|단계|센서|칼날|날|바퀴|채널|드라이버|스피커|마이크|카메라|화구|헤드|서랍|칸|선반|구멍|포함|동봉|증정|추가)/;
 
 /*
  * 모델명/품번.
@@ -157,6 +187,8 @@ const COUNT_RE = /(\d{1,3})\s*(개입|켤레|매입|매|팩|박스|입|개)(?![�
 const MODEL_STOP = new Set(['USB', 'TYPE-C', 'TYPE', 'HDMI', 'RGB', 'LED', 'ANC', 'SSD',
   'HDD', 'DDR4', 'DDR5', 'IPX4', 'IPX5', 'IPX7', 'IPX8', 'BT5', '4K', '8K', '2K', '1080P',
   'A/S', 'PD', 'QC3', 'M1', 'M2', 'M3', 'M4']);
+/** 번호가 붙은 규격 이름 — «WIN11» «HDR10» «SPF50» «IP68» «PD100W» 는 상품의 모델 이름이 아니다. */
+const MODEL_SPEC = /^(?:WIN(?:DOWS)?-?\d+|SPF-?\d+|UPF-?\d+|IPX?-?\d+[A-Z]?|HDR-?\d+|DCI-P3|PD-?\d+W?|QC-?\d+|BT-?\d+|USB-?[A-Z]?\d*|WI-?FI-?\d*[A-Z]*|L?PDDR\d\w*|G?DDR\d\w*|(?:RTX|GTX)-?\d+\w*|R[3579]-\d\w*|I[3579]-\d\w*|PCIE?-?\d*|NVME?-?\d*|SATA-?\d*|KF-?\d+|KC-?\d+|[FQUW]HD-?\d*|SUS-?\d+)$/i;
 const MODEL_RE = /\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+|[A-Z]{2,}[0-9]{2,}[A-Z0-9]*)\b/g;
 
 /**
@@ -195,26 +227,27 @@ function extractSpecs(title) {
     if (hits && hits.length >= (String(re).includes('\\/') ? 1 : 2)) ambiguous.add(tag);
   });
 
-  UNITS.forEach(([key, re, conv]) => {
+  UNITS.forEach(([key, re, conv, max]) => {
     if (specs[key] !== undefined) return;      // 먼저 걸린 규칙을 우선한다
     if (key === 'size_inch' && ambiguous.has('inch')) return;
     if (key === 'capacity_ml' && ambiguous.has('ml')) return;
     const m = t.match(re);
-    if (!m) return;
+    if (!m || RANGE.test(t.slice(Math.max(0, m.index - 12), m.index)) || RANGE_NEXT.test(t.slice(m.index + m[0].length))) return;
     const v = conv(m[1]);
-    if (v != null && v > 0) { specs[key] = v; evidence[key] = m[0].trim(); }
+    if (v != null && v > 0 && v <= max) { specs[key] = v; evidence[key] = m[0].trim(); }
   });
 
   /* ── 램 / 저장 ── */
   for (const re of RAM_RE) {
     const m = t.match(re);
-    if (m) { specs.ram_gb = toNum(m[1]); evidence.ram_gb = m[0].trim(); break; }
+    if (m && RAM_SIZES.has(toNum(m[1]))) { specs.ram_gb = toNum(m[1]); evidence.ram_gb = m[0].trim(); break; }
   }
   for (const re of STORAGE_RE) {
     const m = t.match(re);
     if (!m) continue;
     // "램 16GB SSD 256GB" — 앞이 램 표기면 이건 저장 용량이 아니다.
     if (m.index != null && RAM_PREFIX.test(t.slice(Math.max(0, m.index - 8), m.index))) continue;
+    if (m.index != null && (RANGE.test(t.slice(Math.max(0, m.index - 12), m.index)) || RANGE_NEXT.test(t.slice(m.index + m[0].length)))) break;
     const isTb = /tb/i.test(m[0]);
     const v = toNum(m[1]) * (isTb ? 1024 : 1);
     // 램으로 이미 잡은 값과 같으면 같은 숫자를 두 번 읽은 것이다.
@@ -223,10 +256,10 @@ function extractSpecs(title) {
 
   /* ── 수량 ── */
   {
-    const m = t.match(COUNT_RE);
+    const m = t.match(COUNT_OPTION) || [...t.matchAll(COUNT_RE)].find(x => !COUNT_PART.test(t.slice(x.index + x[0].length)));
     if (m) {
       const n = toNum(m[1]);
-      if (n && n > 0 && n <= 999) { specs.count = n; evidence.count = m[0].trim(); }
+      if (n && n > 0 && n <= 999) { specs.count = n; evidence.count = m[0].replace(/^,/, '').trim(); }
     }
   }
 
@@ -243,7 +276,7 @@ function extractSpecs(title) {
     let m, best = '';
     while ((m = MODEL_RE.exec(t)) !== null) {
       const tok = m[1];
-      if (MODEL_STOP.has(tok.toUpperCase())) continue;
+      if (MODEL_STOP.has(tok.toUpperCase()) || MODEL_SPEC.test(tok)) continue;
       if (tok.length < 4 || tok.length > 20) continue;
       if (!/[0-9]/.test(tok) || !/[A-Za-z]/.test(tok)) continue;
       /*
@@ -276,8 +309,8 @@ const SPEC_LABEL = {
 function formatSpec(key, v) {
   switch (key) {
     case 'size_inch':    return `${v}인치`;
-    case 'capacity_ml':  return v >= 1000 ? `${Math.round(v / 100) / 10}L` : `${v}ml`;
-    case 'weight_g':     return v >= 1000 ? `${Math.round(v / 100) / 10}kg` : `${v}g`;
+    case 'capacity_ml':  return v >= 1000 ? `${Math.round(v / 10) / 100}L` : `${v}ml`;
+    case 'weight_g':     return v >= 1000 ? `${Math.round(v / 10) / 100}kg` : `${v}g`;
     case 'battery_mah':  return `${v}mAh`;
     case 'power_w':      return `${v}W`;
     case 'refresh_hz':   return `${v}Hz`;

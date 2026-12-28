@@ -68,7 +68,7 @@ console.log('\n[4. 하는 말]');
   const even = say(i => (i >= 10 && i < 14 ? 10600 : 10000), 10000), near = say(i => (i < 5 ? 9700 : i < 40 ? 10000 : 10100), 9700);
   check(even.call === 'unsure' && even.why === '평소와 같은 값이에요. 더 싸질지는 확실하지 않아요.', '평소와 같은 값이면 싸다고 하지 않는다', even);
   check(near.call === 'unsure' && near.why === '평소 10,000원과 비슷한 값이에요. 더 싸질지는 확실하지 않아요.', '평소보다 조금 싼 값은 비슷하다고 한다', near);
-  check(/아직 3일뿐이에요/.test(say(() => 10000, 10000, 2).why) && /12일 됐어요/.test(say(i => (i >= 12 ? 10000 : 0), 10000).why), '모르는 까닭을 말한다');
+  check(/최근 두 달 가격 기록이 3일뿐이에요/.test(say(() => 10000, 10000, 2).why) && /12일 됐어요/.test(say(i => (i >= 12 ? 10000 : 0), 10000).why), '모르는 까닭을 말한다');
   const every = [[() => 10000, 10000], [i => (i < 2 ? 8000 : 10000), 8000], [i => (i === 2 ? 9000 : 10000), 10000], [i => (i === 20 ? 9000 : 10000), 10000], [() => 10000, 10000, 2]].map(a => say(...a));
   check(every.every(t => t.head && t.why && !/undefined|NaN|null/.test(JSON.stringify(t))), '빈칸이나 깨진 숫자가 없다');
   check(new Set(every.map(t => t.call)).size === 5, '다섯 가지 판정이 다 나온다', every.map(t => t.call));

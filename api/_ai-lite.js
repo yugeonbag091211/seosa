@@ -152,7 +152,7 @@ const PLAN_SYSTEM = [
  */
 function plainQuery(question, last, thread) {
   const { categoryNounsOf } = require('./_convstate');
-  const own = C.spot(question) || C.coreQuery(question);
+  const own = C.spot(C.withoutSeason(question)) || C.coreQuery(question);
   const line = clean(thread, 60);
   if (line && line !== own && !(own && categoryNounsOf(own).length) && !C.namesModel(own) && categoryNounsOf(line).length) return line;
   return own || clean(last, 60) || clean(question, 60);
@@ -179,9 +179,9 @@ async function plan(question, history, hasContext, deps, extra) {
   });
   const j = r && r.ok ? parseJson(r.text) : null;
   if (!j || typeof j.search !== 'boolean') return fallback;
-  const query = clean(j.query, 60);
+  const query = C.unranked(clean(j.query, 60));
   const queries = (Array.isArray(j.queries) ? j.queries : [])
-    .map(q => clean(q, 60)).filter((q, i, a) => q && a.indexOf(q) === i).slice(0, MAX_QUERIES);
+    .map(q => C.unranked(clean(q, 60))).filter((q, i, a) => q && a.indexOf(q) === i).slice(0, MAX_QUERIES);
   if (!queries.length && query) queries.push(query);
   return {
     search: j.search && queries.length > 0,
@@ -207,7 +207,7 @@ async function plan(question, history, hasContext, deps, extra) {
 function conditionTags(title) {
   const t = String(title || '');
   const used = CK.usedMark(t);
-  return [used && used.tag, CK.isAbroad(t) && '해외판', CK.isPart(t) && '부품'].filter(Boolean);
+  return [used && used.tag, CK.abroadTag(t), CK.isPart(t) && '부품'].filter(Boolean);
 }
 
 function shortName(title) {
@@ -253,7 +253,7 @@ function productLine(ref, it, today, deps) {
     };
   }
   // 지금 살지 기다릴지 — 상품 창·카드와 같은 판정 하나 (_buytiming).
-  const t = V.callFor(h, o.price, today, deps.dealOf);
+  const t = CK.isRental(it.title) ? V.RENTED : V.callFor(h, o.price, today, deps.dealOf);
   if (t) o.timing = { call: t.call, head: t.head, why: t.why, ...(t.target ? { target: t.target } : {}) };
   else if (o.history) {
     // 날짜별 기록이 없는 옛 통계 — 예전 판정을 쓴다.
@@ -311,7 +311,7 @@ const ANSWER_SYSTEM = [
   '너는 가격 비교 서비스 SEOSA 의 쇼핑 도우미다. 한국어로 친절하고 짧게 답한다.',
   '아래 <상품> 목록이 네가 아는 상품·가격의 전부다. 상품과 가격은 이 목록만 근거로 답한다.',
   '- 상품을 말할 때는 name 을 「」로 감싸 그대로 쓴다 (예: 「소니 WH-1000XM5」). [P1] 같은 번호는 text 에 쓰지 않는다 — 번호는 picks 에만.',
-  '- name 의 괄호 표시(중고·중고로 보임·리퍼·해외판·부품 등)는 사용자에게 꼭 알린다. 중고를 새 제품처럼, 부품을 본품처럼 말하지 않는다.',
+  '- name 의 괄호 표시(중고·중고로 보임·리퍼·해외판·해외직구·부품 등)는 사용자에게 꼭 알린다. 중고를 새 제품처럼, 부품을 본품처럼 말하지 않는다.',
   '- differs 는 사용자가 물어본 것과 다른 점이다. 그 상품을 말할 때 꼭 함께 알린다. unclear 는 상품 이름에 적혀 있지 않은 점이다. 확인된 것처럼 말하지 않는다.',
   '- 금액은 목록에 있는 값만, priceText 와 같은 꼴(예: 289,000원)로 쓴다. 금액에 따옴표·꺾쇠를 두르지 않는다. 더하거나 빼거나 어림한 금액, 목록에 없는 금액은 쓰지 않는다.',
   '- 사용자가 본품을 찾는데 목록에 부품·한쪽 유닛·케이스·이어팁·호환 액세서리만 있으면, 그것을 본품처럼 추천하거나 «최저가»라고 하지 않는다. 본품은 찾지 못했다고 말하고 picks 는 비운다.',
@@ -403,6 +403,9 @@ function mainOnly(query, items) {
     const read = C.reader(query);
     const filter = list => ((require('./_search').filterMainProductCandidates(query, list.filter(Boolean).map(it => ({ own: it, title: read(it.title) }))) || {}).items || []).map(x => x.own);
     const kept = new Set(filter(items));
+    // 기존 사전은 «뚜껑형 김치냉장고» · «배터리 전동칫솔» 도 부속으로 보고 뺀다 — 이름 끝이 찾는 물건이면 남긴다.
+    const noun = CK.bodyNoun(query);
+    if (noun) items.forEach(it => { if (it && !kept.has(it) && CK.isBody(noun, it.title)) kept.add(it); });
     // «미니12 카메라 + 파우치 + 앨범 세트» 는 사은품이 붙은 본품이다 — 앞에 적힌 것이 본품이면 남긴다.
     if (kept.size) items.forEach(it => { const front = it && C.headOf(it.title); if (it && !kept.has(it) && front !== it.title && filter([{ ...it, title: front }]).length) kept.add(it); });
     return kept.size ? items.filter(it => kept.has(it)) : items;
@@ -461,12 +464,14 @@ function exactRefs(question, lines, ref, sharp, name) {
  * 검색어 여러 개(비교 질문)를 나란히 찾는다. 하나라도 되면 ok. 전부 실패해야 실패.
  * lists = 검색어마다 찾은 것 전부, queries = 그 검색어, items = 고르게 섞어 줄인 것.
  */
+const NOMINAL = 100;
 async function searchAll(queries, deps, ms) {
   const qs = (queries || []).slice(0, MAX_QUERIES);
   const cap = ms > 0 ? Math.min(SEARCH_MS, ms) : SEARCH_MS;
   const results = await Promise.all(qs.map(q =>
     Promise.resolve().then(() => deps.search(q, cap)).catch(() => null)));
-  const lists = results.map((r, i) => (r && r.ok && Array.isArray(r.items) ? mainOnly(qs[i], r.items) : null));
+  // 1원 같은 값은 «문의하세요» 라는 뜻이라 최저가로 말하면 안 된다 (상담·렌탈 글).
+  const lists = results.map((r, i) => (r && r.ok && Array.isArray(r.items) ? mainOnly(qs[i], r.items.filter(it => !it || !C.priceOf(it) || C.priceOf(it) >= NOMINAL)) : null));
   if (!lists.some(Boolean)) return { ok: false, items: [], lists: [], queries: [] };
   return { ok: true, items: pickAcross(lists), lists: lists.filter(Boolean), queries: qs.filter((q, i) => lists[i]) };
 }
@@ -573,7 +578,8 @@ function nameRefs(text, lines) {
  * 검색 재시도용 — «목 아파 안마기 추천해줘» → «안마기», «캠핑 의자 가성비 추천» → «캠핑 의자».
  * 추천·가성비·인기 같은 수식어와 증상·이유 말을 빼고 상품 키워드만 남긴다.
  */
-const MODIFIER_RE = /(?:추천|가성비|인기|베스트|최고|좋은|괜찮은|무난한|사도\s*돼|사도\s*될까|사야\s*하나|사줘|해줘|해\s*주세요|알려\s*줘|알려줘|좀|부탁|해주세요|있을까|없을까|뭐가\s*좋|어때|어떄|어디서|싸게|저렴한?|비싼?|좋을까|살\s*만한|쓸\s*만한|쓸만한|살만한|지금|요즘|요새|올해|이번|목\s*아파|허리\s*아파|다리\s*아파|피곤|스트레스)\s*/g;
+// 온전한 낱말일 때만 뗀다 — «비스포크 냉장고» 가 «스포크 냉장고» 가 되고, «비타민» 이 «타민», «좀약» 이 «약» 이 됐다.
+const MODIFIER_RE = /(?<![가-힣])(?:(?:가성비|인기)(?:템|있는|좋은|많은)?|베스트|최고(?:의|로)?|좋은|괜찮은|무난한|좀|싸게|저렴(?:한|하게)?|비싼|지금|요즘|요새|올해|이번(?:에|엔)?|피곤[가-힣]*(?:\s*때)?|스트레스)(?![가-힣])\s*|(?:추천(?:템|좀)?(?!서)|사도\s*돼|사도\s*될까|사야\s*하나|사줘|해줘|해\s*주세요|알려\s*줘|알려줘|부탁(?:해요?|드려요|드립니다|합니다)?|해주세요|있을까|없을까|뭐가\s*좋|어때|어떄|어디서|좋을까|살\s*만한|쓸\s*만한|쓸만한|살만한|(?:목|허리|다리)\s*아(?:파(?:서|요)?|픈데?))\s*/g;
 
 function stripModifiers(q) {
   return String(q || '').replace(MODIFIER_RE, '').replace(/\s+/g, ' ').trim();
@@ -633,7 +639,7 @@ function dropsOf(noun, items) {
  * 지금 사도 되는 것만, 많이 싸진 것부터. 하나도 없으면 null (그때는 고르지 않고 사실대로 보여 준다).
  * 판정은 카드·상품 창과 같은 _buytiming 이다. 할인 폭은 30%까지만 센다 — 그보다 큰 것은 대개 부풀린 값이다.
  */
-const FAMILIAR = new RegExp(C.MAKERS.flat().concat('위닉스', '앤커').join('|').replace(/[.]/g, '[.]'), 'i');
+const FAMILIAR = new RegExp(C.MAKERS.flat().concat('위닉스', '앤커').filter(n => n.length > 1).join('|').replace(/[.+]/g, '[$&]'), 'i');
 function buyableOf(items, today, statOf, browse) {
   const T = require('./_buytiming');
   // 이름난 상품을 먼저 — 아무거나 싸다고 권하지 않는다.
@@ -748,7 +754,9 @@ function siftGroup(g, allowed, inBudget) {
   if ([g.text, ...g.queries].every(q => CK.unrelated(q, items.map(it => it && it.title)))) return { state: 'none', items: [], beyond: [], far: [], lost: true };
   const got = CK.sift(all, g.M, { fits: inBudget, price: C.priceOf });
   // 종류로 물었는데 맞는 것이 하나도 없으면 맞춰 보는 규칙이 틀렸을 수 있다 — 거르지 않고 모델에게 맡긴다.
-  return got.state === 'none' && !g.M.named && !got.beyond.length && !got.far.length ? { ...got, items: all.filter(inBudget) } : got;
+  if (got.state !== 'none' || g.M.named || got.beyond.length || got.far.length) return got;
+  const rest = all.filter(it => !g.M.of(it.title).sure);
+  return { ...got, items: rest.filter(inBudget), lost: all.length > 0 && !rest.length };
 }
 
 /* ── 문장 단위 금액 확인 ───────────────────────────────────────── */
@@ -782,6 +790,37 @@ const PRICE_ASK = /얼마|최저가|가격|판매가|현재가|결제(?:가|액|
 /** 사거나 찾는 말인가 («써 달라 · 지어 달라» 는 아니다). 검색 계획을 못 받았을 때만 쓴다. */
 const shops = q => !/(?:써|지어)\s*(?:줘|주)/.test(q)
   && (V.asksTiming(q) || PRICE_ASK.test(q) || WANTS.test(q) || /추천|찾아|검색해|보여|골라|뭐\s*(?:사|살)|살\s*만|어떤\s*(?:게|거|걸|것|제품)|주문|구매/.test(q));
+/** 지금 살지 묻는 말. «언제 사는 게 싸?» 처럼 때만 묻는 말은 아니다. */
+const ASKS_NOW = /(?:지금|오늘|당장|이번\s*(?:주|달)에?)\s*(?:바로\s*)?(?:사|구매|구입|살|질러)|사도\s*(?:돼|되|될|괜찮)|살까|얼마|최저가/;
+/** «그럼 애니웨어 3S는?» — 이름만 바꿔 물은 말. */
+const SHORT_ASK = /^\s*(?:(?:그럼|그러면|그렇다면|그렇담|아니면|혹시|음+|아|오)[\s,]+)*[^?？!.\n]{1,40}?(?:은|는)\s*요?\s*[?？~]*\s*$/;
+/**
+ * 짧게 물은 말이 다른 상품의 이름인가 («에어팟 4는?» · «아이폰 17 프로는?» · «헤드폰은?»).
+ * «무게는?» · «에어팟 4 무게는?» 은 성질을 묻는 말이라, 앞에서 살 때를 물었어도 살 때로 답하면 안 된다. 모르는 낱말로 끝나면 잇지 않는다.
+ */
+const SPEC_NAME = /(?:블루투스|usb|hdmi|wi-?fi|와이파이|타입|type|(?<![가-힣])램|ram|ssd|ddr|버전|ipx?|bt)\s*[a-z]?\d/i;
+function otherName(question, queries) {
+  const own = C.coreQuery(question.replace(/(?:은|는)\s*요?\s*[?？~]*\s*$/, '')), body = own.replace(/(?:\s*(?:프로|맥스|플러스|울트라|미니|에어|라이트|pro|max|plus|ultra|mini|air|lite|fe|se))+$/i, '').trim(), tail = body.split(/\s+/).pop() || '';
+  if (!own || !body) return !!own;
+  // «갤럭시 S25 카메라는?» 은 그 전화기의 카메라 이야기다.
+  if (/^(?:카메라|스피커|키보드|마이크|이어폰|충전기|펜|화면)$/.test(tail) && (C.wanted(body.split(/\s+/).slice(0, -1).join(' '), []) || {}).model) return false;
+  // 번호로 끝나면 («애니웨어 3S») 모델이 고른 검색어에서 그 회사를 확인한다. «블루투스 5.3은?» 은 규격이다.
+  if (/\d/.test(tail)) return /[가-힣a-z]{2,}\s*[a-z]{0,3}\d/i.test(body) && !SPEC_NAME.test(body) && (!!C.wanted(body, []) || queries.some(q => !C.missing(body, q) && !!C.wanted(q, [])));
+  return !!C.wanted(tail, []) || (!!(C.wanted(body, []) || {}).line && !!C.knownLine(tail)) || require('./_convstate').categoryNounsOf(tail).length > 0;
+}
+/** 값을 넘기지 말라는 말. «10만원 정도» 와 달리 훨씬 싼 것도 맞다. */
+const AT_MOST = /이하|이내|미만|까지|안(?:으로|에서|쪽)|넘지|최대/;
+/**
+ * 받을 사람과 값만 말한 선물 질문에서 한 번 더 찾을 말 («부모님 선물 10만원 정도로 추천해줘» → «부모님 선물 10만원대»).
+ * 모델이 고른 «홍삼 선물세트» 에는 아기 병풍과 입장권이 나왔고, 이 말에는 8만~9만원짜리 선물이 나왔다 (실측 2026-12-28).
+ */
+function giftQuery(question, c) {
+  const words = C.coreQuery(question).split(/\s+/), at = words.findIndex(w => /^선물|선물$/.test(w)), value = (c && (c.budgetMin || c.budgetSaid)) || 0;
+  if (at < 0 || value < 10000 || AT_MOST.test(question)) return '';
+  const { OCCASION, GIVEN_TO } = require('./_ai-traits'), who = words.slice(0, at).concat(words[at].replace(/선물.*$/, '') || []);
+  if (!who.every(w => OCCASION.test(w) || GIVEN_TO.test(w)) || !words.slice(at + 1).every(w => /^(?:생각|드리|드릴|줄|주려|주고|보내|하려|알맞|센스|실용|특별|의미|감동|고급|부담)/.test(w))) return '';
+  return `${words.slice(0, at).concat(words[at].replace(/선물.*$/, '선물')).join(' ')} ${Math.floor(value / 10000)}만원대`;
+}
 const COMPARE_ASK = /비교|차이|\bvs\b|둘\s*중|셋\s*중|중에\s*(?:뭐|어떤|어느)|뭐가\s*(?:더\s*)?나/i;
 /** «에어팟 프로 3 가격 비교해줘» — 상품 하나의 값을 견주는 말이라, 상품 둘을 적었을 때만 비교 질문이다. */
 const PRICE_COMPARE = /(?:가격|최저가|값|시세)\s*(?:을|를|도|좀|이)?\s*(?:비교|차이)/g;
@@ -961,6 +1000,19 @@ async function answer(input, depsIn) {
   // 계획을 못 세웠으면 말만 보고 정한다 — 화면 상품을 가리키지 않는 질문은 새로 찾는 질문이다.
   if (!browse && !p.planned && contextItems.length && source !== 'modal' && !link && !V.points(question) && !V.asksTiming(question)) p.search = true;
   if (option && !(p.planned && p.search)) { p.search = true; p.queries = [option]; }
+  /*
+   * «비스포크 냉장고 지금 사는 게 나아 설날에 사는 게 나아?» — 이름 있는 상품을 지금 살지 물었는데, 계획이 일반 질문으로 보고 찾지 않았다 (실제 GPT 시험 17번).
+   * 그 상품의 가격 기록은 우리에게 있다. «에어컨 여름에 사야 해?» 처럼 종류와 때만 묻는 말은 그대로 둔다.
+   */
+  if (!browse && !link && p.planned && !p.search && at < 0 && ASKS_NOW.test(question)) {
+    // «그럼 소니로 할게. 지금 사면 돼?» 의 소니는 회사일 뿐 상품이 아니다 — 화면에 있는 그 상품으로 답한다.
+    const name = plainQuery(question, '', ''), want = C.wanted(name, []);
+    if (want && (want.model || want.solo || CS.categoryNounsOf(name).length) && !contextItems.some(it => !C.missing(name, it.title))) {
+      p.search = true;
+      p.queries = [name];
+      trace.forced = true;
+    }
+  }
   // «더 싼 거 없어?» · «다른 거 보여줘» 는 화면 상품으로 답할 수 없다.
   if (!browse && !p.search && contextItems.length && C.wantsMore(question)) {
     p.search = true;
@@ -969,6 +1021,20 @@ async function answer(input, depsIn) {
 
   // «샤오미 보조배터리» 를 찾다가 «20000mAh로 보여줘» — 화면에 있던 다른 용량의 상품 이름보다 찾던 이름이 먼저다.
   if (option && p.search && p.planned && C.wanted(lastProduct, contextItems.map(it => it.title))) option = C.carry(question, lastProduct, p.queries) || option;
+  /*
+   * «MX 마스터 3S 얼마야?» 다음의 «그럼 애니웨어 3S는?» 은 값을 묻는 말이고, «지금 사도 돼?» 다음이면 살 때를 묻는 말이다.
+   * 그것을 잇지 않아서 «추천해요» 로 답했다 (실제 GPT 시험 4번).
+   */
+  const asksSelf = q => PRICE_ASK.test(q) || V.asksTiming(q) || V.asksRecommend(q) || V.asksStock(q);
+  const echo = p.search && SHORT_ASK.test(question) && !asksSelf(question) && otherName(question, p.queries)
+    ? history.slice().reverse().filter(h => h.role === 'user').map(h => String(h.content || '')).find(t => !/^\[검증되지 않은/.test(t) && (!SHORT_ASK.test(t) || asksSelf(t))) || '' : '';
+  const echoed = !!echo && !V.asksRecommend(echo);
+  const timingAsked = V.asksTiming(question) || (echoed && V.asksTiming(echo));
+  const priceAsked = PRICE_ASK.test(question) || (echoed && !V.asksTiming(echo) && PRICE_ASK.test(echo));
+  // 새 상품을 물었으면 <조건> 에 앞 상품의 이름을 남기지 않는다 — «찾으신 MX 마스터 3S 와는 다른 모델이에요» 라고 했다. 더 싼 것·비슷한 것을 찾을 때는 앞 상품이 기준이다.
+  const nowLine = !memoryLine || !p.search || !p.planned || C.wantsMore(question) || C.wantsOther(question) ? memoryLine
+    : clean(CS.summaryLine({ ...conv.next, product: p.queries.length === 1 ? p.queries[0] : '' }, !moved), 300);
+
   // 무엇을 찾는 말인지 — «배터리 오래가는 이어폰» · «아이폰 17 배터리 얼마나 가?» 는 배터리를 찾는 말이 아니다.
   const said = p.search && p.planned ? C.readBy(question, p.queries) : question;
   const target = option || said;
@@ -982,8 +1048,10 @@ async function answer(input, depsIn) {
   let lists = [];
   let askedFor = [];
   let searchFailed = false;
+  const gift = p.search && !browse && !option && !link ? giftQuery(question, constraints) : '';
   if (p.search) {
     trace.searched = true;
+    const giftJob = gift ? searchAll([gift], deps, left(SEARCH_MS)) : null;
     let got = await searchAll(p.queries, deps, left(SEARCH_MS));
     // 검색어가 너무 좁아 0건이면 질문에 적힌 상품 이름으로 한 번 더 (eval 2026-12-13 Q15 «3만원대 기계식 키보드» 0건).
     const retryQuery = C.coreQuery(target) || clean(question, 60);
@@ -1000,6 +1068,8 @@ async function answer(input, depsIn) {
       }
     }
     if (got.ok) { lists = got.lists; askedFor = got.queries; } else searchFailed = true;
+    const gifts = await giftJob;
+    if (gifts && gifts.ok && gifts.items.length) { lists = gifts.lists.concat(lists); askedFor = gifts.queries.concat(askedFor); searchFailed = false; }
     /*
      * 색·용량까지 적어 찾으면 그 상품이 안 나올 때가 있다 — «갤럭시 버즈3 프로 블랙» 에는 케이스만 나왔고, «갤럭시 버즈3 프로» 에는 본품이 나왔다 (실제 GPT 시험 14·17번).
      * 콕 집은 상품이 하나도 없으면 이름만으로 한 번 더 찾는다. 색이 안 적힌 상품이면 안 적혔다고 밝히고 보여 준다.
@@ -1077,7 +1147,20 @@ async function answer(input, depsIn) {
   const matcherOf = it => { const g = groups.find(x => x.items.includes(it)); return g ? g.M : only && context.includes(it) ? only.M : null; };
   // 앞에서 정한 예산은 새 후보에만 건다 — 지금 보고 있는 상품을 두고 묻는데 «예산 밖» 이라며 답을 피하지 않는다.
   let context = useContext && !browse ? contextItems.filter(it => (budgetNow ? inBudget(it) : true)) : [];
-  let picked = pickAcross(fits, null, buyable ? DROPS_LOOK : 0);
+  /*
+   * «선물 10만원 정도로» — 말한 값의 절반도 안 되는 것은 그만한 선물이 아니다. 26,900원짜리를 첫째로 권했다 (실제 GPT 시험 18번). «이하 · 까지» 라고 했으면 싼 것도 맞다.
+   * 검색어가 여럿이면(선물) 자기 검색어와 아무 상관이 없는 상품은 뒤로 보낸다 — «홍삼 선물세트» 에 입장권과 아기 병풍이 나왔다.
+   */
+  const around = !browse && budget.max && !budget.min && !budget.cap && constraints.budgetSaid > 0 && budget.max > constraints.budgetSaid && !AT_MOST.test(question) ? constraints.budgetSaid : 0;
+  const close = it => !around || C.priceOf(it) >= around / 2;
+  const several = groups.length > 1 && !compared;
+  const kin = it => !several || groups.some(g => g.items.includes(it) && g.queries.some(q => q === gift || CK.touches(q, it.title)));
+  let picked = [];
+  const limit = buyable ? DROPS_LOOK : MAX_PRODUCTS;
+  for (const [ok, few] of [[it => kin(it) && close(it), limit], [close, 1], [kin, 1], [() => true, 1]]) {
+    const had = new Set(picked.map(keyOf));
+    if (picked.length < few) picked = picked.concat(pickAcross(fits, it => ok(it) && !had.has(keyOf(it)), limit - picked.length));
+  }
   try { if (picked.length) await deps.attachHistory(picked); } catch (_) { /* 기록 없이 */ }
   const statOf = it => L.normItem(L.fromSearchResult(it)).hist;
   if (buyable) {
@@ -1110,14 +1193,19 @@ async function answer(input, depsIn) {
    * 모델에게 부탁만 해 두었더니, 두 달째 값이 그대로인 것을 두고 기록이 3일뿐인 것을 첫째로 권했다 (실제 GPT 시험 1번).
    */
   const recommend = V.asksRecommend(question);
-  const callOf = it => (V.callFor(statOf(it), C.priceOf(it), today, deps.dealOf) || {}).call;
+  const callOf = it => (CK.isRental(it.title) ? V.RENTED : V.callFor(statOf(it), C.priceOf(it), today, deps.dealOf) || {}).call;
+  // «LG 올레드 TV 65인치 지금 사도 돼?» — 똑같이 맞는 것이 여럿이면 판정할 수 있는 것부터 본다. 기록이 하루뿐인 것을 골라 «모른다» 고 했다 (실제 GPT 시험 6번).
+  if (timingAsked && p.search && !recommend && !buyable && !compared) {
+    const level = it => (matcherOf(it) ? matcherOf(it).of(it.title).rank : 0), blind = it => (callOf(it) === 'unknown' ? 1 : 0);
+    picked = picked.map((it, i) => ({ it, i, far: level(it) * 2 + blind(it) })).sort((a, b) => a.far - b.far || a.i - b.i).map(x => x.it);
+  }
   const plainWords = CK.asksPopular(question) ? CK.withoutPopular(question) : question;
   // «무선 청소기 괜찮은 거 있어?» 도 골라 달라는 말이다. 상품 하나의 값이나 살 때를 묻는 말은 아니다.
-  const open = recommend || (groups.length === 1 && !groups[0].M.model && !option && !link && !V.asksTiming(question) && !PRICE_ASK.test(question));
+  const open = recommend || (groups.length === 1 && !groups[0].M.model && !option && !link && !timingAsked && !priceAsked);
   // 다른 것보다 두 배 넘게 비싼 것은 «똑같이 맞는» 상품이 아니다.
   const usual = CK.median(picked.map(it => C.priceOf(it)).filter(n => n > 0));
   const ready = !open || buyable || compared || !p.search || C.ownOrder(question) ? []
-    : picked.filter(it => V.good({ call: callOf(it) }) && C.priceOf(it) <= usual * 2 && !(matcherOf(it) && matcherOf(it).of(it.title).rank) && !C.untold(plainWords, it.title).length);
+    : picked.filter(it => V.good({ call: callOf(it) }) && (close(it) || !picked.some(close)) && C.priceOf(it) <= usual * 2 && !(matcherOf(it) && matcherOf(it).of(it.title).rank) && !C.untold(plainWords, it.title).length);
   const seen = new Set();
   const pool = context.slice(0, p.search ? 3 : MAX_PRODUCTS).concat(picked)
     .filter(it => !seen.has(keyOf(it)) && seen.add(keyOf(it))).slice(0, MAX_PRODUCTS);
@@ -1135,7 +1223,6 @@ async function answer(input, depsIn) {
     if (near) outside = { name: shortName(near.title), price: C.priceOf(near), priceText: won(C.priceOf(near)) };
   }
   trace.outsideBudget = !!outside;
-  const timingAsked = V.asksTiming(question);
   // «더 싼 거 없어?» 는 예산을 말한 것이 아니다 — 지금 본 것보다 싼 것이 없다고 답한다.
   const cheaper = !budgetNow && C.asksCheaper(question);
   /*
@@ -1225,7 +1312,7 @@ async function answer(input, depsIn) {
       { role: 'system', content: ANSWER_SYSTEM },
       ...history,
       { role: 'user', content: `<상품>\n${lines.map(o => JSON.stringify(o)).join('\n') || '(없음)'}\n</상품>\n`
-        + (memoryLine ? `<조건>${memoryLine}</조건>\n` : '')
+        + (nowLine ? `<조건>${nowLine}</조건>\n` : '')
         + (focus >= 0 ? `<가리킨 상품>P${focus + 1}</가리킨 상품>\n` : '')
         + (readyRefs.length && readyRefs.length < lines.length ? `<먼저 권할 상품>${readyRefs.join(', ')}</먼저 권할 상품>\n` : '')
         + (browse && trace.buyable ? `<안내>${BROWSE_HINT}</안내>\n` : '')
@@ -1267,7 +1354,7 @@ async function answer(input, depsIn) {
   // 없는 상품이라고는 첫 줄에서 이미 말했다 — 같은 말만 되풀이한 글이면 비슷한 상품 목록으로 바꾼다.
   if (absent && !picks.length && text.length < 120 && REFUSES.test(text) && !/\d\s*원/.test(text)) text = '';
   // 값을 묻는 말에 금액으로 답했으면, 그 금액인 상품이 하나뿐일 때 그 카드를 붙인다.
-  if (!picks.length && PRICE_ASK.test(question)) {
+  if (!picks.length && priceAsked) {
     const said = wonAmounts(text);
     const told = lines.filter(o => said.includes(o.price));
     if (told.length === 1) picks = [told[0].ref];
@@ -1289,7 +1376,7 @@ async function answer(input, depsIn) {
   const denial = o => (o && text ? CK.denied(text, { M: matcherOf(itemOf(o)), title: itemOf(o).title, name: o.name, question, price: o.price, recorded: !!(o.timing && o.timing.call !== 'unknown'), fits: !groups.some(g => g.above), compared }) : '');
   // 상품을 고르지도 않고 «지금 가격은 확인하지 못했어요» 라고만 한 짧은 글도 같다.
   const disowns = o => { const what = denial(o); return what === 'thing' || (!!what && hollow); };
-  const denies = !picks.length && (!text || REFUSES.test(text) || disowns(lines[0]) || (hollow && (V.asksRecommend(question) || PRICE_ASK.test(question) || budgetNow || (timingAsked && known))));
+  const denies = !picks.length && (!text || REFUSES.test(text) || disowns(lines[0]) || (hollow && (V.asksRecommend(question) || priceAsked || budgetNow || (timingAsked && known))));
   // 비교할 상품마다 하나씩 — 모델이 고르지 못했을 때만 쓴다.
   const pair = sides.length > 1 ? sides.map(w => ofKind(lines.filter(isSide(w)), w.label)[0]).filter((o, i, a) => o && a.indexOf(o) === i) : [];
   let listed = settled === 'near' ? lines : null;
@@ -1297,7 +1384,7 @@ async function answer(input, depsIn) {
   const both = compared && !absent && groups.length > 1 ? groups.map(g => lines.find(o => g.items.includes(itemOf(o)))).filter(Boolean) : [];
   if (both.length > 1 && both.length === groups.length && both.some(disowns)) { listed = both; picks = []; text = ''; trace.gate.push('FALSE_EMPTY'); }
   else if (denies && !absent && pair.length > 1) picks = pair.map(o => o.ref);
-  else if (denies && !absent && !compared && p.search && (timingAsked || PRICE_ASK.test(question) || V.asksRecommend(question) || (text && (budget.any || WANTS.test(question))))) {
+  else if (denies && !absent && !compared && p.search && (timingAsked || priceAsked || V.asksRecommend(question) || (text && (budget.any || WANTS.test(question))))) {
     const name = (plainAsk && aimed) || C.coreQuery(target);
     const namesOne = !!(want && want.model);
     // 본품을 찾는데 부속만 있으면 없다는 말이 맞다. 프로를 찾는데 프로 맥스만 있어도 그렇다.
@@ -1313,7 +1400,7 @@ async function answer(input, depsIn) {
     const least = Math.min(...own.map(o => C.missing(name, o.title)));
     own = own.filter(o => C.missing(name, o.title) === least);
     // «노트북 추천해줘» 에 노트북을 두고도 까닭 없이 없다고만 했다 — 권하지는 않고 찾은 것을 보여 준다.
-    if (own.length && text && !want && (!name.includes(' ') || !(timingAsked || PRICE_ASK.test(question)))) {
+    if (own.length && text && !want && (!name.includes(' ') || !(timingAsked || priceAsked))) {
       // «45만원 정도» 는 45만원에 가까운 것부터.
       const near = /정도|쯤|안팎|내외|전후/.test(question) && budget.max && (constraints.budgetSaid || budget.max);
       listed = near ? own.slice().sort((a, b) => Math.abs(a.price - near) - Math.abs(b.price - near)) : own;
@@ -1341,7 +1428,7 @@ async function answer(input, depsIn) {
     const seenAs = ref => only.M.of(itemOf(lines[byRef.get(ref)]).title), fit = ref => seenAs(ref).rank;
     // «맥세이프 케이스» 에 그 말이 안 적힌 것을 골랐으면 적힌 것으로 바꾼다.
     const worded = only && only.M.spare && seenAs(picks[0]).has('trait?') ? lines.filter(o => only.items.includes(itemOf(o)) && !fit(o.ref)).map(o => o.ref) : [];
-    const exacts = exactRefs(target, lines, picks[0], timingAsked || PRICE_ASK.test(question), aimed).filter(ref => !(only && only.M.spare) || fit(ref) < fit(picks[0]));
+    const exacts = exactRefs(target, lines, picks[0], timingAsked || priceAsked, aimed).filter(ref => !(only && only.M.spare) || fit(ref) < fit(picks[0]));
     const right = exacts.length ? exacts : worded;
     if (right.length) { picks = right.slice(0, 3); text = ''; trace.gate.push('WRONG_MODEL'); }
   }
@@ -1352,12 +1439,26 @@ async function answer(input, depsIn) {
   }
   // 살 때나 값을 물었는데 모델이 고르지 않았으면, 물어본 그 상품으로 답한다. 상품 하나를 콕 집은 질문이면 목록에는 그 상품만 있다.
   const exact = !!only && only.state === 'found' && only.M.model;
-  if (!picks.length && trace.llm === 'ok' && !absent && (timingAsked ? focus >= 0 || lines.length === 1 || exact : (PRICE_ASK.test(question) && (focus >= 0 || exact)) || (!!option && exact))) {
-    picks = [lines[Math.max(0, focus)].ref];
+  if (!picks.length && trace.llm === 'ok' && !absent && (timingAsked ? focus >= 0 || lines.length === 1 || exact || (known && !/[?？]/.test(text)) : (priceAsked && (focus >= 0 || exact)) || (!!option && exact))) {
+    picks = [(focus >= 0 ? lines[focus] : spelled[0] || lines[0]).ref];
     if (REFUSES.test(text)) { text = ''; trace.gate.push('FALSE_EMPTY'); }
   }
+  // «다이슨 에어랩 품절이야?» 에 이름만 늘어놓고 카드를 붙이지 않았다 — 눌러서 확인할 수 있게 보여 준다 (실제 GPT 시험 9번).
+  const stockOnly = (V.asksStock(question) || (echoed && V.asksStock(echo))) && !priceAsked && !timingAsked && !recommend && !compared && !absent;
+  if (stockOnly && !picks.length && !listed && (focus >= 0 || known)) {
+    picks = focus >= 0 ? [lines[focus].ref] : (spelled.length ? spelled : lines.filter(o => only.items.includes(itemOf(o)))).slice(0, 3).map(o => o.ref);
+  }
+  // 값을 물었는데 이름만 늘어놓고 값은 말하지 않았다 — 찾은 그 상품들의 값을 보여 준다. 어느 것인지 되묻는 글은 그대로 둔다.
+  if (!picks.length && priceAsked && !timingAsked && !absent && !compared && !listed && text && !/[?？]/.test(text) && !wonAmounts(text).length) picks = spelled.slice(0, 3).map(o => o.ref);
+  // 살 때를 물었는데 기록이 모자란 것을 골랐고, 똑같이 맞으면서 판정할 수 있는 것이 있으면 그것으로 답한다. 앞의 것이 더 싸면 함께 알린다.
+  let judged = null;
+  if (timingAsked && p.search && focus < 0 && picks.length && !recommend && !compared && !browse && !absent && !C.wantsMore(question)) {
+    const first = lines[byRef.get(picks[0])], blind = o => !o.timing || o.timing.call === 'unknown';
+    judged = blind(first) ? spelled.find(o => !blind(o) && o.price <= first.price * 2) : null;
+    if (judged) { picks = [judged.ref].concat(picks).slice(0, 3); text = ''; trace.gate.push('NO_RECORD'); }
+  }
   // 가리킨 상품의 값이나 살 때를 물었는데 다른 상품을 앞세웠으면 가리킨 상품으로 되돌린다.
-  if (picks.length && focus >= 0 && picks[0] !== lines[focus].ref && (timingAsked || PRICE_ASK.test(question)) && !recommend && !compared && !C.wantsMore(question)) {
+  if (picks.length && focus >= 0 && picks[0] !== lines[focus].ref && (timingAsked || priceAsked) && !recommend && !compared && !C.wantsMore(question)) {
     picks = [lines[focus].ref]; text = ''; trace.gate.push('WRONG_FOCUS');
   }
   // 지금 사도 되는 것이 있는데 하나도 고르지 않았으면 값이 가장 가까운 것을 더한다 — 결론 아래에 «바로 사실 거면 ○○도 있어요» 가 붙는다 (V.instead).
@@ -1386,20 +1487,21 @@ async function answer(input, depsIn) {
    * «이거 방수 돼?» 에 «추천해요» 로 시작하면 묻지 않은 말이다.
    */
   const first = picks.length ? lines[byRef.get(picks[0])] : null;
-  // «화이트는?» 은 그 옵션의 값을 묻는 말이다.
-  const priced = PRICE_ASK.test(question) || !!option;
+  // «화이트는?» 은 그 옵션의 값을 묻는 말이다. «스위치 2 재고 있어?» 처럼 상품 하나를 콕 집은 말에도 «추천해요» 대신 값부터 말한다.
+  const priced = priceAsked || stockOnly || !!option || (!!only && only.M.model);
   // «○○ 핫딜 떴어?» 는 추천해 달라는 말이 아니라 지금 싼지 묻는 말이다.
   const dealAsked = buyable && !recommend && !!only && only.M.model;
   // «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다.
   const none = buyable && !browse && !trace.buyable && !dealAsked && !dealsSeen && !(only && only.M.model);
   const lead = browse || absent ? '' : first && first.timing && (p.search || recommend || timingAsked || compared || priced)
-    ? V.lead(first, { timing: (timingAsked || dealAsked) && !recommend && !compared, price: priced && !recommend && !compared, none })
+    ? V.lead(first, { timing: (timingAsked || dealAsked) && !recommend && !compared, price: priced && !recommend && !compared, stock: stockOnly, none })
     : '';
   // 상품 이름에 적혀 있지 않은 것은 결론 바로 뒤에 말한다 — 색을 모르는 상품의 값을 «화이트» 의 값처럼 답하지 않는다.
   const caution = first && !absent && !browse && !compared && matcherOf(itemOf(first)) ? CK.notice(matcherOf(itemOf(first)), itemOf(first).title) : '';
   const ranked = CK.asksPopular(question);
   const checked = V.check(text, lines, lead ? first : null, question, {
-    specs: L.unverifiedSpecs,
+    specs: L.unverifiedSpecs, stock: stockOnly && !!lead,
+    told: history.map(h => String(h.content || '')).concat(contextItems.map(it => String((it && it.title) || '')), outside ? outside.name : '', absent).join(' '),
     unfounded: (s, about) => {
       if (ranked && CK.repeatsUnranked(s)) return 'REPEAT';
       const why = CK.unfounded(s, about && { ...about, title: itemOf(about).title }, about && matcherOf(itemOf(about)));
@@ -1431,6 +1533,8 @@ async function answer(input, depsIn) {
 
   const topped = chosen.length > 0 && budget.cap && chosen[0].price > budget.cap && groups.some(g => g.above && g.items.includes(itemOf(chosen[0])));
   if (topped && !absent) head = `예산 안에는 없어서, ${won(chosen[0].price - budget.cap)} 더 비싼 상품을 보여 드려요.${head ? `\n\n${head}` : ''}`;
+  // 말한 값에 가까운 것이 하나도 없었으면 그렇다고 먼저 말한다.
+  if (around && !topped && head && !absent && !picked.some(close)) head = `${around % 10000 ? won(around) : around / 10000 + '만원'} 안팎의 상품은 찾지 못해서, 더 싼 상품을 보여 드려요.\n\n${head}`;
   if (ranked && head && !absent && !browse) head = `판매 순위는 알 수 없어서, 가격 기록을 보고 골랐어요.\n\n${head}`;
 
   const cards = chosen.map(o => cardOf(itemOf(o))).filter(Boolean);
@@ -1448,7 +1552,7 @@ async function answer(input, depsIn) {
   else if (p.search && (p.planned || C.coreQuery(question))) remember.product = p.queries[0];
   if (gated.failures.length) return { ...gated.payload, followups: [], engine: 'lite', lite: trace, remember };
 
-  const aside = !head || absent || browse ? '' : compared ? V.beside(chosen.slice(1)) : V.instead(chosen[0], chosen.slice(1));
+  const aside = !head || absent || browse ? '' : compared ? V.beside(chosen.slice(1)) : stockOnly ? '' : V.instead(chosen[0], chosen.slice(1)) || (judged ? V.cheaperUnknown(chosen[0], chosen.slice(1)) : '');
   return reply([[head, caution].filter(Boolean).join('\n'), aside, gated.payload.text].filter(Boolean).join('\n\n'), gated.payload.items, chosen,
     { lines, compared, timing: timingAsked, lead: !!head && !absent, browse, asked: none || (!recommend && !compared && !browse && (!p.search || timingAsked || dealAsked || priced)), remember });
 }
@@ -1457,5 +1561,5 @@ module.exports = {
   enabled, shouldUse, answer,
   _internal: { parseJson, refsIn, wonAmounts, plan, productLine, allowedWon, fallbackText, cleanLlmArtifacts,
     shortName, cutName, conditionTags, fixQuotes, pickAcross, dropUnknownPrices, formatBareWon, bareUnknownWon, nameRefs, mainOnly, searchAll, stripModifiers,
-    asksHotdeal, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
+    giftQuery, otherName, asksHotdeal, PLAN_SYSTEM, ANSWER_SYSTEM, PLAN_SCHEMA, ANSWER_SCHEMA }
 };
