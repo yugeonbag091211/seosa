@@ -6,8 +6,8 @@
  * 여기서는 다시 정하지 않는다.
  *
  *   SEALED  규칙을 만들 때 보지 않은 상품으로 «딱 한 번» 채점한 결과. 다시 채점해 좋은 숫자로 바꾸지 않는다.
- *   live    RULE_SINCE 부터 실제로 한 판정. 2주가 지나야 셀 수 있다. 상품 번호 끝 두 자리로 뽑은 상품을
- *           전부 센다 — 잘 맞은 상품을 골라 넣을 수 없게.
+ *   live    RULE_SINCE 이후 표본 상품의 일별 최저가로 판정을 재계산한다.
+ *           사용자에게 보낸 답변은 저장하거나 채점하지 않는다.
  *
  * 저장하는 것이 없다. 페이지를 그릴 때 기록에서 세고 CDN 이 하루 들고 있는다 — 기록이 하루에 한 번 바뀌고, 셀 때마다 표본 전체를 읽는다.
  */
@@ -18,11 +18,11 @@ const T = require('./_buytiming');
 const NEED_DAYS = Math.ceil(T.HORIZON_DAYS / 2);
 const GOOD = ['low', 'flat'];
 
-/** 실제 판정 표본 — 번호가 이 두 자리로 끝나는 쿠팡 상품 (약 100개 중 1개). */
+/** 최근 표본 — 번호가 이 두 자리로 끝나는 쿠팡 상품 (약 100개 중 1개). */
 const SAMPLE_TAIL = '37';
 /** 최근 이만큼의 판정만 센다. 상품이 바뀌고 규칙이 바뀌면 옛 성적은 지금과 다르다. */
 const LIVE_DAYS = 60;
-/** 이보다 적으면 우연이다 — 실제 성적을 아직 보여 주지 않는다. */
+/** 최근 표본의 성적을 표시할 최소 판정 수와 상품 수. */
 const LIVE_MIN = { wait: 50, buy: 100, products: 15 };
 const MISSES = 4;
 
@@ -89,19 +89,20 @@ function missesOf(rows, max) {
   return out.map(r => ({ pid: r.pid, title: r.title, date: r.date, price: r.price, call: r.call, low: r.low, lowDate: r.lowDate }));
 }
 
-/* ── 실제로 한 판정 ────────────────────────────────────────────── */
+/* ── 최근 표본 채점 ────────────────────────────────────────────── */
 
 const PAGE = 1000;     // DB 가 한 번에 주는 줄 수
 const LANES = 6;
 
-/** 표본 상품과 하루 한 점짜리 가격 기록. 읽기만 한다. */
-async function loadSample(since) {
-  const db = require('./_supabase');
+/** 한국 시간으로 since부터 오늘 시작 전까지, 같은 옵션의 하루 최저가만 뽑는다. */
+async function loadSample(since, today, db = require('./_supabase')) {
   const P = require('./_price');
+  const { exactOptionRows } = require('./_pricestat');
+  const start = P.kstDayStartUtc(since), end = P.kstDayStartUtc(today);
   const products = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db.from('products').select('product_id, vendor_item_id, title')
-      .eq('mall', '쿠팡').like('product_id', '%' + SAMPLE_TAIL).gte('collected_at', since + 'T00:00:00+09:00').order('product_id').range(from, from + PAGE - 1);
+    const { data, error } = await db.from('products').select('product_id, vendor_item_id, link, title')
+      .eq('mall', '쿠팡').like('product_id', '%' + SAMPLE_TAIL).gte('collected_at', start).order('product_id').range(from, from + PAGE - 1);
     if (error) throw new Error(error.message);
     products.push(...(data || []));
     if ((data || []).length < PAGE) break;
@@ -111,9 +112,11 @@ async function loadSample(since) {
   const byId = new Map(products.map(p => [String(p.product_id), []]));
   const read = async chunk => {
     for (let from = 0; ; from += PAGE) {
-      const r = await db.from('price_history').select('product_id, vendor_item_id, recorded_date, recorded_at, price')
-        .in('product_id', chunk.map(p => p.product_id)).eq('mall', '쿠팡').gte('recorded_date', since)
-        .order('recorded_at').order('product_id').range(from, from + PAGE - 1);
+      // recorded_date는 UTC 기준이라 한국 시간 새벽의 기록을 전날로 잡는다.
+      const r = await db.from('price_history').select('product_id, vendor_item_id, recorded_at, price')
+        .in('product_id', chunk.map(p => p.product_id)).eq('mall', '쿠팡')
+        .gte('recorded_at', start).lt('recorded_at', end)
+        .order('recorded_at').order('product_id').order('vendor_item_id').range(from, from + PAGE - 1);
       if (r.error) throw new Error(r.error.message);
       (r.data || []).forEach(row => { const l = byId.get(String(row.product_id)); if (l) l.push(row); });
       if ((r.data || []).length < PAGE) return;
@@ -123,7 +126,9 @@ async function loadSample(since) {
   await Promise.all(Array.from({ length: LANES }, async () => { while (queue.length) await read(queue.shift()); }));
   return products.map(p => {
     const days = new Map();
-    P.acceptedObservations(P.sameVendorRows(byId.get(String(p.product_id)), p.vendor_item_id)).forEach(r => {
+    // AI와 같이 옵션을 식별할 수 없으면 다른 옵션의 값을 가져오지 않는다.
+    const rows = exactOptionRows(byId.get(String(p.product_id)), P.vendorIdOf(p), true);
+    P.acceptedObservations(rows).forEach(r => {
       const d = P.observedKstDate(r);
       if (d && !(days.get(d) <= r.price)) days.set(d, Number(r.price));
     });
@@ -131,16 +136,19 @@ async function loadSample(since) {
   });
 }
 
-/** 실제로 한 판정의 성적. 아직 셀 만큼 쌓이지 않았으면 null — 그때는 DB 도 읽지 않는다. */
+/** 2주가 모두 끝난 기준일만 채점한다. 첫 기준일의 결과가 나오기 전에는 DB도 읽지 않는다. */
 async function live(today, load) {
-  const until = iso(day(today) - T.HORIZON_DAYS);
+  const last = day(today) - 1;
+  const until = iso(last - T.HORIZON_DAYS);
   if (until < T.RULE_SINCE) return null;
-  const from = [T.RULE_SINCE, iso(day(today) - T.HORIZON_DAYS - LIVE_DAYS)].sort()[1];
-  const series = await (load || loadSample)(iso(day(from) - T.WINDOW_DAYS));
+  // 양 끝을 포함해 최근 LIVE_DAYS일, 각 판정도 기준일 포함 WINDOW_DAYS일.
+  const from = iso(Math.max(day(T.RULE_SINCE), day(until) - LIVE_DAYS + 1));
+  const series = await (load || loadSample)(iso(day(from) - T.WINDOW_DAYS + 1), today);
   const rows = [];
-  series.forEach(s => scoreSeries(s.points, { from, until, last: today }).forEach(r => rows.push({ ...r, pid: s.pid, title: s.title })));
+  const window = { from, until, last: iso(last) };
+  series.forEach(s => scoreSeries(s.points, window).forEach(r => rows.push({ ...r, pid: s.pid, title: s.title })));
   const t = tally(rows);
-  if (t.wait.n < LIVE_MIN.wait || t.buy.n < LIVE_MIN.buy || t.wait.products < LIVE_MIN.products) return null;
+  if (t.wait.n < LIVE_MIN.wait || t.buy.n < LIVE_MIN.buy || Math.min(t.wait.products, t.buy.products) < LIVE_MIN.products) return null;
   return { from, until, products: t.all.products, ...t, misses: missesOf(rows, MISSES) };
 }
 
@@ -149,10 +157,11 @@ async function live(today, load) {
 const pct = x => Math.round(x * 100) + '%';
 const num = n => Number(n).toLocaleString('ko-KR');
 const kday = d => { const [, m, dd] = d.split('-').map(Number); return `${m}월 ${dd}일`; };
+const fullDate = d => `${d.slice(0, 4)}년 ${kday(d)}`;
 
 const CSS = [
   '.score{display:grid;grid-template-columns:minmax(0,1fr);gap:34px;margin:26px 0 40px}',
-  '.score h2{font-size:1.15rem;margin:0 0 4px;color:var(--ink)}.score .say{font-size:1.02rem;margin:0;word-break:keep-all}',
+  '.score h2{font-size:1.15rem;margin:0 0 4px;color:var(--ink);word-break:keep-all}.score .say{font-size:1.02rem;margin:0;word-break:keep-all}',
   '.dots{display:flex;gap:7px;margin:12px 0 10px}.dots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--c);box-sizing:border-box}.dots i.on{background:var(--c)}',
   '.is-wait{--c:var(--up)}.is-buy{--c:var(--down)}.score .n{font-size:.82rem;color:var(--soft);margin:0}',
   '.miss{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}.miss li{padding:13px 0;border-bottom:1px solid var(--line);font-size:.92rem;line-height:1.55;word-break:keep-all}',
@@ -177,29 +186,30 @@ function body(live) {
   const miss = r => `<li><a href="/p/${encodeURIComponent(r.pid)}">${esc(require('./_seo').shortName(r.title, 60))}</a>
     <span>${kday(r.date)} ${T.won(r.price)} · ${T.HEAD[r.call]} → ${r.call === 'wait' ? '2주 동안 3%도 내리지 않았어요' : `${kday(r.lowDate)}에 ${T.won(r.low)}까지 내렸어요`}</span></li>`;
   const how = live ? [
-    `${kday(d.from)}부터 ${kday(d.until)}까지 실제로 한 판정이에요. 번호가 ${SAMPLE_TAIL}로 끝나는 쿠팡 상품을 골라내지 않고 전부 셌어요.`,
-    `처음 규칙을 정했을 때는 “기다리세요” ${pct(SEALED.wait.hit / SEALED.wait.n)}, “사도 좋아요” ${pct(1 - SEALED.buy.hit / SEALED.buy.n)}였어요.`
+    `${fullDate(d.from)}부터 ${fullDate(d.until)}까지, 번호가 ${SAMPLE_TAIL}로 끝나는 쿠팡 상품 가운데 같은 옵션의 가격이 모인 것을 모두 채점했어요.`,
+    `처음 채점했을 때는 “기다리세요”가 ${pct(SEALED.wait.hit / SEALED.wait.n)}, “사도 좋아요”가 ${pct(1 - SEALED.buy.hit / SEALED.buy.n)} 맞았어요.`
   ] : [
-    `규칙을 만들 때 보지 않은 상품 ${num(SEALED.sampled)}개를 골라, 지난 기록으로 한 번만 채점했어요. 그날 이 규칙이 있었다면 했을 말이에요.`,
-    `결과를 알 만큼 값이 모인 상품은 ${SEALED.products}개, 판정은 ${num(SEALED.all.n)}번이에요. 상품마다 따로 평균 내면 “사도 좋아요”는 ${pct(1 - SEALED.buy.perProduct)}예요.`,
-    `규칙은 ${kday(T.RULE_SINCE)}부터 써요. 실제로 한 말의 성적은 2주 뒤부터 여기에 나와요.`
+    `규칙을 만들 때 보지 않은 상품 ${num(SEALED.sampled)}개를 골라 ${fullDate(SEALED.on)}에 한 번 채점했어요. 결과를 알 만큼 가격이 모인 상품은 ${num(SEALED.products)}개예요.`,
+    `“사도 좋아요”를 상품마다 따로 평균 내면 ${pct(1 - SEALED.buy.perProduct)} 맞았어요.`,
+    `${fullDate(T.RULE_SINCE)}부터의 가격은 따로 채점해요. 2주가 지나고 기록이 충분히 모이면 여기에 보여 드려요.`
   ];
   return `<nav class="crumb" aria-label="경로"><a href="/">홈</a> › 판정 성적표</nav>
-  <h1>SEOSA 의 말, 얼마나 맞았을까요?</h1>
-  ${live ? '' : '<p class="yet">아직 실제로 한 말이 아니라, 지난 가격 기록에 이 규칙을 대 본 결과예요.</p>'}
+  <h1>서사의 판정, 얼마나 맞았을까요?</h1>
+  <p class="yet">${live ? '최근' : '지난'} 가격 기록으로 상품 ${num(d.products)}개를 채점한 결과예요. 대화에서 드린 답을 하나하나 센 것은 아니에요.</p>
   <div class="score">
-    ${block('wait', T.HEAD.wait, wait, '2주 안에 3% 이상 싸졌어요.', `${num(d.wait.n)}번 중 ${num(d.wait.hit)}번 · 찍어서 맞힐 확률 ${pct(any)}`)}
-    ${block('buy', `${T.HEAD.low}”, “${T.HEAD.flat}`, buy, '2주 안에 3% 이상 싸지지 않았어요.', `${num(d.buy.n)}번 중 ${num(d.buy.n - d.buy.hit)}번 · 찍어서 맞힐 확률 ${pct(1 - any)}`)}
+    ${block('wait', T.HEAD.wait, wait, '2주 안에 3% 이상 싸졌어요.', `${num(d.wait.n)}번 중 ${num(d.wait.hit)}번 · 아무 날이나 골랐을 때 ${pct(any)}`)}
+    ${block('buy', `${T.HEAD.low}”, “${T.HEAD.flat}`, buy, '2주 안에 3% 이상 싸지지 않았어요.', `${num(d.buy.n)}번 중 ${num(d.buy.n - d.buy.hit)}번 · 아무 날이나 골랐을 때 ${pct(1 - any)}`)}
     ${d.misses.length ? `<section><h2>${live ? '최근에 틀린 판정' : '이 규칙이 틀렸을 때'}</h2><ul class="miss">${d.misses.map(miss).join('')}</ul></section>` : ''}
     <section><h2>이렇게 셌어요</h2><ul class="how">${how.concat(
-      `그날까지의 가격만 보고 판정한 뒤, 다음 2주 동안 지금 값보다 3% 넘게 싸진 날이 있었는지 봐요. 2주 중 ${NEED_DAYS}일 이상 값을 본 판정만 세요.`,
+      `그날까지의 가격만 보고 판정한 뒤, 다음 2주 동안 3% 이상 싸진 날이 있었는지 봤어요. 2주 중 ${NEED_DAYS}일 이상 가격을 확인한 판정만 셌어요.`,
+      `판정은 모두 ${num(d.all.n)}번이에요. 그중 기다리거나 사도 된다고 한 ${num(d.wait.n + d.buy.n)}번을 채점했고, 나머지는 어느 쪽인지 알기 어렵다고 한 날이에요.`,
       '앞으로도 이만큼 맞는다는 뜻은 아니에요.').map(t => `<li>${t}</li>`).join('')}</ul></section>
   </div>`;
 }
 
 function render(liveScore) {
   const d = liveScore || SEALED;
-  const say = `${liveScore ? '' : '지난 가격 기록에 대 보니 '}“기다리세요”는 10번 중 ${Math.round(d.wait.hit / d.wait.n * 10)}번, “지금 사도 좋아요”는 10번 중 ${Math.round((1 - d.buy.hit / d.buy.n) * 10)}번 맞았어요. 틀린 판정도 보여 드려요.`;
+  const say = `상품 ${num(d.products)}개의 가격 기록으로 채점해 보니 “기다리세요”는 10번 중 ${Math.round(d.wait.hit / d.wait.n * 10)}번, “지금 사도 좋아요”는 10번 중 ${Math.round((1 - d.buy.hit / d.buy.n) * 10)}번 맞았어요. 틀린 판정도 보여 드려요.`;
   const { SITE } = require('./_product-page')._internal;
   return require('./_seo-pages')._internal.layout({
     title: '판정 성적표 · SEOSA', description: say, indexable: true, canonical: `${SITE}/score`,
@@ -211,7 +221,7 @@ function render(liveScore) {
 async function scoreHandler(req, res) {
   let score = null;
   try { score = await live(require('./_price').kstToday()); } catch (e) {
-    console.warn(`[scorecard] 실제 성적을 세지 못함(처음 채점한 값으로 보여 줌): ${e.message}`);
+    console.warn(`[scorecard] 최근 표본을 채점하지 못해 처음 채점한 값을 표시합니다. ${e.message}`);
   }
   require('./_http').cachePublic(res, 24 * 3600, 24 * 3600);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
