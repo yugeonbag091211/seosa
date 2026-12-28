@@ -91,13 +91,16 @@ function onlyTiming(q) {
 
 const quoted = name => `「${name}」`;
 const SEE_STOCK = '재고는 판매처에서 확인해 주세요.';
+/** 값이 다른 것의 5분의 1도 안 되는 상품에 붙인다 — 약정폰 · 장난감 같은 것이 섞인다. */
+const TOO_CHEAP = '다른 상품보다 훨씬 싸서 구성과 조건을 꼭 확인해 주세요.';
 const good = t => !!t && (t.call === 'low' || t.call === 'flat');
 
 /**
  * 답의 첫머리.
  * @param {{name:string, priceText:string, timing:object}} line  추천 1위(또는 물어본 상품)
  * @param {{timing?:boolean, price?:boolean, none?:boolean, stock?:boolean}} o  timing = «지금 사도 돼?» 에 대한 답, price = «얼마야?» 에 대한 답, 없으면 추천.
- *   none = «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다, stock = «품절이야?» — 재고는 우리가 모른다고 먼저 말한다
+ *   none = «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다, stock = «품절이야?» — 재고는 우리가 모른다고 먼저 말한다, 
+ *   cheapest = «제일 싼 거» 에 정말 가장 싼 것을 골랐다, odd = 유난히 싼 상품 (이 상품이거나, 따로 알려 줄 다른 상품)
  */
 function lead(line, o) {
   const t = line && line.timing;
@@ -105,6 +108,12 @@ function lead(line, o) {
   const price = `지금 ${line.priceText}이에요.`;
   if (o && o.stock) return `**${SEE_STOCK}**\n${quoted(line.name)} ${price} ${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
   if (o && o.timing) return `**${t.head}.**\n${quoted(line.name)} ${price} ${t.why}`;
+  // 우리가 본 것은 검색 결과 몇 개라서 «제일 싸요» 라고만 하지 않는다.
+  if (o && o.cheapest) {
+    const own = `${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
+    if (o.odd && o.odd !== line) return `**${quoted(line.name)} ${price}**\n${own}\n더 싼 ${quoted(o.odd.name)} ${o.odd.priceText}도 있는데, ${TOO_CHEAP}`;
+    return `**찾은 것 중에는 ${quoted(line.name)} ${line.priceText}이 가장 싸요.**\n${o.odd ? TOO_CHEAP + '\n' : ''}${own}`;
+  }
   if (o && o.price) return `**${quoted(line.name)} ${price}**\n${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
   // 없으면 없다고 먼저 말한다 — «추천해요» 로 시작하면 지금 사도 되는 것으로 읽힌다.
   if (o && o.none) return `**지금 사기 좋은 상품은 찾지 못했어요.**\n그래도 보신다면 ${quoted(line.name)} ${line.priceText}이에요. ${t.head}. ${t.why}`;
@@ -405,6 +414,6 @@ function followups(o) {
 }
 
 module.exports = {
-  callFor, RENTED, asksTiming, asksRecommend, asksDiscount, asksStock, focusOf, points, onlyTiming, lead, discount, unseen, sellerOnly, instead, cheaperUnknown, beside, check, followups, good,
+  callFor, RENTED, TOO_CHEAP, asksTiming, asksRecommend, asksDiscount, asksStock, focusOf, points, onlyTiming, lead, discount, unseen, sellerOnly, instead, cheaperUnknown, beside, check, followups, good,
   _internal: { BUY_TALK, WAIT_TALK, sentences, percentsOf, NO_RECORD }
 };

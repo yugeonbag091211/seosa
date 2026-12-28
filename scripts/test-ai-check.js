@@ -26,6 +26,11 @@
  *  23  진짜 GPT 세 번째 시험(2026-12-28)에서 드러난 것 — 질문 읽기
  *  24  진짜 GPT 세 번째 시험(2026-12-28)에서 드러난 것 — 답
  *  25  상품 이름에서 읽는 사양
+ *  26  딸린 물건 · 빌려 쓰는 상품 · 김치냉장고
+ *  27  이름에 부속 낱말이 든 진짜 상품
+ *  28  제일 싼 것
+ *  29  딸린 물건만 찾았을 때
+ *  30  둘을 견주는 말
  */
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-auth-secret-check';
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-key-not-real';
@@ -1255,6 +1260,150 @@ const NOTFOUND = /찾지 못했어요/;
     check(of('커피머신 추천 캡슐로', CAP).level !== 'other' && of('캡슐 커피머신', CAP).level === 'same' && of('캡슐 커피머신', POD).level === 'other' && of('네스프레소 캡슐', CAP).level === 'other' && of('네스프레소 캡슐', POD).level === 'same', '커피머신과 캡슐을 가르되 «캡슐로» 찾는 커피머신은 남긴다', [CAP, POD].flatMap(t => ['커피머신 추천 캡슐로', '캡슐 커피머신', '네스프레소 캡슐'].map(q => q + ' ' + of(q, t).level)));
     const r = await ask('김치냉장고 추천해줘', [item(1, '삼성전자 김치플러스 뚜껑형 김치냉장고 221L 방문설치', 795420), item(2, '김치냉장고 김치통 뚜껑 패킹 호환', 9900)], { query: '김치냉장고', say: () => ({ text: '넉넉해요.', picks: ['P1'] }) });
     check(r.r.items.some(x => /김치플러스/.test(x.title)) && !/패킹/.test(r.r.text) && !/찾지 못했/.test(r.r.text), '뚜껑형 김치냉장고만 있어도 그것을 보여 준다', r.r.text);
+  }
+
+  section('28. 제일 싼 것');
+  {
+    const S28 = [item(1, '삼성전자 그랑데 통버블 세탁기 10kg', 380000), item(2, 'LG전자 통돌이 세탁기 16kg', 449000), item(3, '위니아 통돌이 세탁기 15kg', 399000), item(4, '마이디어 통돌이 세탁기 7kg', 249000), item(5, '삼성전자 그랑데 AI 세탁기 21kg', 899000)];
+    // 검색 순서대로 여덟 개만 보여 주었더니 그 뒤에 있는 가장 싼 것을 몰랐고, 모델은 비싼 것을 골랐다.
+    const FAR = [...Array(9)].map((_, i) => item(i + 10, `LG전자 트롬 세탁기 ${i + 10}kg`, 700000 + i * 10000)).concat(S28);
+    const wash = (q, say, rows, o) => ask(q, rows || FAR, { query: '세탁기', say: say || (seen => ({ text: '넉넉해요.', picks: [seen[2].ref] })), ...o });
+    const FORMS = ['제일 싼 세탁기 얼마야?', '세탁기 최저가', '세탁기 중에 뭐가 제일 싸?', '가장 저렴한 세탁기 추천해줘', '젤 싼 세탁기 뭐야', '제일싼세탁기 추천'];
+    const got = await Promise.all(FORMS.map(q => wash(q)));
+    check(got.every(x => x.card && x.card.productId === '4' && /^\*\*찾은 것 중에는 「마이디어[^」]*」 249,000원이 가장 싸요/.test(x.first)), '가장 싼 것을 물으면 여덟째 뒤에 있어도 정말 가장 싼 것으로 답한다', got.map(x => x.first));
+    check(got[0].shown.length === 8 && got[0].shown.every((o, i, a) => !i || a[i - 1].price <= o.price), '모델에게도 싼 것부터 보여 준다', got[0].shown.map(o => o.price));
+    const when = await Promise.all(['세탁기 언제 사는 게 제일 싸?', '세탁기 지금 최저가야?', '세탁기 역대 최저가 얼마였어?', '세탁기 추천해줘'].map(q => wash(q)));
+    check(when.every(x => !/가장 싸요/.test(x.r.text) && x.shown[0].price > 249000), '때를 묻거나 그냥 추천해 달라면 싼 순서로 바꾸지 않는다', when.map(x => x.first));
+    const now = await wash('제일 싼 세탁기 지금 사도 돼?');
+    check(/^\*\*필요하면 지금 사세요/.test(now.first) && /마이디어/.test(now.r.text.split('\n')[1]) && now.card.productId === '4', '살 때를 함께 물으면 가장 싼 것의 살 때를 말한다', now.r.text);
+    const kept = await wash('제일 싼 세탁기 얼마야?', seen => ({ text: '7kg이라 혼자 쓰기에 넉넉해요.', picks: [seen[0].ref] }));
+    check(/혼자 쓰기에/.test(kept.r.text) && kept.card.productId === '4', '모델이 맞게 골랐으면 그 말도 둔다', kept.r.text);
+    const told = await wash('제일 싼 세탁기 얼마야?', seen => ({ text: `「${seen[0].name}」은 혼자 쓰기에 넉넉해요.`, picks: [seen[2].ref] }));
+    check(/혼자 쓰기에/.test(told.r.text) && told.card.productId === '4', '카드만 잘못 붙였으면 카드만 바로잡는다', told.r.text);
+    const back = await wash('제일 싼 세탁기 얼마야?', () => ({ text: '몇 kg을 찾으세요?', picks: [] }));
+    check(/몇 kg을 찾으세요\?/.test(back.r.text) && !/오류/.test(back.r.text), '무엇을 찾는지 되물으면 그 말을 그대로 둔다', back.r.text);
+
+    // 다른 것의 5분의 1도 안 되는 값은 약정폰이나 장난감일 수 있다. 숨기지 않고, 가장 싸다고 앞세우지도 않는다.
+    const PHONE = [item(1, '삼성전자 갤럭시 A18 자급제', 366620), item(2, '삼성전자 갤럭시 A37 자급제', 506030), item(3, '삼성 공신폰 갤럭시A17 128GB', 14960), item(4, '삼성 갤럭시 A23 128GB 자급제', 163000), item(5, '삼성전자 갤럭시 S26 FE 자급제', 883840)];
+    const phone = say => ask('제일 싼 스마트폰 얼마야?', PHONE, { query: '스마트폰', say });
+    const p1 = await phone(seen => ({ text: '', picks: [seen[3].ref] })), p2 = await phone(seen => ({ text: '', picks: [seen[0].ref] }));
+    check(/^\*\*「삼성 갤럭시 A23/.test(p1.first) && /더 싼 「삼성 공신폰[^」]*」 14,960원도 있는데, 다른 상품보다 훨씬 싸서/.test(p1.r.text) && !/가장 싸요/.test(p1.r.text), '유난히 싼 것이 있으면 앞세우지 않고 함께 알린다', p1.r.text);
+    check(/공신폰[^」]*」 14,960원이 가장 싸요/.test(p2.first) && /훨씬 싸서 구성과 조건을 꼭 확인해/.test(p2.r.text), '모델이 유난히 싼 것을 골랐으면 꼭 확인하라고 한다', p2.r.text);
+
+    const rec = await ask('스마트폰 추천해줘', PHONE, { query: '스마트폰', say: seen => ({ text: '저렴해요.', picks: [seen.find(o => /공신폰/.test(o.title)).ref] }) }), usual = await ask('스마트폰 추천해줘', PHONE, { query: '스마트폰', say: seen => ({ text: '무난해요.', picks: [seen.find(o => /A18/.test(o.title)).ref] }) });
+    check(/훨씬 싸서 구성과 조건을 꼭 확인해/.test(rec.r.text) && !/훨씬 싸서/.test(usual.r.text) && (p2.r.text.match(/훨씬 싸서/g) || []).length === 1, '유난히 싼 것을 권할 때는 꼭 확인하라고 하고, 같은 말을 두 번 하지 않는다', [rec.r.text, usual.r.text, p2.r.text]);
+    const small = await ask('키링 추천해줘', [item(1, '곰돌이 키링', 1900), item(2, '가죽 키링', 19000), item(3, '은 키링', 29000)], { query: '키링', say: () => ({ text: '귀여워요.', picks: ['P1'] }) });
+    check(!/훨씬 싸서/.test(small.r.text), '값싼 물건끼리는 확인하라고 하지 않는다', small.r.text);
+
+    // 이름에 그 물건이 안 적힌 것은 값이 그럴듯할 때만 같은 물건으로 본다.
+    const dry = await ask('제일 싼 제습기 얼마야?', [item(1, '롯데알미늄 제습기 12L', 179000), item(2, '옷장 습기 제거 염화칼슘', 3900), item(3, '위닉스 제습기 16L', 389000)], { query: '제습기', say: () => ({ text: '', picks: [] }) });
+    check(dry.card && dry.card.productId === '1' && !/염화칼슘/.test(dry.r.text), '이름에 그 물건이 없고 값도 터무니없으면 가장 싼 것으로 치지 않는다', dry.r.text);
+    const mid = await ask('제일 싼 제습기 얼마야?', [item(1, '롯데알미늄 제습기 12L', 179000), item(2, '신일 저소음 습기 제거 기계', 59000), item(3, '위닉스 제습기 16L', 389000)], { query: '제습기', say: () => ({ text: '', picks: [] }) });
+    check(mid.card && mid.card.productId === '1' && !/가장 싸요/.test(mid.r.text), '더 싼데 그 물건인지 모르는 것이 있으면 가장 싸다고 하지 않는다', mid.r.text);
+    const note = await ask('제일 싼 노트북 얼마야?', [item(1, '삼성전자 갤럭시북5 노트북', 1390000), item(2, 'LG 그램15 윈도우11 초경량', 998000), item(3, '레노버 노트북 아이디어패드', 1190000)], { query: '노트북', say: () => ({ text: '', picks: [] }) });
+    check(note.card && note.card.productId === '2' && /가장 싸요/.test(note.first), '이름에 그 말이 없어도 값이 그럴듯하면 같은 물건이다', note.r.text);
+    const vac = await ask('제일 싼 무선청소기 얼마야?', [item(1, '신일 무선청소기', 129000), item(2, '홈리아 무선 진공 청소기', 48900), item(3, '한경희 무선청소기', 139000)], { query: '무선청소기', say: () => ({ text: '', picks: [] }) });
+    check(vac.card && vac.card.productId === '2', '«무선 진공 청소기» 도 무선청소기다', vac.r.text);
+
+    // 개수가 저마다 다르면 적힌 값으로 가장 싸다고 할 수 없다. 물어본 개수가 같으면 할 수 있다.
+    const WIPE = [item(1, '베베숲 물티슈 80매 10팩', 15900), item(2, '페넬로페 물티슈 70매 20팩', 21900), item(3, '브라운 물티슈 100매 4팩', 7900)];
+    const wipe = await ask('제일 싼 물티슈 얼마야?', WIPE, { query: '물티슈', say: () => ({ text: '', picks: [] }) });
+    check(!/가장 싸요/.test(wipe.r.text) && wipe.r.items.length > 1, '개수가 다르면 가장 싸다고 하지 않고 나란히 보여 준다', wipe.r.text);
+    const water = await ask('생수 2L 12병 최저가 얼마야?', [item(1, '농심 백산수 생수 2L 12병', 19400), item(2, '디포레 생수 2리터 12병', 8200), item(3, '풀무원샘물 생수 2L 12병', 13300)], { query: '생수 2L 12병', say: () => ({ text: '', picks: [] }) });
+    check(water.card && water.card.productId === '2' && /가장 싸요/.test(water.first), '물어본 개수가 같으면 가장 싼 것을 말한다', water.r.text);
+    const tab = await ask('제일 싼 갤럭시탭 얼마야?', [item(1, '삼성전자 갤럭시탭 A8 SM-X200 WiFi', 197000), item(2, '삼성전자 갤럭시탭 S10 Lite SM-X400', 549000)], { query: '갤럭시탭', say: () => ({ text: '', picks: [] }) });
+    check(tab.card && tab.card.productId === '1' && /가장 싸요/.test(tab.first), '«SM-X200» 을 200개로 읽지 않는다', tab.r.text);
+
+    const odd = await ask('제일 싼 제습기 얼마야?', [item(1, '롯데알미늄 제습기 12L', 179000), item(2, '옷장 습기 제거 염화칼슘', 3900), item(3, '위닉스 제습기 16L', 389000)], { query: '제습기', say: seen => ({ text: '저렴해요.', picks: [seen.find(o => /염화/.test(o.title)).ref] }) });
+    check(odd.card && odd.card.productId === '1', '그 물건인지 모르는 싼 것을 골라도 바로잡는다', odd.r.text);
+
+    // 이어서 묻는 말.
+    const shown3 = [S28[0], S28[1], S28[3]], CS = require('../api/_convstate'), later = (q, rows, seen0, last, max) => ask(q, rows, { query: last, plan: { maxPrice: max || null }, input: { lastProduct: last, memory: CS.resolve(CS.resolve(null, [], `${last} 추천해줘`, {}).next, [{ role: 'user', content: `${last} 추천해줘` }], q, {}), view: { source: 'chat' }, history: [{ role: 'user', content: `${last} 추천해줘` }, { role: 'assistant', content: '추천해요.' }], contextProducts: seen0.map(x => ({ productId: x.productId, vendorItemId: x.vendorItemId, title: x.title, mall: '쿠팡', mallId: '쿠팡' })) }, context: seen0.map(x => ({ ...x, hist: steady(x.lprice) })), say: seen => ({ text: '넉넉해요.', picks: seen[0] ? [seen[0].ref] : [] }) });
+    const less = await later('더 싼 거 없어?', S28.concat(item(7, '대우 미니 세탁기 3.5kg', 199000)), shown3, '세탁기'), nothing = await later('더 싼 거 없어?', S28, shown3, '세탁기');
+    check(less.card && less.card.productId === '7' && /더 싼[^\n]*찾지 못했어요/.test(nothing.first) && /249,000원/.test(nothing.r.text), '«더 싼 거» 는 방금 보여 준 것 모두보다 싸야 한다', [less.r.text, nothing.r.text]);
+    const KIM = [item(1, 'LG전자 디오스 김치톡톡 스탠드형 김치냉장고 327L', 1395000), item(2, '삼성전자 김치플러스 뚜껑형 김치냉장고 126L', 487700), item(3, 'LG전자 디오스 양문형 냉장고 832L', 1190000), item(4, '캐리어 클라윈드 냉장고 182L', 329000)];
+    const kim = await later('49만원 이하로는?', KIM, [KIM[0]], '김치냉장고', 490000), fridge = await later('그럼 일반 냉장고는?', KIM, [KIM[0]], '냉장고');
+    check(kim.card && kim.card.productId === '2' && !/찾지 못했/.test(kim.r.text) && fridge.card && /^[34]$/.test(fridge.card.productId), '«김치냉장고» 를 찾다가 값만 바꿔 물어도 김치냉장고를 찾는다', [kim.r.text, fridge.r.text]);
+
+    // 상품도 값도 없는 말로 끝내지 않는다.
+    const GOOD = S28.concat(item(6, '흡입력 좋은 물살 센 세탁기', 520000));
+    const vague = await Promise.all(['세탁기 추천해줘', '세탁기 얼마야?', '세탁기 지금 사도 돼?', '세탁기 두 개만 비교해줘'].flatMap(q => [S28, GOOD].map(rows => wash(q, () => ({ text: '무난하게 쓰기 좋은 제품이에요.', picks: [] }), rows))));
+    check(vague.every(x => x.r.items.length > 1 && /[\d,]+원/.test(x.r.text) && !/무난하게/.test(x.r.text)), '상품도 값도 없는 말만 했으면 찾은 것을 보여 준다', vague.map(x => x.r.text));
+    const askBack = await wash('세탁기 지금 사도 돼?', () => ({ text: '어떤 세탁기인지 알려 주시면 살 때인지 봐 드릴게요.', picks: [] }), S28);
+    check(/알려 주시면/.test(askBack.r.text), '무엇인지 알려 달라는 말은 그대로 둔다', askBack.r.text);
+  }
+
+  section('29. 딸린 물건만 찾았을 때');
+  {
+    const of = (q, t) => CK.matcher(q, [t, `삼성전자 ${q}`], { searched: q }).of(t);
+    // 사전에 없는 물건(식기세척기 · 유모차)에 딸린 것과, 기기에 붙이는 것.
+    const PARTS = [['식기세척기', '프로쉬 그린레몬 식기세척기 세제 미니'], ['식기세척기', '칼리온 식기세척기용 소금, 1.5kg, 3개'], ['유모차', '핑구어팩토리 요요 유모차 호환 발판 21cm'], ['냉장고', '냉장고 자석 월간계획표 화이트보드'], ['공기청정기', '국산 위닉스 공기청정기 필터 타워XQ 프리미엄형'], ['공기청정기', '위닉스 제로2.0 전용 공기청정기 필터세트 [탈취+집진] (G계열)'],
+      ['갤럭시탭', '디상커 갤럭시 탭 720도 회전 태블릿 케이스 S11 울트라/S11/S10 FE+/S9 FE, 핑크'], ['카메라', '갤럭시 S26 울트라 카메라 창문 보호 자석 맥세이프'], ['카메라', '케이맥스 전면 강화유리 필름 2P + 카메라 필름 세트, 1세트'], ['노트북', '맥킨 노트북 패딩백 파우치, 그린, 1개'], ['노트북 추천해줘 대학생이야', 'LG 정품 그램 노트북용 C to C 케이블 (2M), 1개'], ['노트북', 'LG 그램 노트북 전원 어댑터 파워 케이블 ADS-48MSP (19V 48W) 센터정품, 1개']];
+    const loose = PARTS.filter(([q, t]) => { const m = of(q, t); return m.rank !== 3 || !m.sure; });
+    check(!loose.length, '딸린 물건은 이름대로 다른 물건이다', loose);
+    const REAL = [['바디워시', '수노은 퍼퓸 바디워시 시트러스플로럴향 2개'], ['식기세척기', '삼성전자 빌트인 필터내장형 식기세척기 14인용'], ['키보드', '앱코 게이밍 키보드 자석축 87키'], ['카메라', '인스탁스 미니12 즉석카메라 + 필름 10p + 전용가방'], ['카메라', '캐논 EOS R50 카메라'], ['강아지', '하이포닉 저자극 애견샴푸 모든 강아지용'], ['애플워치', 'Apple 2026 애플워치 SE3 알루미늄 케이스'],
+      ['아이패드', 'Apple 아이패드 11세대 A16 128GB Wi-Fi + 케이스 + 필름'], ['노트북', '삼성전자 갤럭시북5 노트북 16인치 가방 증정'], ['선풍기', '신일 스탠드 선풍기 + 리모컨'], ['세제', '다우니 세탁세제 시트러스향 3L'], ['노트북 케이스', '노트북 케이스 15인치 파우치'], ['냉장고 자석', '여행 기념 냉장고 자석 세트']];
+    const lost = REAL.filter(([q, t]) => of(q, t).rank !== 0);
+    check(!lost.length, '본품은 딸린 물건으로 보지 않는다', lost.map(([q, t]) => [q, t, of(q, t).why]));
+    check(['위닉스 공기청정기 필터교체알림 타워 엣지', '쿠쿠 필터 3L 정수기 단순배송상품'].every(t => !of(t.includes('정수기') ? '정수기' : '공기청정기', t).sure) && !of('에어팟 프로 3', 'Apple 에어팟 프로 3 MagSafe 충전 케이스 (USB-C)').sure, '사전만 다른 물건이라고 한 것은 확실하다고 하지 않는다');
+
+    // 노트북을 물었는데 파우치와 충전기만 나왔다.
+    const BAGS = [item(1, '맥킨 노트북 패딩백 파우치, 그린, 1개', 43900), item(2, 'LG gram 그램 14Z90P 노트북 정품 충전기 어댑터 USB-C 65W PD', 39900), item(3, 'Inateck 내충격 EVA 보호 맥북/노트북 슬리브 액세서리 파우치 세트', 24900)];
+    const bags = await Promise.all(['노트북 추천해줘', '제일 싼 노트북 얼마야?', '노트북 지금 사도 돼?'].map(q => ask(q, BAGS, { query: '노트북', say: () => ({ text: '튼튼해요.', picks: ['P1'] }) })));
+    check(bags.every(x => /노트북[^\n]*찾지 못했어요/.test(x.first) && !x.r.items.length), '딸린 물건만 찾았으면 그것을 권하지 않고 못 찾았다고 한다', bags.map(x => x.r.text));
+    const mixed = await ask('노트북 추천해줘', BAGS.concat(item(4, '삼성전자 갤럭시북5 노트북 16인치', 1390000)), { query: '노트북', say: () => ({ text: '화면이 커요.', picks: ['P1'] }) });
+    check(mixed.card && mixed.card.productId === '4', '본품이 하나라도 있으면 그것을 권한다', mixed.r.text);
+    // 사전이 «필터» 라는 말 때문에 아니라고 한 정수기 — 걸러 내지 않고 모델에게 맡기되, 가장 싸다고 하지는 않는다.
+    const CUKU = [item(1, '쿠쿠 필터 3L 정수기 단순배송상품', 289000), item(2, '쿠쿠 필터 4L 정수기 단순배송상품', 329000)];
+    const cuku = await ask('정수기 추천해줘', CUKU, { query: '정수기', say: () => ({ text: '용량이 커요.', picks: ['P1'] }) }), low = await ask('제일 싼 정수기 얼마야?', CUKU, { query: '정수기', say: () => ({ text: '저렴해요.', picks: ['P1'] }) });
+    check(cuku.card && cuku.card.productId === '1' && low.r.items.length && !/가장 싸요/.test(low.r.text), '본품일 수 있는 것은 버리지 않고, 가장 싸다고 하지도 않는다', [cuku.r.text, low.r.text]);
+  }
+
+  section('30. 둘을 견주는 말');
+  {
+    const SS = [item(1, '삼성전자 그랑데 세탁기 21kg', 899000), item(2, '삼성전자 통버블 세탁기 10kg', 380000)], LG = [item(3, 'LG전자 트롬 세탁기 21kg', 949000), item(4, 'LG전자 통돌이 세탁기 16kg', 449000)];
+    const find = q => (/삼성/.test(q) ? SS : /lg|엘지/i.test(q) ? LG : /보쉬/.test(q) ? [] : SS.concat(LG));
+    const PICKS = { 앞: s => ({ text: '넉넉해요.', picks: s[0] ? [s[0].ref] : [] }), 뒤: s => ({ text: '조용해요.', picks: s.length ? [s[s.length - 1].ref] : [] }), 빈말: () => ({ text: '무난하게 쓰기 좋은 제품이에요.', picks: [] }), 없음: () => ({ text: '', picks: [] }) };
+    const each = async (qs, queries, o) => [].concat(...await Promise.all(qs.map(q => Promise.all(Object.entries(PICKS).map(async ([k, say]) => ({ q: `${q} [${k}]`, ...(await ask(q, [], { query: queries[0], find, say, ...o, plan: { queries, ...(o && o.plan) } })) }))))));
+    const shows = (x, re) => (x.r.items || []).some(c => re.test(c.title)) && new RegExp(`${re.source}[^\\n]*[\\d,]+원|${re.source}[^\\n]*\\n지금 [\\d,]+원`).test(x.r.text), bothSides = x => shows(x, /삼성전자/) && shows(x, /LG전자/);
+    const TWO = ['삼성 세탁기', 'LG 세탁기'], text = list => list.map(x => [x.q, x.r.text]);
+
+    const ways = await each(['세탁기 삼성이 나아 LG가 나아?', '세탁기 삼성이 좋아 엘지가 좋아?', '삼성 세탁기 살까 LG 세탁기 살까?', '삼성 세탁기 아니면 LG 세탁기?', '세탁기는 삼성이야 엘지야?', '삼성 세탁기 or LG 세탁기', '삼성 세탁기 vs LG 세탁기', '삼성 세탁기 LG 세탁기 뭐 사야 해?', '삼성 세탁기 LG 세탁기 둘 중에 추천해줘', '삼성 세탁기랑 LG 세탁기 비교해줘'], TWO);
+    check(ways.every(bothSides), '어떻게 물어도, 모델이 무엇을 골라도 양쪽 값을 다 보여 준다', text(ways.filter(x => !bothSides(x))));
+    const most = await each(['세탁기 삼성이 나아 LG가 나아?'], TWO, { find: q => (/삼성/.test(q) ? SS.concat(item(8, '삼성전자 비스포크 세탁기 25kg', 1190000), item(9, '삼성전자 AI 세탁기 19kg', 563770)) : find(q)) });
+    check(most.every(bothSides), '한쪽 상품이 훨씬 많아도 양쪽을 다 보여 준다', text(most));
+    const GIFT = { '핸드크림 선물세트': [item(11, '록시땅 핸드크림 선물세트', 39000)], '머그컵 세트': [item(12, '코렐 머그컵 세트', 32000)] };
+    const gift = await ask('엄마 생일 선물 뭐가 좋아?', [], { query: '핸드크림 선물세트', plan: { queries: Object.keys(GIFT) }, find: q => GIFT[q] || [], say: s => ({ text: '향이 은은해요.', picks: [s[0].ref] }) });
+    check(gift.r.items.length === 1, '무엇을 살지 정하지 않은 선물은 둘을 견주는 말이 아니다', gift.r.text);
+
+    const lost = await each(['삼성 세탁기 살까 보쉬 세탁기 살까?', '보쉬 세탁기랑 삼성 세탁기 중에 뭐가 나아?'], ['삼성 세탁기', '보쉬 세탁기']);
+    check(lost.every(x => shows(x, /삼성전자/) && /「보쉬 세탁기」 상품은 찾지 못했어요/.test(x.r.text)), '한쪽을 찾지 못했으면 그렇다고 말한다', text(lost));
+    const over = await each(['40만원 이하로 삼성이 나아 LG가 나아?'], TWO, { plan: { maxPrice: 400000 } });
+    check(over.every(x => shows(x, /삼성전자/) && /예산 안에 「LG 세탁기」 상품은 없어요\. 가장 가까운 건 449,000원/.test(x.r.text) && !/LG 세탁기」 상품은 찾지 못/.test(x.r.text)), '예산 때문에 빠진 쪽은 못 찾았다고 하지 않고 얼마인지 말한다', text(over));
+
+    // 어느 쪽이 싼지 물었으면 양쪽에서 가장 싼 것끼리 견준다.
+    const CHEAP = ['삼성 세탁기 LG 세탁기 뭐가 더 싸?', '세탁기 삼성이 싸 LG가 싸?', '삼성 세탁기랑 LG 세탁기 중에 어디가 더 저렴해?', '삼성 세탁기랑 LG 세탁기 가격 비교해줘'];
+    const cheap = await each(CHEAP, TWO), least = x => /통버블[^」]*」 380,000원이 가장 싸요/.test(x.first) && /통돌이[^」]*」 449,000원/.test(x.r.text) && x.card.productId === '2';
+    check(cheap.every(least), '어느 쪽이 싼지 물으면 양쪽에서 가장 싼 것끼리 견준다', text(cheap.filter(x => !least(x))));
+    const toy = await each(CHEAP.slice(0, 1), TWO, { find: q => (/삼성/.test(q) ? SS.concat(item(5, '삼성 세탁기 미니어처', 19000)) : find(q)) });
+    check(toy.every(x => x.card.productId === '2'), '유난히 싼 것으로 견주지 않는다', text(toy));
+    const WIPES = { '베베숲 물티슈': [item(6, '베베숲 물티슈 80매 10팩', 15900)], '페넬로페 물티슈': [item(7, '페넬로페 물티슈 70매 20팩', 21900)] };
+    const wipes = await each(['베베숲 물티슈랑 페넬로페 물티슈 중에 뭐가 더 싸?'], Object.keys(WIPES), { find: q => WIPES[q] || [] });
+    check(wipes.every(x => !/가장 싸요/.test(x.r.text) && shows(x, /베베숲/) && shows(x, /페넬로페/)), '개수가 다르면 어느 쪽이 싸다고 하지 않는다', text(wipes));
+
+    // 방금 본 상품과 견준다.
+    const after = { input: { lastProduct: '삼성 세탁기', view: { source: 'chat' }, history: [{ role: 'user', content: '삼성 세탁기 추천해줘' }, { role: 'assistant', content: '추천해요.' }], contextProducts: [{ productId: '1', vendorItemId: '91', title: SS[0].title, mall: '쿠팡', mallId: '쿠팡' }] }, context: [{ ...SS[0], hist: steady(899000) }] };
+    const next = await each(['LG 거랑 비교하면 어때?', '이거랑 LG 거 중에 뭐가 나아?', '이게 나아 LG가 나아?', '이거보다 LG가 나아?'], ['LG 세탁기'], after);
+    check(next.every(bothSides), '«LG 거랑 비교하면?» 은 방금 본 상품과 견주는 말이다', text(next.filter(x => !bothSides(x))));
+    const less = await each(['LG가 더 싸지 않아?', '이거랑 LG 거 중에 뭐가 더 싸?'], ['LG 세탁기'], after);
+    check(less.every(x => /통돌이[^」]*」 449,000원이 가장 싸요/.test(x.first) && /그랑데[^」]*」 899,000원/.test(x.r.text)), '방금 본 것보다 싼지 물으면 그쪽에서 가장 싼 것으로 답한다', text(less));
+    const none = await each(['보쉬랑 비교하면?'], ['보쉬 세탁기'], after);
+    check(none.every(x => /「보쉬 세탁기」 상품은 찾지 못했어요/.test(x.r.text)), '견주자는 상품이 없으면 없다고 한다', text(none));
+    const better = await ask('이거보다 좋은 거 있어?', [], { query: '세탁기', find, ...after, say: PICKS.뒤 });
+    check(better.r.items.length === 1, '«이거보다 좋은 거» 는 둘을 견주는 말이 아니다', better.r.text);
+    const seen2 = { input: { ...after.input, contextProducts: SS.map(x => ({ productId: x.productId, vendorItemId: x.vendorItemId, title: x.title, mall: '쿠팡', mallId: '쿠팡' })) }, context: SS.map(x => ({ ...x, hist: steady(x.lprice) })) };
+    const among = await ask('첫 번째가 나아 두 번째가 나아?', [], { query: '세탁기', find: () => LG, ...seen2, say: PICKS.앞 });
+    check(among.r.items.every(c => /삼성전자/.test(c.title)), '앞에서 본 둘 가운데 고르는 말에 다른 상품을 끼워 넣지 않는다', among.r.text);
   }
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
