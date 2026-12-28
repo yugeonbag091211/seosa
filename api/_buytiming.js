@@ -84,12 +84,12 @@ function judgedPoints(series, today) {
  * @param {Array<{date:string,price:number}>} series 하루 한 점(그날 최저가). 순서는 상관없다
  * @param {number} price 지금 가격
  * @param {string} today KST 'YYYY-MM-DD'
- * @returns {{call:string, reason:string, days:number, span:number, drops:number, low:number, typical:number,
+ * @returns {{call:string, reason:string, now:number, days:number, span:number, drops:number, low:number, typical:number,
  *   cheaper:?{price:number,date:string,ago:number}, target:number, stale:number}}
  */
 function timingOf(series, price, today) {
   const now = int(price);
-  const out = { call: 'unknown', reason: 'thin', days: 0, span: 0, drops: 0, low: 0, typical: 0, cheaper: null, target: 0, stale: 0 };
+  const out = { call: 'unknown', reason: 'thin', now, days: 0, span: 0, drops: 0, low: 0, typical: 0, cheaper: null, target: 0, stale: 0 };
   if (now <= 0) { out.reason = 'no-price'; return out; }
 
   const t = dayNo(today);
@@ -184,7 +184,7 @@ function why(t) {
       return c
         ? cheaperText(c) + ' 다시 내려올지는 확실하지 않아요.'
         // 이 자리의 값은 언제나 평소의 95~103% 다(더 싼 값이 없고, 5% 넘게 싸지도 않다).
-        : `${periodText(t.span)} 중 싼 편이에요. 평소 ${won(t.typical)}과 큰 차이는 없어요.`;
+        : `${t.now === t.typical ? '평소와 같은 값이에요.' : `평소 ${won(t.typical)}과 비슷한 값이에요.`} 더 싸질지는 확실하지 않아요.`;
     default:
       if (t.reason === 'stale') return `가격을 마지막으로 본 지 ${t.stale}일 됐어요.`;
       if (t.reason === 'mismatch') return '평소 가격과 너무 달라서, 같은 상품이 맞는지 확인이 필요해요.';

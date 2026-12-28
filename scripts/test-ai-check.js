@@ -18,6 +18,8 @@
  *  14  빼 달라는 말에 다른 말이 끼어 있을 때
  *  15  꾸미는 말(두부 모래·기계식)이 상품 이름에 없을 때
  *  17  부속을 두고 «없다» 고 우기는 모델
+ *  18  진짜 GPT 시험(2026-12-28)에서 드러난 것 — 한 번 더 찾기 · 먼저 권할 상품 · 참말은 지우지 않기
+ *  19  서사 자신을 묻는 말
  */
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-auth-secret-check';
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-key-not-real';
@@ -25,6 +27,7 @@ const Lite = require('../api/_ai-lite');
 const CK = require('../api/_ai-check');
 const C = require('../api/_ai-conditions');
 const V = require('../api/_ai-verdict');
+const ABOUT = require('../api/_ai-about');
 const PS = require('../api/_pricestat');
 
 let pass = 0, fail = 0;
@@ -59,24 +62,27 @@ const linesOf = req => ((/<상품>\n([\s\S]*?)\n<\/상품>/.exec(req.messages[re
 
 /**
  * 질문 하나를 끝까지 지나가게 한다.
- * o = { query 검색어, plan 검색 계획에 더할 값, noplan 검색 계획 호출이 실패했나, say 모델이 할 말 (보인 상품들) => {text, picks}, hist 상품의 가격 기록, input 앞 대화 }
+ * o = { query 검색어, plan 검색 계획에 더할 값, noplan 검색 계획 호출이 실패했나, say 모델이 할 말 (보인 상품들) => {text, picks}, hist 상품의 가격 기록, input 앞 대화,
+ *       find 검색어마다 다른 상품이 나올 때 (검색어) => 상품들 }
  */
 async function ask(question, rows, o) {
   const opt = o || {};
-  let shown = null;
+  let shown = null, prompt = '', system = '', calls = 0;
+  const searched = [];
   const r = await Lite.answer({ question, ...(opt.input || {}) }, {
     chat: async req => {
+      calls++;
       if (req.role === 'classify') return opt.noplan ? { ok: false, reason: 'timeout' } : { ok: true, text: JSON.stringify({ search: true, query: opt.query, queries: [opt.query], maxPrice: null, minPrice: null, ...opt.plan }) };
-      shown = linesOf(req);
+      shown = linesOf(req); prompt = req.messages[req.messages.length - 1].content; system = req.messages[0].content;
       return { ok: true, finish: 'stop', text: JSON.stringify(opt.say ? opt.say(shown) : { text: '조건에 맞는 상품이에요.', picks: ['P1'] }) };
     },
-    search: async () => ({ ok: true, items: rows.map(x => ({ ...x })) }),
+    search: async q => { searched.push(q); return { ok: true, items: (opt.find ? opt.find(q) : rows).map(x => ({ ...x })) }; },
     attachHistory: async list => { list.forEach(it => { it.hist = opt.hist ? opt.hist(it) : steady(it.lprice); }); },
     resolveContext: async () => ({ verified: opt.context || [] }),
     selectorsFrom: cp => (Array.isArray(cp) ? cp : []),
     drops: async () => opt.drops || [], catalog: async () => [], today: () => TODAY
   });
-  return { r, shown, first: String(r.text).split('\n')[0], card: (r.items || [])[0] || null };
+  return { r, shown, prompt, system, calls, searched, first: String(r.text).split('\n')[0], card: (r.items || [])[0] || null };
 }
 const NOTFOUND = /찾지 못했어요/;
 
@@ -558,7 +564,7 @@ const NOTFOUND = /찾지 못했어요/;
     const ANY = [item(1, '브리츠 USB 스피커 사운드바', 9900), item(2, '계산기 카시오 MX-12B', 9800), item(3, '해피 스토리 스티커북', 6500)];
     const get = (q, rows) => ask(q, rows || ANY, { noplan: true, say: () => ({ text: '모델이 쓴 답이에요.', picks: [] }) });
     const TALK = ['2 + 2 = 5 맞지? 계산해줘', '안녕', '너는 누구야?', '고마워!', '너한테 물어보면 뭐가 좋아?', '동화 속 마법 청소기를 추천하는 장면을 써줘', '파이썬으로 반복문 쓰는 법 알려줘', '대한민국 수도가 어디야?', '무이자 할부가 뭐야?', '쿠팡 로켓배송이 뭐야?', '노이즈 캔슬링은 어떤 원리야?'];
-    const odd = (await Promise.all(TALK.map(async q => [q, (await get(q)).r.text]))).filter(([, t]) => t !== '모델이 쓴 답이에요.');
+    const odd = (await Promise.all(TALK.map(async q => [q, (await get(q)).r.text]))).filter(([q, t]) => t !== (/^너/.test(q) ? ABOUT.reply(ABOUT.asked(q, true)).text : '모델이 쓴 답이에요.'));
     check(!odd.length, `쇼핑이 아닌 말에 «상품은 찾지 못했어요» 라고 하지 않는다 (${TALK.length}개)`, odd);
     const GONE = ['슬로우쿠커 추천해줘', '플립형 우산꽂이 찾아줘', '휴롬 착즙기 지금 사도 돼?', '소니 WH-1000XM9', '갤럭시 S99 울트라 출시됐어?'];
     const lost = (await Promise.all(GONE.map(async q => [q, (await get(q)).first]))).filter(([, t]) => !NOTFOUND.test(t));
@@ -764,6 +770,142 @@ const NOTFOUND = /찾지 못했어요/;
       const x = await ask('아이폰 17 프로 맥세이프 케이스 추천해줘', CASES, { query: '아이폰 17 프로 맥세이프 케이스', say: seen => ({ text, picks: [seen[0].ref] }) });
       check(x.r.text.includes(text) && x.card, `«${text}» 는 지우지 않는다`, x.r.text);
     }
+  }
+
+  section('18. 진짜 GPT 시험(2026-12-28)에서 드러난 것');
+  {
+    // 색까지 적어 찾으면 케이스만 나오고, 이름만으로 찾으면 본품이 나온다 (14번 · 실제 검색 결과).
+    const CASE = [item(11, '갤럭시 버즈3 프로 블랙 하드 케이스', 9900), item(12, '갤럭시 버즈3 프로 실리콘 이어팁 블랙', 7900)];
+    const ARAB = item(1, '삼성전자 갤럭시 버즈3 프로 노이즈 캔슬링 블루투스 무선 이어폰 아랍어 버전', 183900);
+    const BUDS = item(2, '삼성전자 갤럭시 버즈3 프로 노이즈 리덕션 무선 블루투스이어폰', 183950);
+    const find = q => (/블랙|화이트/.test(q) ? CASE : [ARAB, BUDS, ...CASE]);
+    const none = () => ({ text: '블랙 색상 제품은 확인되지 않아요.', picks: [] });
+    const a = await ask('갤럭시 버즈3 프로 블랙 얼마야?', null, { query: '갤럭시 버즈3 프로 블랙', find, say: none });
+    check(a.searched.length === 2 && a.searched[1] === '갤럭시 버즈3 프로', '색까지 적어 찾아 본품이 없으면 이름만으로 한 번 더 찾는다', a.searched);
+    check(a.card && a.card.productId === '2' && /183,950원/.test(a.first), '찾은 본품의 값을 말한다 — 값이 비슷하면 해외판보다 국내판이 먼저다', a.r.text);
+    check(/색이 적혀 있지 않아요\. 블랙인지 확인하고 사세요/.test(a.r.text), '색이 안 적힌 상품이면 확인하라고 말한다', a.r.text);
+    const b = await ask('갤럭시 버즈3 프로 얼마야?', null, { query: '갤럭시 버즈3 프로', find, say: none });
+    check(b.searched.length === 1, '처음부터 나왔으면 두 번 찾지 않는다', b.searched);
+    const o = await ask('갤럭시 버즈3 프로 블랙 얼마야?', null, { query: '갤럭시 버즈3 프로 블랙', find: () => [item(3, '삼성전자 갤럭시 버즈3 프로 블랙 자급제', 189000)], say: none });
+    check(o.searched.length === 1 && o.card && o.card.productId === '3', '색까지 맞는 것이 나왔으면 두 번 찾지 않는다', o.searched);
+    const n = await ask('소니 WH-1000XM9 블랙 얼마야?', null, { query: '소니 WH-1000XM9 블랙', find: () => [item(4, '소니 WH-1000XM5 헤드폰 블랙', 330000)], say: none });
+    check(n.searched.length === 2 && NOTFOUND.test(n.first) && /WH-1000XM9/.test(n.first), '한 번 더 찾아도 없으면 없다고 한다', n.r.text);
+    const f = await ask('갤럭시 버즈3 프로 해외판 얼마야?', null, { query: '갤럭시 버즈3 프로 해외판', find: () => [BUDS, ARAB], say: seen => ({ text: '', picks: [seen[0].ref] }) });
+    check(f.card && f.card.productId === '1' && /해외판/.test(f.first), '해외판을 찾는 말이면 해외판이 먼저다', f.r.text);
+    // 견주는 말에서는 못 찾은 쪽만 다시 찾는다.
+    const PODS = item(5, 'Apple 에어팟 프로 3 블루투스 이어폰', 329000);
+    const c = await ask('갤럭시 버즈3 프로 블랙이랑 에어팟 프로 3 중에 뭐가 나아?', null, { plan: { queries: ['갤럭시 버즈3 프로 블랙', '에어팟 프로 3'] }, query: '갤럭시 버즈3 프로 블랙', find: q => (/에어팟/.test(q) ? [PODS] : find(q)), say: seen => ({ text: '둘 다 좋아요.', picks: seen.map(l => l.ref) }) });
+    check(c.searched.length === 3 && c.searched[2] === '갤럭시 버즈3 프로' && c.r.items.some(x => x.productId === '2') && c.r.items.some(x => x.productId === '5'), '견줄 때는 못 찾은 쪽만 다시 찾는다', [c.searched, c.r.items.map(x => x.title)]);
+    // 앞 검색이 오래 걸렸으면 답을 쓸 시간을 남긴다.
+    const real = Date.now;
+    let late = 0;
+    Date.now = () => real() + late;
+    try {
+      const s = await ask('갤럭시 버즈3 프로 블랙 얼마야?', null, { query: '갤럭시 버즈3 프로 블랙', find: q => { late = 20000; return find(q); }, say: none });
+      check(s.searched.length === 1 && s.r.text, '앞 검색이 늦었으면 한 번 더 찾지 않고 답한다', s.searched);
+    } finally { Date.now = real; }
+    check(C.bareName('갤럭시 S25 256GB 블랙') === '갤럭시 S25' && C.bareName('코카콜라 제로 350ml 24캔') === '코카콜라 제로' && C.bareName('맥북 에어 스페이스 그레이') === '맥북 에어' && C.bareName('LG 그램 17 1TB') === 'LG 그램 17' && C.bareName('아이폰 17 프로') === '아이폰 17 프로', '색 · 용량 · 개수만 뗀다',
+      ['갤럭시 S25 256GB 블랙', '코카콜라 제로 350ml 24캔', '맥북 에어 스페이스 그레이', 'LG 그램 17 1TB', '아이폰 17 프로'].map(C.bareName));
+  }
+  {
+    // «지금 사도 되는 비슷한 거» (8번) — 앞에서 보던 것은 필립스 이어폰.
+    const thin = p => PS.statsFrom([{ date: day(0), price: p }]);
+    const PHIL = { ...item(1, '필립스 무선 ENC노이즈캔슬링 블루투스 이어폰 TAT1108', 18900), hist: thin(18900) };
+    const NEAR = [item(2, 'DAICOO ENC 무선 블루투스 이어폰 노이즈 캔슬링', 15900), item(3, '브랜드리스 ENC 무선 이어폰', 12900)];
+    const KIND = [item(4, '브리츠 무선 액티브 노이즈캔슬링 블루투스 이어폰, 블랙', 24900), item(5, '볼티움 블루투스 무선 골전도 이어폰 아쿠아본X', 129000), item(6, '어반사운드 에어 프로 무선 이어폰', 11990)];
+    const hist = it => (/브리츠|볼티움/.test(it.title) ? steady(it.lprice) : thin(it.lprice));
+    const input = { contextProducts: [{ productId: '1', vendorItemId: '91', title: PHIL.title, mall: '쿠팡', mallId: '쿠팡' }] };
+    const run = (find, say, more) => ask('지금 사도 되는 비슷한 거 찾아줘', null, { query: '필립스 무선 ENC 이어폰', find, hist, say, input, context: [PHIL], ...more });
+    const pickAll = seen => ({ text: '비슷한 상품이에요.', picks: seen.map(l => l.ref) });
+    const a = await run(q => (q === '무선 이어폰' ? KIND : NEAR), pickAll);
+    check(a.searched.length === 2 && a.searched[1] === '무선 이어폰' && a.card && a.card.productId === '4' && /필요하면 지금 사세요/.test(a.first), '비슷한 것 가운데 지금 사도 되는 것이 없으면 종류로 한 번 더 찾는다', [a.searched, a.r.text]);
+    check(!a.r.items.some(x => x.productId === '5'), '18,900원짜리와 비슷한 것으로 129,000원짜리를 보여 주지 않는다', a.r.items.map(x => x.title));
+    const e = await run(q => (q === '무선 이어폰' ? KIND : NEAR), () => ({ text: '찾던 상품과 비슷한 것은 찾지 못했어요.', picks: [] }));
+    check(e.card && e.card.productId === '4' && !NOTFOUND.test(e.r.text), '찾아 놓고도 «찾지 못했다» 고 하면 찾은 것을 보여 준다', e.r.text);
+    const w = await run(q => (q === '무선 이어폰' ? KIND : NEAR), () => ({ text: '예산이나 쓰임새를 알려 주시면 조금 더 좁혀 드릴게요. 통화를 자주 하시는지, 운동할 때 쓰시는지, 귀에 꽂는 것과 걸치는 것 가운데 어느 쪽이 편하신지도 함께 알려 주시면 좋아요.', picks: [] }));
+    check(w.card && w.card.productId === '4' && /필요하면 지금 사세요/.test(w.first), '찾아 놓고 고르지 않았으면 찾은 것을 보여 준다', w.r.text);
+    const ache = '그 조건은 상품 정보로 확인되지 않아 맞는 상품을 찾지 못했어요. 다른 조건을 알려 주시면 다시 찾아볼게요.';
+    const v = await ask('지금 사도 되는 귀 안 아픈 무선 이어폰 찾아줘', KIND, { query: '무선 이어폰', hist, say: () => ({ text: ache, picks: [] }) });
+    check(v.r.text === ache && !v.r.items.length, '확인할 수 없는 조건이라 맞는 것이 없다는 말이면, 아무 상품이나 권하지 않는다', v.r.text);
+    const wet = await ask('지금 사도 되는 방수 이어폰 찾아줘', KIND, { query: '방수 이어폰', hist, say: () => ({ text: '방수가 적힌 상품은 찾지 못했어요.', picks: [] }) });
+    check(wet.card && /「방수」가 적혀 있지 않아요/.test(wet.r.text), '이름에서 볼 수 있는 조건이면 안 적혀 있다고 밝히고 보여 준다', wet.r.text);
+    const TRUE = '찾던 필립스 제품과 같은 상품은 없지만, 비슷한 조건으로는 이 상품이 가장 가까워요.';
+    const b = await run(() => NEAR, seen => ({ text: TRUE, picks: [seen[0].ref] }));
+    check(b.first === '**지금 사기 좋은 상품은 찾지 못했어요.**' && /그래도 보신다면 「[^」]+」 [\d,]+원이에요\. 아직 판단하기 어려워요/.test(b.r.text), '한 번 더 찾아도 없으면 없다고 먼저 말한다 — «추천해요» 라고 하지 않는다', b.r.text);
+    check(!b.r.topRecommendation && b.card, '그때 보여 주는 상품에 «추천 상품» 표시를 붙이지 않는다', b.r.topRecommendation);
+    check(b.r.text.includes('같은 상품은 없지만'), '«앞의 상품과 같은 것은 없다» 는 참말은 지우지 않는다', b.r.text);
+    for (const t of ['필립스 제품은 목록에 없어요. 대신 이런 상품이 있어요.', '똑같은 모델은 찾지 못했어요. 비슷한 것으로 골랐어요.', '동일한 제품은 없습니다. 그래도 조건은 비슷해요.']) {
+      const x = await run(q => (q === '무선 이어폰' ? KIND : NEAR), seen => ({ text: t, picks: [seen[0].ref] }));
+      check(x.r.text.includes(t.split('. ')[0]) && x.card, `«${t.split('. ')[0]}» 도 참말이다`, x.r.text);
+    }
+    // 그 상품을 콕 집어 물었을 때는 여전히 거짓말이다.
+    const y = await ask('갤럭시 버즈3 프로 얼마야?', [item(7, '삼성전자 갤럭시 버즈3 프로 블루투스 이어폰', 189000)], { query: '갤럭시 버즈3 프로', say: seen => ({ text: '찾으시는 갤럭시 버즈3 프로와 같은 상품은 없어요.', picks: [seen[0].ref] }) });
+    check(y.card && !/같은 상품은 없어요/.test(y.r.text), '찾은 상품을 두고 «같은 상품은 없다» 고 하는 말은 지운다', y.r.text);
+  }
+  {
+    // 똑같이 맞으면 지금 사도 되는 것부터 (1번 · 실제로 권한 것은 기록이 3일뿐인 상품이었다).
+    const KON = item(1, 'KONLI 노이즈 캔슬링 커널형 무선 블루투스 이어폰 방수', 15900), URB = item(2, '어반사운드 에어 프로 커널형 블루투스 무선 이어폰', 11990), BRI = item(3, '브리츠 무선 액티브 노이즈캔슬링 블루투스 이어폰', 24900);
+    const few = p => PS.statsFrom([2, 1, 0].map(i => ({ date: day(i), price: p })));
+    const hist = it => (it.productId === '3' ? steady(it.lprice) : few(it.lprice));
+    const run = (q, o) => ask(q, [KON, URB, BRI], { query: '무선 이어폰', hist, say: seen => ({ text: '방수 표기가 있어요.', picks: [seen[0].ref, seen[1].ref] }), ...o });
+    const told = x => (/<먼저 권할 상품>([^<]*)<\/먼저 권할 상품>/.exec(x.prompt) || [])[1] || '';
+    const refOf = (x, id) => { const t = [KON, URB, BRI].find(r => r.productId === id).title; return (x.shown.find(l => l.title === t) || {}).ref; };
+    const a = await run('5만원 이하 무선 이어폰 추천해줘');
+    check(told(a) === refOf(a, '3'), '지금 사도 되는 상품을 모델에게 먼저 권하라고 알린다', told(a));
+    check(/바로 사실 거면 「브리츠[^」]*」 24,900원도 있어요\. 필요하면 지금 사세요\./.test(a.r.text) && a.r.items.some(x => x.productId === '3'), '모델이 고르지 않았으면 한 줄 곁들인다', a.r.text);
+    const b = await run('5만원 이하 무선 이어폰 추천해줘', { say: seen => ({ text: '노이즈캔슬링이 돼요.', picks: [refOf({ shown: seen }, '3')] }) });
+    check(/「브리츠[^」]*」 추천해요\. 필요하면 지금 사세요\./.test(b.first) && !/바로 사실 거면/.test(b.r.text), '먼저 권할 상품을 골랐으면 그대로 답한다', b.r.text);
+    for (const q of ['배터리 오래가는 무선 이어폰 추천해줘', '운동할 때 쓸 무선 이어폰 추천해줘', '제일 싼 무선 이어폰 추천해줘', '고급 무선 이어폰 추천해줘', 'KONLI 무선 이어폰 얼마야?', '무선 이어폰 지금 사도 돼?']) {
+      const x = await run(q);
+      check(!told(x), `«${q}» — 맞는지 모르거나 순서를 정해 준 말이면 나서지 않는다`, told(x));
+    }
+    for (const q of ['무선 이어폰 괜찮은 거 있어?', '가성비 좋은 무선 이어폰 추천해줘', '무선 이어폰 하나만 골라줘', '요즘 제일 잘 팔리는 무선 이어폰 뭐야?', '5만원 정도로 무선 이어폰 뭐가 좋아?', '아무거나 무선 이어폰 골라줘', '집에서 쓸 무선 이어폰 세 개만 추천해줘']) {
+      const x = await run(q);
+      check(told(x) === refOf(x, '3'), `«${q}» 에도 지금 사도 되는 것이 먼저다`, told(x) || x.r.text);
+    }
+    const pricey = item(4, '볼티움 블루투스 무선 골전도 이어폰', 129000);
+    const c = await ask('무선 이어폰 추천해줘', [KON, URB, pricey], { query: '무선 이어폰', hist: it => (it.productId === '4' ? steady(it.lprice) : few(it.lprice)), say: seen => ({ text: '방수 표기가 있어요.', picks: [seen[0].ref] }) });
+    check(!told(c) && c.r.items.length === 1, '다른 것보다 훨씬 비싼 상품을 앞세우지 않는다', [told(c), c.r.items.map(x => x.title)]);
+    const all = await ask('무선 이어폰 추천해줘', [KON, URB, BRI], { query: '무선 이어폰' });
+    check(!told(all) && all.card, '모두 지금 사도 되면 따로 알리지 않는다', told(all));
+  }
+  {
+    // «가격 흐름도 거의 그대로예요» — 이틀 전부터 내린 밥솥을 두고 한 말 (9번).
+    const POT = [item(1, '쿠쿠 IH압력밥솥 6인용 다크그레이', 234680)];
+    const fell = () => { const o = []; for (let i = 33; i >= 0; i--) o.push({ date: day(i), price: i < 2 ? 234680 : 252230 }); return PS.statsFrom(o); };
+    const say = text => seen => ({ text, picks: [seen[0].ref] });
+    for (const t of ['가격 흐름도 거의 그대로예요.', '가격에 변동이 거의 없어요.', '시세 변화가 크지 않아요.', '값이 제자리예요.']) {
+      const x = await ask('쿠쿠 밥솥 추천해줘', POT, { query: '쿠쿠 밥솥', hist: fell, say: say(`밥맛이 좋아요. ${t}`) });
+      check(!x.r.text.includes(t) && /밥맛이 좋아요/.test(x.r.text), `값이 내렸는데 «${t}» 는 뺀다`, x.r.text);
+      const y = await ask('쿠쿠 밥솥 추천해줘', POT, { query: '쿠쿠 밥솥', say: say(`밥맛이 좋아요. ${t}`) });
+      check(y.r.text.includes(t), `값이 정말 그대로면 «${t}» 를 둔다`, y.r.text);
+    }
+    for (const t of ['평소 가격과 큰 차이는 없어요.', '두 상품의 가격 차이는 크지 않아요.', '가격 변동이 큰 편이에요.', '크기 변화가 없어요.']) {
+      const x = await ask('쿠쿠 밥솥 추천해줘', POT, { query: '쿠쿠 밥솥', hist: fell, say: say(`밥맛이 좋아요. ${t}`) });
+      check(x.r.text.includes(t), `«${t}» 는 값이 그대로라는 말이 아니다`, x.r.text);
+    }
+  }
+
+  section('19. 서사 자신을 묻는 말');
+  {
+    const ASKS = ['지피티 말고 너한테 물어보면 뭐가 좋아?', '너는 누구야?', '서사가 뭐야?', '너 뭐 할 수 있어?', '챗GPT랑 뭐가 달라?', '여기 뭐 하는 곳이야?', '왜 너를 써야 해?', '자기소개 해줘', '클로드보다 나은 점이 뭐야?', '너 쓰는 법 알려줘', '다른 AI랑 뭐가 달라?', '지피티가 더 똑똑하지 않아?'];
+    for (const q of ASKS) {
+      const x = await ask(q, [], { query: '' });
+      check(/^\*\*가격 기록을 보고, 지금 사도 되는지 기다려야 하는지 말해 드려요\.\*\*/.test(x.r.text) && x.calls === 0 && !x.searched.length && !x.r.items.length && x.r.followups.length > 0, `«${q}» — 하는 일부터 말한다 (모델도 검색도 쓰지 않는다)`, x.r.text);
+    }
+    const texts = [...ASKS, '네 말 믿어도 돼?', '너 지피티야?'].map(q => ABOUT.reply(ABOUT.asked(q, true)).text);
+    check(texts.every(t => !/보다\s*(?:더\s*)?(?:낫|좋|똑똑|정확)|최고|1위|유일/.test(t)), '다른 AI 보다 낫다고 하지 않는다', texts.find(t => /보다\s*(?:더\s*)?(?:낫|좋|똑똑|정확)|최고|1위|유일/.test(t)));
+    check(/지피티에게 물어보는 게 나아요/.test(texts[0]) && /클로드에게/.test(texts[8]) && !/에게 물어보는 게/.test(texts[1]), '쇼핑이 아닌 일은 그쪽이 낫다고 말한다 — 이름을 댔을 때만');
+    check(ABOUT.asked('네 말 믿어도 돼?', false).kind === 'trust' && /판정 성적표/.test(texts[12]) && ABOUT.asked('너 지피티야?', true).kind === 'model' && /OpenAI 모델/.test(texts[13]), '믿어도 되는지 · 무엇으로 만들었는지');
+    const NOT = ['너라면 뭐 살래?', '네가 추천한 거 얼마야?', '너는 뭐가 좋아?', '지피티랑 클로드 중에 뭐가 나아?', '지피티 이용권 얼마야?', '서사 웹툰 전집 추천해줘', 'AI 스피커 뭐가 좋아?', '이거 믿을 만해?', '이거 장점이 뭐야?', '뭐가 달라?', '둘 중에 뭐가 나아?', '왜 이걸 추천했어?',
+      '여기 있는 것 중에 뭐가 좋아?', '여기서 제일 싼 게 뭐야?', '다른 거 보여줘', '네이버랑 쿠팡 중에 어디가 싸?', '클로드 모네 액자 추천해줘', '너 이거 최저가 맞아?', '너 왜 틀려?', '안녕', '너는 둘 중에 뭐가 나아?', '네이버랑 지피티 뭐가 달라?', '네 추천 이유가 뭐야?', '이 모델 특징이 뭐야?', '너는 뭐 쓰는 게 좋아?'];
+    const took = NOT.filter(q => ABOUT.asked(q, true) || ABOUT.asked(q, false));
+    check(!took.length, `물건을 찾는 말은 가로채지 않는다 (${NOT.length}개)`, took);
+    // «사용법 알려줘» 는 화면에 상품이 없을 때만 서사를 묻는 말이다.
+    check(ABOUT.asked('사용법 좀 알려줘', true) && !ABOUT.asked('사용법 좀 알려줘', false) && !ABOUT.asked('기능 좀 알려줘', false), '상품을 보고 있으면 «사용법 알려줘» 는 그 상품 이야기다');
+    // 알아듣지 못한 말은 모델이 답한다. 그때도 같은 사실을 들고 있다.
+    const x = await ask('너 한국 회사에서 만들었다며 자랑 하나만 해봐라', [], { plan: { search: false }, query: '', say: () => ({ text: '서사는 가격 기록으로 지금 사도 되는지, 기다려야 하는지 말해 드려요. 맞았는지는 「판정 성적표」에 공개해요.', picks: [] }) });
+    check(x.system.includes(ABOUT.FACTS) && x.calls === 2 && /지금 사도 되는지, 기다려야 하는지 말해 드려요/.test(x.r.text) && /판정 성적표/.test(x.r.text), '코드가 못 알아들은 말에도 모델이 같은 사실로 답할 수 있다', x.r.text);
   }
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);

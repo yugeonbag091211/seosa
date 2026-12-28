@@ -93,7 +93,8 @@ const first = text => String(text).split('\n')[0];
     check(/추천해요\. 지금 사도 좋아요\.\*\*$/.test(first(r.text)) && /평소 119,000원이던 상품/.test(r.text) && !r.alert, '싼 때면 사도 된다고 말하고 알림은 권하지 않는다', r.text);
     // 중고 에어팟은 모델에게 보이지 않으므로 브리츠가 P5 다.
     const u = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { picks: ['P5'] } }));
-    check(first(u.text) === '**「브리츠 어쿠스틱 무선 이어폰」 추천해요.**' && !/사도 좋아요|기다리세요/.test(u.text), '기록이 없으면 살 때를 지어내지 않는다', u.text);
+    check(first(u.text) === '**「브리츠 어쿠스틱 무선 이어폰」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**' && !/사도 좋아요|지금 사세요|기다리세요/.test(u.text.split('\n')[1]), '기록이 없으면 살 때를 지어내지 않고, 모른다고 첫 줄에서 말한다', u.text);
+    check(/\n\n바로 사실 거면 「[^」]+」 [\d,]+원도 있어요\. (?:지금 사도 좋아요|필요하면 지금 사세요)\.\n\n/.test(u.text) && u.items.length === 2 && u.items[0].title === NONE.title, '모르는 상품만 권하지 않는다 — 지금 사도 되는 것을 하나 곁들인다', u.text);
   }
   {
     const r = await Lite.answer({ question: '소니 WF-1000XM5 얼마야?' }, deps());
@@ -123,12 +124,21 @@ const first = text => String(text).split('\n')[0];
     check(!/가장 저렴해요/.test(cheap.text), '더 싼 상품이 목록에 있는데 «가장 저렴» 은 뺀다', cheap.text);
     const low = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text: '역대 최저가예요.', picks: ['P2'] } }));
     check(/기록 중 최저가예요/.test(low.text) && !/역대/.test(low.text), '정말 기록 중 가장 싸도 «역대» 라고는 하지 않는다', low.text);
+    // 기록이 모자라다고 첫 줄에서 말했으면 되풀이하지 않는다. 다른 이야기가 섞여 있으면 그 이야기는 남긴다.
+    const thin = text => Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text, picks: ['P5'] } })).then(r => r.text);
+    for (const t of ['가격 기록이 하루뿐이라 구매 시점은 판단하기 어려워요.', '다만 아직 가격 데이터가 부족해서 지금 사도 되는지는 알기 어려워요.', '가격 추이는 기록이 적어 판단하기 어렵습니다.']) {
+      const out = await thin(`소리가 맑아요. ${t}`);
+      check(!out.includes(t) && /소리가 맑아요\./.test(out), `되풀이는 뺀다: ${t}`, out);
+    }
+    const half = await thin('가격 기록이 아직 적어 가격 흐름은 판단하기 어렵고, 구매 전 방수 등급은 확인해 보세요.');
+    check(/\n구매 전 방수 등급은 확인해 보세요\.$/.test(half) && !/흐름은 판단/.test(half), '앞 마디만 되풀이면 뒤의 말만 남긴다', half);
+    for (const t of ['무게를 알 수 없어 판단하기 어려워요.', '방수 등급이 적혀 있지 않아 확인이 필요해요.']) check((await thin(t)).includes(t), `남긴다: ${t}`);
   }
   {
     const r = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text: '소음 차단이 강해요. 보통 41만원쯤 해요. 가벼워서 오래 껴도 편해요.' } }));
     check(!/41만원/.test(r.text) && /소음 차단이 강해요/.test(r.text) && /오래 껴도 편해요/.test(r.text) && r.lite.gate.includes('UNVERIFIED_PRICE'), '지어낸 금액이 든 문장만 버리고 나머지는 살린다', r.text);
     const all = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text: '41만원이에요. 원래 55만원이었어요.' } }));
-    check(!/41만원|55만원/.test(all.text) && /추천해요/.test(all.text) && all.items.length === 1, '전부 지어낸 금액이면 결론만 남는다', all.text);
+    check(!/41만원|55만원/.test(all.text) && /추천해요/.test(all.text) && all.items.length === 2 && /기다리기 어려우면 「[^」]+」 [\d,]+원도 있어요\. (?:지금 사도 좋아요|필요하면 지금 사세요)\.$/.test(all.text), '전부 지어낸 금액이면 결론만 남고, 지금 사도 되는 것 하나를 곁들인다', all.text);
     const list = await Lite.answer({ question: '무선 이어폰 추천해줘' }, deps({ answer: { text: '이런 점이 좋아요.\n- 가벼움\n- 긴 배터리' } }));
     check(/\n- 가벼움\n- 긴 배터리$/.test(list.text), '목록의 줄바꿈을 살린다', list.text);
   }

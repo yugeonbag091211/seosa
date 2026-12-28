@@ -89,7 +89,8 @@ const good = t => !!t && (t.call === 'low' || t.call === 'flat');
 /**
  * 답의 첫머리.
  * @param {{name:string, priceText:string, timing:object}} line  추천 1위(또는 물어본 상품)
- * @param {{timing?:boolean, price?:boolean}} o  timing = «지금 사도 돼?» 에 대한 답, price = «얼마야?» 에 대한 답, 없으면 추천
+ * @param {{timing?:boolean, price?:boolean, none?:boolean}} o  timing = «지금 사도 돼?» 에 대한 답, price = «얼마야?» 에 대한 답, 없으면 추천.
+ *   none = «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다
  */
 function lead(line, o) {
   const t = line && line.timing;
@@ -97,7 +98,10 @@ function lead(line, o) {
   const price = `지금 ${line.priceText}이에요.`;
   if (o && o.timing) return `**${t.head}.**\n${quoted(line.name)} ${price} ${t.why}`;
   if (o && o.price) return `**${quoted(line.name)} ${price}**\n${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
-  if (t.call === 'unknown') return `**${quoted(line.name)} 추천해요.**\n${price}`;
+  // 없으면 없다고 먼저 말한다 — «추천해요» 로 시작하면 지금 사도 되는 것으로 읽힌다.
+  if (o && o.none) return `**지금 사기 좋은 상품은 찾지 못했어요.**\n그래도 보신다면 ${quoted(line.name)} ${line.priceText}이에요. ${t.head}. ${t.why}`;
+  // 기록이 모자라도 첫 줄에서 말한다. 빼놓았더니 여섯 답에 판정이 없었다 (실제 GPT 시험 1·2·8·20·21·22번).
+  if (t.call === 'unknown') return `**${quoted(line.name)} 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n${price} ${t.why}`;
   const link = good(t) ? '' : '다만 ';
   return `**${quoted(line.name)} 추천해요. ${link}${t.head}.**\n${price} ${t.why}`;
 }
@@ -142,10 +146,10 @@ function unseen(name, hist, today) {
   return `**아직 판단하기 어려워요.**\n${name ? quoted(name) + '의' : '이 상품의'} 지금 가격을 확인하지 못했어요.${last}`;
 }
 
-/** 기다리라고 했거나 애매하다고 한 상품 옆에, 지금 사도 되는 다른 추천이 있으면 한 줄. */
+/** 기다리라고 했거나 애매하거나 아직 모르는 상품 옆에, 지금 사도 되는 다른 추천이 있으면 한 줄. */
 function instead(first, others) {
   const call = first && first.timing ? first.timing.call : '';
-  if (call !== 'wait' && call !== 'unsure') return '';
+  if (!/^(?:wait|unsure|unknown)$/.test(call)) return '';
   const alt = (others || []).find(o => o && good(o.timing));
   return alt ? `${call === 'wait' ? '기다리기 어려우면' : '바로 사실 거면'} ${quoted(alt.name)} ${alt.priceText}도 있어요. ${alt.timing.head}.` : '';
 }
@@ -165,6 +169,16 @@ const FORETELL = /(?:더|곧|조만간|다음\s*(?:달|주)에?|며칠\s*(?:안�
 const RECORD_LOW = /(?:역대|사상|기록상|관측)\s*(?:중\s*)?(?:가장\s*(?:싼|낮은|저렴)|최저)|최저가\s*(?:수준|근처|에\s*가까|예요|입니다|이에요|네요|를\s*기록)/;
 const CHEAPEST = /(?:가장|제일)\s*(?:싸|싼|저렴)/;
 const PRICE_WORD = /저렴|싸|싼|비싸|비싼|할인|하락|상승|내렸|내린|올랐|오른|낮|높|평균|정가|최저/;
+
+/**
+ * «가격 기록이 3일뿐이라 구매 시점은 판단하기 어려워요» 만 있는 문장 — 첫 줄에서 이미 한 말이다.
+ * 다른 이야기가 섞여 있으면(«…어렵고, 방수 등급은 확인해 보세요») 남는 낱말이 있어 건드리지 않는다.
+ */
+const THIN = /(?:기록|이력|데이터|시점|시기|타이밍|흐름|추이|추세|사도|살\s*때|적기)/;
+const THIN_WORDS = /다만|하지만|그리고|그래서|또한|또|아직은?|현재|지금|당장|오늘|정확히|확실히|충분히?|가격|시세|값|기록|이력|데이터|정보|흐름|추이|추세|변동|구매|구입|살지|살|사기|사도|사면|시점|시기|타이밍|적기|때|좋은|싼|비싼|되는|하루|이틀|사흘|\d+\s*일|뿐|밖에|정도|적어서?|적고|적은|적습니다|부족[가-힣]*|짧[가-힣]*|모자라[가-힣]*|없[가-힣]*|쌓[가-힣]*|모[인이아][가-힣]*|판단[가-힣]*|말씀드리[가-힣]*|말하[가-힣]*|알[기수려][가-힣]*|파악[가-힣]*|단정[가-힣]*|어[렵려][가-힣]*|힘들[가-힣]*|이르[가-힣]*|이릅[가-힣]*|일러[가-힣]*|상품|제품|이라서?|라서|인지는?|인[데가]|입니다|이에요|예요|있[가-힣]*|[은는이가을를의에도만고지며서요한]/g;
+/** «가격 기록이 적어 흐름은 판단하기 어렵고, 방수 등급은 확인해 보세요» — 앞 마디만 되풀이면 뒤의 말만 남긴다. */
+const withoutThin = s => { const m = /^\s*(?:다만|하지만)?[^,.!?\n]*(?:고|며|는데|지만|니)\s*,\s*/.exec(s); return m && onlyThin(m[0].replace(/,\s*$/, '')) ? s.slice(m[0].length) : s; };
+const onlyThin = s => THIN.test(s) && !s.replace(THIN_WORDS, ' ').replace(/[^가-힣A-Za-z0-9]/g, '');
 
 /** 문장으로 자른다. 줄바꿈은 살린다. */
 function sentences(text) {
@@ -272,9 +286,11 @@ function check(text, lines, first, question, o) {
       if (first && (!named.length || named.includes(first))) return fail('TIMING_REPEAT');
       const judged = named.filter(o => o.timing);
       if (judged.length && buy && wait) return fail('TIMING_MIXED');
-      if (buy && !judged.length) return fail('TIMING_UNSUPPORTED');   // 어느 상품인지, 근거가 무엇인지 없는 «지금 사세요»
+      // 어느 상품인지, 근거가 무엇인지 없는 «지금 사세요». 상품 없이 «지금 사도 되는지 말해 드려요» 라고 하는 것은 서사가 하는 일을 말한 것이다.
+      if (buy && !judged.length && (list.length || !/는지|할지|살지|말지/.test(s))) return fail('TIMING_UNSUPPORTED');
       if (!judged.every(o => (buy ? good(o.timing) : o.timing.call === 'wait' || o.timing.call === 'unsure'))) return fail('TIMING_CONFLICT');
     }
+    if (first && first.timing && first.timing.call === 'unknown' && (!named.length || named.includes(first)) && onlyThin(s.replace(first.name, ' '))) return fail('TIMING_REPEAT');
     // 결론에서 이미 추천한 상품을 까닭 없이 한 번 더 추천하는 문장.
     if (first && named.length === 1 && named[0] === first && /추천/.test(s)
       && s.replace(first.name, '').replace(/[^가-힣A-Za-z0-9]/g, '').length <= 14) return fail('REPEAT');
@@ -311,7 +327,8 @@ function check(text, lines, first, question, o) {
   };
   // «한국인의 라면! 맛있게 매운» 처럼 이름 속에 든 느낌표에서는 문장을 끊지 않는다.
   const whole = list.map(o => String(o.name || '')).filter(n => /[.!?。]\s/.test(n)).reduce((t, n) => t.split(n).join(n.replace(/([.!?。])\s+/g, '$1\u0001')), String(text || ''));
-  const out = sentences(whole).map(l => l.map(s => s.replace(/\u0001/g, ' ')).filter(stays).join(' ')).join('\n')
+  const thin = !!(first && first.timing && first.timing.call === 'unknown');
+  const out = sentences(whole).map(l => l.map(s => s.replace(/\u0001/g, ' ')).filter(stays).map(s => (thin && !list.some(o => o !== first && o.name && s.includes(o.name)) ? withoutThin(s) : s)).join(' ')).join('\n')
     // 우리가 아는 것은 SEOSA 가 모은 기록뿐이다. «역대» 는 그보다 넓은 말이다.
     .replace(/(?:역대|사상)\s*최저가?/g, '기록 중 최저가')
     .replace(/^\s*[-*•]\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();

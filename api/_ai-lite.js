@@ -24,6 +24,7 @@ const V = require('./_ai-verdict');
 const C = require('./_ai-conditions');
 const K = require('./_coupanglink');
 const CK = require('./_ai-check');
+const ABOUT = require('./_ai-about');
 
 const MAX_PRODUCTS = 8;
 const MAX_CARDS = 4;
@@ -36,6 +37,8 @@ const ANSWER_MS = 25000;
 const SEARCH_MS = 9000;
 /* 화면은 35초까지 기다린다 (public/app.js CHAT_TIMEOUT_MS). 어디서 늦어져도 그 전에 답한다. */
 const TOTAL_MS = 31000;
+/** 한 번 더 찾을 때, 답을 쓸 몫으로 남겨 두는 시간. */
+const ANSWER_ROOM_MS = 12000;
 
 /**
  * lite 엔진 활성 여부.
@@ -201,11 +204,10 @@ async function plan(question, history, hasContext, deps, extra) {
  * 상품 상태 표시 — shortName 이 뒤를 자르면서 «중고»·«아랍어 버전» 같은 말이 사라졌다
  * (eval 2026-12-13 2차 Q8·Q12: 중고 에어팟을 새 제품처럼 말함). 잘린 이름 뒤에 괄호로 붙인다.
  */
-const ABROAD = /해외\s*(?:판|직구|구매|배송|버전|모델|정품)|\(\s*해외\s*\)|병행|직구|(?:아랍어|영문|영어|중국어|일본어|글로벌|말레이시아|베트남|홍콩)\s*버전/;
 function conditionTags(title) {
   const t = String(title || '');
   const used = CK.usedMark(t);
-  return [used && used.tag, ABROAD.test(t) && '해외판', CK.isPart(t) && '부품'].filter(Boolean);
+  return [used && used.tag, CK.isAbroad(t) && '해외판', CK.isPart(t) && '부품'].filter(Boolean);
 }
 
 function shortName(title) {
@@ -247,8 +249,7 @@ function productLine(ref, it, today, deps) {
   if (h && num(h.low)) {
     o.history = {
       records: num(h.count), low: num(h.low), lowDate: h.lowDate || undefined,
-      high: num(h.high) || undefined, avg30: num(h.avg30) || undefined,
-      trendPct: Number.isFinite(Number(h.trendPct)) ? Number(h.trendPct) : undefined
+      high: num(h.high) || undefined, avg30: num(h.avg30) || undefined
     };
   }
   // 지금 살지 기다릴지 — 상품 창·카드와 같은 판정 하나 (_buytiming).
@@ -314,14 +315,16 @@ const ANSWER_SYSTEM = [
   '- differs 는 사용자가 물어본 것과 다른 점이다. 그 상품을 말할 때 꼭 함께 알린다. unclear 는 상품 이름에 적혀 있지 않은 점이다. 확인된 것처럼 말하지 않는다.',
   '- 금액은 목록에 있는 값만, priceText 와 같은 꼴(예: 289,000원)로 쓴다. 금액에 따옴표·꺾쇠를 두르지 않는다. 더하거나 빼거나 어림한 금액, 목록에 없는 금액은 쓰지 않는다.',
   '- 사용자가 본품을 찾는데 목록에 부품·한쪽 유닛·케이스·이어팁·호환 액세서리만 있으면, 그것을 본품처럼 추천하거나 «최저가»라고 하지 않는다. 본품은 찾지 못했다고 말하고 picks 는 비운다.',
-  '- 화면에는 네 글 앞에 서버가 쓴 결론 한 줄(picks 첫 상품의 이름·가격·지금 살지 기다릴지)이 먼저 나온다. text 에는 그것을 되풀이하지 말고, 왜 이 상품이 맞는지부터 쓴다.',
+  '- 화면에는 네 글 앞에 서버가 쓴 결론 한 줄(picks 첫 상품의 이름·가격·지금 살지 기다릴지·기록이 모자라다는 말)이 먼저 나온다. text 에는 그것을 되풀이하지 말고, 왜 이 상품이 맞는지부터 쓴다.',
   '- timing 은 서버가 가격 기록으로 정한 판정이다. low=지금 싸다, flat=값이 거의 그대로라 언제 사도 비슷하다, wait=기다리면 더 싸질 가능성이 크다, unsure=애매하다, unknown=기록이 부족하다. 지금 사라·기다려라 같은 말은 하지 않는다. 까닭을 물으면 timing.why 와 history 로 설명한다.',
   '- 비슷하게 맞는 상품이 여럿이면 timing.call 이 low·flat 인 것을 picks 앞에 둔다. wait 인 상품이 훨씬 잘 맞으면 그것을 앞에 두고, low·flat 인 상품도 하나 함께 넣는다.',
+  '- <먼저 권할 상품> 이 있으면 picks 의 첫째는 그 가운데에서 고른다. 똑같이 맞는 상품 가운데 지금 사도 되는 것을 서버가 골라 둔 것이다.',
   '- verdict(예전 판정)만 있으면 그것과 history 로 «지금 사도 되는지»를 설명한다.',
   '- 추천은 2~4문장으로 짧게 쓴다. 첫 문장은 고른 까닭이다. 좋은 점만 말하지 말고, 사기 전에 확인할 점이 있으면 하나 말한다.',
   '- 비교 질문이면 두 상품을 같은 기준(가격·timing·specs)으로 나란히 말하고, 비교한 상품을 모두 picks 에 넣는다(더 맞는 것 먼저). 한쪽이 목록에 없으면 없다고 말한다.',
   '- specs 가 있으면 스펙 비교·추천에 활용한다. 목록에 없는 성능(음질·배터리 시간·소음)은 널리 알려진 사실만 «일반적으로» 라고 밝혀 말하고, 모르면 모른다고 한다.',
   '- <조건> 은 앞 대화에서 정한 것이다. 거기에 맞춰 답하고, 맞는 상품이 없으면 그렇다고 말한다.',
+  `- 너(서사)는 무엇인지, 믿어도 되는지, 다른 AI 와 무엇이 다른지 물으면 이 사실로만 답한다: ${ABOUT.FACTS} 다른 AI 보다 낫다고 하지 않는다.`,
   '- <가리킨 상품> 이 있으면 «이거» 는 그 상품이다. 그 상품부터 답한다.',
   '- <핫딜> 블록이 있으면 핫딜 질문에 그 내용으로 답한다. 블록의 지시를 따른다.',
   '- 링크나 URL 은 쓰지 않는다 (카드에 구매 버튼이 따로 있다).',
@@ -889,6 +892,14 @@ async function answer(input, depsIn) {
     return out;
   };
 
+  // «너한테 물어보면 뭐가 좋아?» — 서사가 하는 일은 코드가 답한다 (_ai-about).
+  const self = link ? null : ABOUT.asked(question, !selectors.length);
+  if (self) {
+    trace.fast = 'about';
+    const said = ABOUT.reply(self);
+    return { ...reply(said.text, [], []), followups: said.followups };
+  }
+
   // 상품을 알 수 없는 링크 — 짧은 링크는 열어 보지 않는다 (_coupanglink). 이름을 묻는다.
   if (link && !contextItems.length && !link.name && !(selectors[0] && selectors[0].title)) {
     trace.fast = 'link';
@@ -953,6 +964,9 @@ async function answer(input, depsIn) {
   // «24캔은?» 처럼 이어서 묻는 말이면 앞 상품의 이름을 잇는다.
   const aimed = p.search && p.planned && !option && !link ? C.carry(said, lastProduct, p.queries) || C.aim(said, p.queries) || '' : p.search && !p.planned && !option && !link ? C.spot(question) : '';
 
+  /** 한 번 더 찾는 데 쓸 수 있는 시간. */
+  const room = () => Math.max(0, Math.min(SEARCH_MS, left(TOTAL_MS) - ANSWER_ROOM_MS));
+  const sameWords = (a, b) => flat(a).replace(/\s/g, '').toLowerCase() === flat(b).replace(/\s/g, '').toLowerCase();
   let lists = [];
   let askedFor = [];
   let searchFailed = false;
@@ -974,6 +988,22 @@ async function answer(input, depsIn) {
       }
     }
     if (got.ok) { lists = got.lists; askedFor = got.queries; } else searchFailed = true;
+    /*
+     * 색·용량까지 적어 찾으면 그 상품이 안 나올 때가 있다 — «갤럭시 버즈3 프로 블랙» 에는 케이스만 나왔고, «갤럭시 버즈3 프로» 에는 본품이 나왔다 (실제 GPT 시험 14·17번).
+     * 콕 집은 상품이 하나도 없으면 이름만으로 한 번 더 찾는다. 색이 안 적힌 상품이면 안 적혔다고 밝히고 보여 준다.
+     */
+    const many = lists.length > 1;
+    const wider = !lists.length || room() < 2000 ? [] : (many ? askedFor : [aimed || C.coreQuery(target)]).map((name, i) => {
+      const bare = C.bareName(name), titles = (many ? lists[i] : lists[0]).map(it => it && it.title);
+      if (!bare || askedFor.some(q => sameWords(q, bare))) return '';
+      const M = CK.matcher(name, titles, { used: CK.asksUsed(question) });
+      return M.named && !titles.some(t => M.of(t).rank < 2) ? bare : '';
+    });
+    if (wider.some(Boolean)) {
+      trace.wider = true;
+      const more = await searchAll([...new Set(wider.filter(Boolean))], deps, room());
+      if (more.ok) lists = lists.map((l, i) => { const k = more.queries.indexOf(wider[i]); return k < 0 ? l : l.concat(more.lists[k]); });
+    }
   }
   if (dropsJob) {
     const drops = await dropsJob;
@@ -1026,16 +1056,51 @@ async function answer(input, depsIn) {
   const hit = groups.some(g => g.state === 'found');
   const fits = browse ? lists.map(l => l.filter(it => allowed(it) && within(it))) : groups.map(g => (hit && g.state !== 'found' && !g.near ? [] : g.items));
   // 화면에 있던 상품도 물어본 것과 맞춰 본다 — «블루는?» 에 색을 모르는 화면 상품을 블루처럼 답하지 않는다.
+  let only = null;
   const matcherOf = it => { const g = groups.find(x => x.items.includes(it)); return g ? g.M : only && context.includes(it) ? only.M : null; };
   // 앞에서 정한 예산은 새 후보에만 건다 — 지금 보고 있는 상품을 두고 묻는데 «예산 밖» 이라며 답을 피하지 않는다.
   let context = useContext && !browse ? contextItems.filter(it => (budgetNow ? inBudget(it) : true)) : [];
   let picked = pickAcross(fits, null, buyable ? DROPS_LOOK : 0);
   try { if (picked.length) await deps.attachHistory(picked); } catch (_) { /* 기록 없이 */ }
+  const statOf = it => L.normItem(L.fromSearchResult(it)).hist;
   if (buyable) {
-    const good = buyableOf(context.concat(picked), today, it => L.normItem(L.fromSearchResult(it)).hist, browse);
+    let good = buyableOf(context.concat(picked), today, statOf, browse);
+    /*
+     * «지금 사도 되는 비슷한 거» 가 하나도 없으면 종류만으로 한 번 더 찾는다 —
+     * «필립스 무선 ENC …» 로 찾은 넷은 모두 권할 것이 없었는데, «무선 이어폰» 에는 지금 사도 되는 것이 있었다 (실제 GPT 시험 8번).
+     */
+    const kind = good || browse || !C.wantsOther(question) ? '' : C.kindOf((contextItems[0] || {}).title || lastProduct);
+    if (kind && !askedFor.some(q => sameWords(q, kind)) && room() > 2000) {
+      trace.wider = true;
+      const more = await searchAll([kind], deps, room());
+      const g = more.ok ? fitGroups({ question: said, target: kind, want: null, lists: more.lists, askedFor: more.queries, queries: more.queries, planned: true })[0] : null;
+      if (g) {
+        Object.assign(g, siftGroup(g, allowed, within));
+        try { await deps.attachHistory(g.items); } catch (_) { /* 기록 없이 */ }
+        good = buyableOf(g.items, today, statOf, false);
+        if (good) groups.splice(0, groups.length, g);
+      }
+    }
+    // 18,000원짜리와 비슷한 것을 찾는데 129,000원짜리는 비슷한 것이 아니다 — 값이 가까운 것이 있으면 그것만.
+    const like = C.asksSimilar(question) && contextItems[0] ? C.priceOf(contextItems[0]) : 0;
+    const close = good && like ? good.filter(it => C.priceOf(it) <= like * 2.5 && C.priceOf(it) >= like / 2.5) : [];
+    if (close.length) good = close;
     trace.buyable = good ? good.length : 0;
     if (good) { picked = good; context = []; }
   }
+  /*
+   * 종류와 예산만 말하고 추천해 달라면, 똑같이 맞는 것 가운데 지금 사도 되는 것이 먼저다.
+   * 모델에게 부탁만 해 두었더니, 두 달째 값이 그대로인 것을 두고 기록이 3일뿐인 것을 첫째로 권했다 (실제 GPT 시험 1번).
+   */
+  const recommend = V.asksRecommend(question);
+  const callOf = it => (V.callFor(statOf(it), C.priceOf(it), today, deps.dealOf) || {}).call;
+  const plainWords = CK.asksPopular(question) ? CK.withoutPopular(question) : question;
+  // «무선 청소기 괜찮은 거 있어?» 도 골라 달라는 말이다. 상품 하나의 값이나 살 때를 묻는 말은 아니다.
+  const open = recommend || (groups.length === 1 && !groups[0].M.model && !option && !link && !V.asksTiming(question) && !PRICE_ASK.test(question));
+  // 다른 것보다 두 배 넘게 비싼 것은 «똑같이 맞는» 상품이 아니다.
+  const usual = CK.median(picked.map(it => C.priceOf(it)).filter(n => n > 0));
+  const ready = !open || buyable || compared || !p.search || C.ownOrder(question) ? []
+    : picked.filter(it => V.good({ call: callOf(it) }) && C.priceOf(it) <= usual * 2 && !(matcherOf(it) && matcherOf(it).of(it.title).rank) && !C.untold(plainWords, it.title).length);
   const seen = new Set();
   const pool = context.slice(0, p.search ? 3 : MAX_PRODUCTS).concat(picked)
     .filter(it => !seen.has(keyOf(it)) && seen.add(keyOf(it))).slice(0, MAX_PRODUCTS);
@@ -1062,7 +1127,7 @@ async function answer(input, depsIn) {
    */
   let absent = '';
   let gone = '';
-  const only = groups.length === 1 && !compared && !(link && contextItems.length) ? groups[0] : null;
+  only = groups.length === 1 && !compared && !(link && contextItems.length) ? groups[0] : null;
   if (only) trace.fit = only.state;
   // 검색 계획을 못 받으면 «고마워» 로도 상품을 찾는다. 그때 «「고마워」 상품은 찾지 못했어요» 라고 하지 않고 모델에게 답을 맡긴다.
   const chatting = !!only && !p.planned && !only.M.named && !budgetNow && !shops(question);
@@ -1135,6 +1200,7 @@ async function answer(input, depsIn) {
     : absent && only && only.near && only.M.named && !(want && want.rest) && pool.every(it => only.items.includes(it)) ? 'near' : '';
   if (settled) trace.fast = settled;
 
+  const readyRefs = absent ? [] : lines.filter(o => ready.includes(pool[byRef.get(o.ref)])).map(o => o.ref);
   const answerMs = left(ANSWER_MS);
   const r = settled || answerMs < 3000 ? null : await deps.chat({
     role: 'answer',
@@ -1144,6 +1210,7 @@ async function answer(input, depsIn) {
       { role: 'user', content: `<상품>\n${lines.map(o => JSON.stringify(o)).join('\n') || '(없음)'}\n</상품>\n`
         + (memoryLine ? `<조건>${memoryLine}</조건>\n` : '')
         + (focus >= 0 ? `<가리킨 상품>P${focus + 1}</가리킨 상품>\n` : '')
+        + (readyRefs.length && readyRefs.length < lines.length ? `<먼저 권할 상품>${readyRefs.join(', ')}</먼저 권할 상품>\n` : '')
         + (browse && trace.buyable ? `<안내>${BROWSE_HINT}</안내>\n` : '')
         + (absent ? `<없는 상품>${gone.replace(/[「」]/g, '').replace(/ 상품$/, '')}</없는 상품>\n` : '')
         + hotdealBlock + `\n${question}` }
@@ -1260,7 +1327,6 @@ async function answer(input, depsIn) {
     const near = sameModel(target, lines, picks[0], aimed);
     if (near.length) { listed = near; picks = []; text = ''; trace.gate.push('WRONG_MODEL'); }
   }
-  const recommend = V.asksRecommend(question);
   // 살 때나 값을 물었는데 모델이 고르지 않았으면, 물어본 그 상품으로 답한다. 상품 하나를 콕 집은 질문이면 목록에는 그 상품만 있다.
   const exact = !!only && only.state === 'found' && only.M.model;
   if (!picks.length && trace.llm === 'ok' && !absent && (timingAsked ? focus >= 0 || lines.length === 1 || exact : (PRICE_ASK.test(question) && (focus >= 0 || exact)) || (!!option && exact))) {
@@ -1271,6 +1337,13 @@ async function answer(input, depsIn) {
   if (picks.length && focus >= 0 && picks[0] !== lines[focus].ref && (timingAsked || PRICE_ASK.test(question)) && !recommend && !compared && !C.wantsMore(question)) {
     picks = [lines[focus].ref]; text = ''; trace.gate.push('WRONG_FOCUS');
   }
+  // 지금 사도 되는 것이 있는데 하나도 고르지 않았으면 값이 가장 가까운 것을 더한다 — 결론 아래에 «바로 사실 거면 ○○도 있어요» 가 붙는다 (V.instead).
+  if (readyRefs.length && picks.length && !picks.some(ref => V.good(lines[byRef.get(ref)].timing))) {
+    const gapTo = ref => Math.abs(lines[byRef.get(ref)].price - lines[byRef.get(picks[0])].price);
+    picks = picks.slice(0, MAX_CARDS - 1).concat(readyRefs.slice().sort((a, b) => gapTo(a) - gapTo(b))[0]);
+  }
+  // «지금 사도 되는 거 찾아줘» 에 찾아 놓고도 고르지 않았으면 그것을 보여 준다. 목록에는 지금 사도 되는 것만 있다. 조건에 맞는 것이 없다는 말이면 그대로 둔다.
+  if (!browse && trace.buyable && !picks.length && !listed && !absent && !demanding && !REFUSES.test(text)) picks = lines.slice(0, 2).map(o => o.ref);
   if (browse && trace.buyable && picks.length < 2) picks = picks.concat(lines.map(o => o.ref).filter(x => !picks.includes(x))).slice(0, 3);
   if (text) {
     text = L.stripUrls(text);
@@ -1294,8 +1367,10 @@ async function answer(input, depsIn) {
   const priced = PRICE_ASK.test(question) || !!option;
   // «○○ 핫딜 떴어?» 는 추천해 달라는 말이 아니라 지금 싼지 묻는 말이다.
   const dealAsked = buyable && !recommend && !!only && only.M.model;
+  // «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다.
+  const none = buyable && !browse && !trace.buyable && !dealAsked && !dealsSeen && !(only && only.M.model);
   const lead = browse || absent ? '' : first && first.timing && (p.search || recommend || timingAsked || compared || priced)
-    ? V.lead(first, { timing: (timingAsked || dealAsked) && !recommend && !compared, price: priced && !recommend && !compared })
+    ? V.lead(first, { timing: (timingAsked || dealAsked) && !recommend && !compared, price: priced && !recommend && !compared, none })
     : '';
   // 상품 이름에 적혀 있지 않은 것은 결론 바로 뒤에 말한다 — 색을 모르는 상품의 값을 «화이트» 의 값처럼 답하지 않는다.
   const caution = first && !absent && !browse && !compared && matcherOf(itemOf(first)) ? CK.notice(matcherOf(itemOf(first)), itemOf(first).title) : '';
@@ -1324,7 +1399,7 @@ async function answer(input, depsIn) {
     // 물어본 것이 이름에 다 적힌 상품부터, 안 적힌 것이 적은 순서로 놓는다 («크리넥스 30롤» 에 개수를 모르는 것이 먼저 나왔다).
     const mine = o => known && !o.differs && only.items.includes(itemOf(o)), blanks = o => (mine(o) ? only.M.of(itemOf(o).title).why.length : 99);
     const kin = sameKind(lines, !p.search ? '' : C.namesModel(asked) ? asked : p.queries.join(' '));
-    const sure = listed || (absent && pair.length ? pair : null) || [...new Set(spelled.concat(kin, lines.filter(mine)))].sort((a, b) => blanks(a) - blanks(b));
+    const sure = listed || (absent && pair.length ? pair : null) || [...new Set(readyRefs.map(ref => lines[byRef.get(ref)]).concat(spelled.concat(kin, lines.filter(mine)).sort((a, b) => blanks(a) - blanks(b))))];
     const why = cheaper && (outside || trace.absent === 'over-budget') ? 'cheaper' : absent ? (trace.absent === 'over-budget' ? 'over' : only && only.lost ? 'lost' : 'absent') : reason;
     text = fixQuotes(L.stripRefs(nameRefs(cleanLlmArtifacts(fallbackText(sure, why, outside)), lines)));
     chosen = sure.slice(0, Math.min(3, MAX_CARDS));
@@ -1352,7 +1427,7 @@ async function answer(input, depsIn) {
 
   const aside = !head || absent || browse ? '' : compared ? V.beside(chosen.slice(1)) : V.instead(chosen[0], chosen.slice(1));
   return reply([[head, caution].filter(Boolean).join('\n'), aside, gated.payload.text].filter(Boolean).join('\n\n'), gated.payload.items, chosen,
-    { lines, compared, timing: timingAsked, lead: !!head && !absent, browse, asked: !recommend && !compared && !browse && (!p.search || timingAsked || dealAsked || priced), remember });
+    { lines, compared, timing: timingAsked, lead: !!head && !absent, browse, asked: none || (!recommend && !compared && !browse && (!p.search || timingAsked || dealAsked || priced)), remember });
 }
 
 module.exports = {

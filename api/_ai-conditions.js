@@ -291,9 +291,9 @@ const compound = name => {
 
 /** 토씨처럼 끝나는 이름 — «닌텐도 스위치 3» 을 «닌텐 스위치 3» 으로 자르지 않는다. */
 const ENDS_LIKE_TAIL = /^(?:(?:닌텐|아보카|콜로라|엘도라|토르나|코만|제주|울릉|강화|거제|해상|선명|난이|신선|정확|만족|(?:초|저)?고?농)도|(?:오토|헤르)만)$/;
-function coreWords(question) {
-  let s = positiveOf(String(question || '').normalize('NFC'));
-  s = s.replace(/핫\s*딜/g, '핫딜').replace(MONEY_PHRASE, ' ').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+/** 글에서 묻는 말과 토씨를 뗀 낱말들. */
+function tokens(text) {
+  const s = String(text || '').normalize('NFC').replace(/핫\s*딜/g, '핫딜').replace(MONEY_PHRASE, ' ').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
     .replace(/[?!~,"'“”‘’…()[\]]|\.(?!\d)|(?<!\d)\./g, ' ')
     // «실버로» · «256GB로» 의 «로» — «프로» 와 헷갈리지 않게 색과 용량 뒤에서만 뗀다.
     .replace(/(그레이|블랙|화이트|실버|골드|블루|핑크|레드|그린|퍼플|네이비|베이지|브라운|색|gb|tb|kg|기가|테라|인치)으?로(?=\s|$)/gi, '$1');
@@ -302,6 +302,7 @@ function coreWords(question) {
     .filter(w => w && !ASK_WORD.test(w));
   return words;
 }
+const coreWords = question => tokens(positiveOf(String(question || '').normalize('NFC')));
 const coreQuery = question => coreWords(question).join(' ').slice(0, 60).trim();
 
 /**
@@ -558,6 +559,18 @@ function optionGap(asked, title) {
     return Math.max(worst, hit || (kind === '인치' && !own.length && alone(v)) ? 0 : own.length ? 2 : 1);
   }, 0);
 }
+
+/** 색 앞에 붙는 말 («스페이스 그레이» · «제트 블랙»). */
+const SHADE = /^(?:스페이스|제트|미스틱|팬텀|내추럴|네추럴|티타늄|코스믹|오닉스|로즈|딥|라이트|다크|매트|펄)$/;
+/** 색·용량·개수를 뗀 이름 («갤럭시 S25 256GB 블랙» → «갤럭시 S25»). */
+const bareName = name => String(name || '').normalize('NFKC').replace(/(\d)\s+(?=(?:gb|tb|mah|mm|cm|kg|g|ml|l|기가|테라|리터|인치|인용)(?![a-z가-힣]))/gi, '$1').split(/\s+/)
+  .filter((w, i, a) => w && !coloursOf(w).size && !sizesIn(w).length && !countsIn(w).length && !(SHADE.test(w) && coloursOf(a[i + 1]).size)).join(' ');
+/** 조건이 아닌 말 («아무거나» · «하나만» · «집에서 쓸»). */
+const NO_CONDITION = /^(?:다시|새로|한번|빨리|얼른|급해|급하게|같이|말고|대신|아무거나|아무|딱|부탁.*|장만.*|가능.*|해요|하는데|하려는데|하려고|인데|이에|이고|으로|베스트|인기.*|많은|적당한|적당히|가격의|가성비.*|\d+개|한|두|세|하나|둘|셋|집|집에서|회사|브랜드|믿을|산다면|살래|이유.*|설명.*)$/;
+/** 질문의 낱말 가운데 상품 이름으로는 확인할 수 없는 것 («운동할 때 쓸» · «배터리 오래가는»). 묻는 말 · 금액 · 물건의 종류는 빼고 본다. */
+const untold = (question, title) => { const t = flat(plain(title)); return tokens(question).filter(w => !NO_CONDITION.test(w) && !t.includes(flat(plain(w))) && !kindsOf(w).length); };
+/** 무엇부터 보여 줄지 사용자가 정했나 («제일 싼 거» · «고급으로»). */
+const ownOrder = q => /싼|싸고|저렴|최저가|비싸|고급|프리미엄|하이엔드|끝판왕|최상위|(?:제일|가장|젤|최고로)\s*(?:큰|작은|가벼|조용|센|강한|얇은|긴|짧은)/.test(String(q || '').normalize('NFKC'));
 
 /** 말한 낱말 가운데 상품명에 없는 것의 수 — 같은 모델 여럿 중 «노이즈 캔슬링» 이 적힌 것을 앞에 두는 데 쓴다. */
 const missing = (asked, title) => {
@@ -844,4 +857,4 @@ function wanted(question, titles, name) {
   } catch (_) { return null; }
 }
 
-module.exports = { spot, undress, compound, readBy, hasPart, knownLine, isName, MAKERS, aim, respell, carry, aside, positiveOf, sameName, kindsOf, namedAmong, withoutName, wanted, plain, reader, madeFor, sizesIn, sizeText, optionGap, missing, addedGrade, extraGrade, lacksGrade, headOf, lineIn, coloursOf, countsIn, countGap, countText, PRODUCTS, withOption, avoidList, exclusion, budgetOf, inBudget, asksCheaper, asksSimilar, skipsShown, wantsMore, wantsOther, wantsBuyable, coreQuery, kindOf, opposite, namesModel, GAMING, priceOf, _internal: { named, literal } };
+module.exports = { spot, undress, compound, readBy, hasPart, knownLine, isName, MAKERS, aim, respell, carry, aside, positiveOf, sameName, kindsOf, namedAmong, withoutName, wanted, plain, reader, madeFor, sizesIn, sizeText, optionGap, missing, addedGrade, extraGrade, lacksGrade, headOf, lineIn, bareName, untold, ownOrder, coloursOf, countsIn, countGap, countText, PRODUCTS, withOption, avoidList, exclusion, budgetOf, inBudget, asksCheaper, asksSimilar, skipsShown, wantsMore, wantsOther, wantsBuyable, coreQuery, kindOf, opposite, namesModel, GAMING, priceOf, _internal: { named, literal } };

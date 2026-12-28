@@ -435,7 +435,7 @@ function matcher(target, titles, o) {
   };
 
   return {
-    named, model, akin, line: (want && want.line) || '', label: want ? want.label : name, called: want ? calledBy((o && o.name) || says, want.label, o && o.searched) : name, want, spare: wantsSpare,
+    named, model, akin, abroad: ABROAD.test(text), line: (want && want.line) || '', label: want ? want.label : name, called: want ? calledBy((o && o.name) || says, want.label, o && o.searched) : name, want, spare: wantsSpare,
     // 이 검사가 이미 맞춰 본 말인가 — 꾸미는 말(«맥세이프»), 개수, 부속을 부르는 말(«PS5 컨트롤러 충전기»). 상품 이름에 없으면 «적혀 있지 않다» 고 따로 밝힌다.
     read: w => w.length > 1 && (traits.some(x => flat(x.word).includes(w) || w.includes(flat(x.word))) || (!!count && flat(count.text).includes(w)) || (wantsSpare && (spareKinds.some(k => k.asks.test(w)) || flat(core).includes(w)))),
     chip: chip.toUpperCase(),
@@ -463,6 +463,10 @@ function unrelated(query, titles) {
 }
 
 /* ── 보여 줄 상품 고르기 ───────────────────────────────────────── */
+
+/** 우리나라에 팔려고 만든 것이 아닌 상품 («아랍어 버전» · «병행수입»). */
+const ABROAD = /해외\s*(?:판|직구|구매|배송|버전|모델|정품)|\(\s*해외\s*\)|병행|직구|(?:아랍어|영문|영어|중국어|일본어|글로벌|말레이시아|베트남|홍콩)\s*버전/;
+const isAbroad = title => ABROAD.test(nfkc(title));
 
 const median = list => { const s = list.slice().sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : 0; };
 
@@ -496,8 +500,9 @@ function sift(items, M, o) {
   const plain = it => !M.of(it.title).has('trait?');
   // 본품은 이름에 안 적었을 뿐인 것이 많아(«사무용 의자» 에 시디즈 T50) 빼지 않고 뒤에 둔다.
   const only = it => M.of(it.title).why.every(w => w.kind === 'trait?');
-  // 안 적힌 것이 적은 상품부터 («30롤» 에 30개입, 그다음 개수를 모르는 것).
-  const blanks = it => M.of(it.title).why.length, rest = at(1, true).sort((a, b) => blanks(a) - blanks(b)), same = at(0, true).concat(M.spare ? [] : rest.filter(only));
+  // 안 적힌 것이 적은 상품부터 («30롤» 에 30개입, 그다음 개수를 모르는 것). 똑같으면 해외판은 뒤에 둔다 — 값을 물었을 때 아랍어 버전의 값부터 말했다. 해외판을 찾으면 그것이 먼저다.
+  const blanks = it => M.of(it.title).why.length + (isAbroad(it.title) !== M.abroad ? 0.5 : 0), byBlanks = (a, b) => blanks(a) - blanks(b);
+  const rest = at(1, true).sort(byBlanks), same = at(0, true).sort(byBlanks).concat(M.spare ? [] : rest.filter(only));
   const told = rest.filter(plain), bare = rest.filter(it => !plain(it) && (M.spare || !only(it))), maybe = M.spare && same.length + told.length >= 3 ? told : told.concat(bare);
   // 상품 하나를 콕 집었으면 그 상품만, 종류로 물었으면 고를 수 있게 셋은 있어야 한다.
   const found = same.length >= (M.spare ? 3 : M.model ? 1 : M.line ? 2 : 3) ? same : same.concat(maybe);
@@ -687,6 +692,12 @@ function denied(text, o) {
   const mine = namer(M, title);
   const asked = M ? flat(M.label) : '';
   const conditioned = demands(M, o.title, o.question);
+  /*
+   * «비슷한 거 찾아줘» 에 «찾던 필립스 제품과 같은 상품은 없지만, 비슷한 …» 은 참말이다 — 그래서 비슷한 것을 보여 준다.
+   * 이 문장을 거짓말로 보고 글을 통째로 버려, «기록이 3일뿐이라 판단하기 어렵다» 는 말까지 사라졌다 (실제 GPT 시험 8번).
+   */
+  const elsewhere = C.wantsOther(o.question), earlier = M ? M.label.split(/\s+/).map(flat).filter(w => w.length > 1 && !title.includes(w)) : [];
+  const former = said => elsewhere && (/같은|동일|똑같|일치/.test(said) || said.split(/\s+/).some(w => stems(w).some(x => earlier.includes(x))));
 
   /** 그 말의 낱말들이 무엇을 가리키나. 뜻을 모르는 낱말이 하나라도 있으면 null. */
   const read = before => {
@@ -725,7 +736,7 @@ function denied(text, o) {
     const ours = names.filter(n => n === flat(o.name) || !!asked && [n, flat(C.plain(n))].some(x => asked.includes(x) || x.includes(asked)) || (!o.name && title.includes(n)));
     if (names.length > ours.length) continue;
     const kinds = read(before);
-    if (!kinds) continue;
+    if (!kinds || former(before)) continue;
     const has = k => kinds.includes(k), named = ours.length > 0 || has('name') || has('blank'), thing = has('thing') || has('it');
     if (how === 'other') {
       if (M && !o.compared && names.length < 2 && !has('price') && !has('record') && !has('kind') && !(conditioned && /조건|사양|스펙|기준/.test(before))
@@ -749,6 +760,8 @@ function denied(text, o) {
 const HEDGED = /확인|아니|않|없|못|다르|다른|다를|일\s*수\s*(?:도\s*)?있|수도\s*있|인지|는지|(?:이|라|다|하|시)면|보다|대신|일반적|보통|대체로|흔히/;
 const FITS_ASK = /(?:찾으시는|찾으신|찾던|원하시는|원하신|말씀하신|요청하신|물어보신|질문하신)[^.!?\n]{0,24}(?:맞|같|입니다|이에요|예요|제품이)|(?:조건|요청|질문)[에과][^.!?\n]{0,8}(?:맞|일치|부합)|정확히\s*(?:맞|일치)/;
 const STEADY = /(?:가격|값|시세|기록|흐름|추이|추세)[^.!?\n]{0,16}(?:안정|꾸준|일정)|(?:안정적인|꾸준한)\s*(?:가격|값|시세|흐름)/;
+/** «가격 흐름도 거의 그대로예요» · «값에 변동이 없어요» — 값이 정말 그대로일 때만 (부정하는 말이 들어 있어 claims 로는 보지 않는다). */
+const STILL = /(?:가격|값|시세|흐름|추이|추세)[^.!?\n]{0,16}(?:그대로|변함\s*없|제자리)|(?:가격|값|시세|흐름|추이|추세)?[^.!?\n]{0,10}(?:변동|변화|움직임)\s*(?:폭)?\s*(?:이|은|도|가|는)?\s*(?:거의|별로|크게|많이)?\s*(?:없(?!는\s*지)|적(?:어|고|은|습)|작(?:아|고|은|습)|크지\s*않)/;
 const POPULAR = /(?:많이|잘|제일|가장)\s*(?:팔리|팔린|찾는|나가)|인기\s*(?:가|도|를|있|많|상품|제품|모델|순위|1위)|베스트\s*셀러|판매(?:량|\s*순위|\s*1위)|입소문|(?:후기|리뷰|평점|평가|평이|만족도)[^.!?\n]{0,12}(?:좋|높|많|우수|훌륭|만점)|검증된/;
 /** «지금 할인 중이에요» · «특가예요» — 평소보다 싸다는 기록이 있을 때만. 남의 말을 옮긴 «할인이라고 하지만» 이나 «할인 행사가 있을 때 사세요» 는 아니다. */
 const ON_SALE = /(?:할인|세일|특가|핫\s*딜|행사)\s*(?:중(?!이?면|일\s*때)|하는(?!\s*(?:때|날|시기|기간|곳|데))|하고\s*있|된(?!다면)|가\s*(?:이에요|예요|입니다|로|에)|상품|제품|이(?:에요|며|고)|예요|입니다|로\s*나)|(?:싸게|저렴하게)\s*(?:나온|나왔|풀린|풀렸)/;
@@ -777,7 +790,7 @@ function unfounded(s, about, M) {
   if (!about) return '';
   // «지금 가격은 확인하지 못했어요» · «가격 기록이 없어요» — 바로 위에서 그 값과 판정을 말했다.
   if (/^(?:price|record)$/.test(denied(s, { M, title: about.title, name: about.name, price: about.price, recorded: !!(about.timing && about.timing.call !== 'unknown') }))) return 'FALSE_UNKNOWN';
-  if (claims(STEADY, said) && !(about.timing && about.timing.call === 'flat')) return 'UNVERIFIED_STEADY';
+  if ((claims(STEADY, said) || (STILL.test(said) && /가격|값|시세|흐름|추이|추세/.test(said))) && !(about.timing && about.timing.call === 'flat')) return 'UNVERIFIED_STEADY';
   if (softened) return '';
   if (claims(ON_SALE, said) && !/라고|라지만|라는|다는/.test(said) && !(about.timing && about.timing.call === 'low')) return 'UNVERIFIED_SALE';
   if (GENUINE.test(said) && !/정품|공식/.test(title)) return 'UNVERIFIED_GENUINE';
@@ -793,10 +806,12 @@ function unfounded(s, about, M) {
 
 /** «요즘 제일 잘 팔리는 거» — 우리는 판매 순위를 모른다. */
 const asksPopular = q => /(?:많이|잘|제일)\s*(?:팔리|팔린|나가)|판매\s*(?:순위|량|1\s*위)|베스트\s*셀러|인기\s*(?:순위|1\s*위)|(?:제일|가장)\s*인기/.test(nfkc(q));
+/** 순위를 묻는 말을 뗀 질문 («요즘 제일 잘 팔리는 무선 청소기 뭐야?» → «요즘 무선 청소기 뭐야?»). */
+const withoutPopular = q => nfkc(q).replace(/(?:(?:제일|가장|많이|잘)\s*)*(?:(?:팔리|팔린|나가)\S*|인기\s*(?:순위|1\s*위|많은|있는)?\S*)|판매\s*(?:순위|량|1\s*위)\S*|베스트\s*셀러\S*/g, ' ');
 /** 순위를 모른다고 되풀이하는 문장 — 첫 줄에서 이미 말했다. */
 const repeatsUnranked = s => /판매(?:량|\s*순위)|인기|많이\s*팔|잘\s*팔/.test(s) && NEGATES.test(s);
 
 module.exports = {
-  asksSpare, matcher, unrelated, sift, asksUsed, usedMark, isPart, notice, unclear, differs, tells, lacking, likely, denied, demands, unfounded, asksPopular, repeatsUnranked, be,
+  asksSpare, isAbroad, median, matcher, unrelated, sift, asksUsed, usedMark, isPart, notice, unclear, differs, tells, lacking, likely, denied, demands, unfounded, asksPopular, withoutPopular, repeatsUnranked, be,
   _internal: { isContract, isSpare, onlyFor, RANGE }
 };
