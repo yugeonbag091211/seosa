@@ -63,9 +63,6 @@ var CONST = {
    * 뒤의 대화는 새 대화로 본다.
    */
   CHAT_TTL_MS: 30 * 60 * 1000,
-  // AI 질문 직전에 빠진 가격 이력을 한 번만 더 받아온다. 이 시간을 넘기면
-  // 이력 없이 그냥 보낸다 (이력 조회 실패가 챗을 막으면 안 된다).
-  AI_HIST_WAIT_MS: 4000,
   AI_AVG_DAYS:  30,   // "최근 30일 평균"의 기준 일수
   AI_TREND_DAYS: 7,   // "최근 추세"를 볼 일수
   /*
@@ -79,7 +76,6 @@ var CONST = {
   ALERT_DEFAULT_RATIO: 0.9,// 목표가 기본값 = 현재가의 90%
   SCROLL: { HEADER: 40, TOP_BTN: 600 },
   SPARK: { W: 70, H: 22 },
-  VERDICT: { LOW: 0.15, HIGH: 0.85, STABLE_SPREAD: 0.005 },
   LS: {
     WISH: 'seosa_wish',
     VIEWED: 'seosa_viewed',
@@ -371,8 +367,8 @@ var AppState = {
   popularKeywords: [],
 
   // 저장된 데이터
-  wish:     Store.get(CONST.LS.WISH, []) || [],
-  viewed:   Store.get(CONST.LS.VIEWED, []) || [],
+  wish:     (Store.get(CONST.LS.WISH, []) || []).map(withOption),
+  viewed:   (Store.get(CONST.LS.VIEWED, []) || []).map(withOption),
   searches: Store.get(CONST.LS.SEARCHES, []) || [],
   profile:  normalizeProfile(Store.get(CONST.LS.PROFILE, null)),
 
@@ -404,6 +400,7 @@ var AppState = {
    */
   convState: loadConvState(),
   v3State: loadChatRef('v3State'),
+  chatCards: [],     // AI 가 마지막으로 보여 준 상품. «두 번째 거 지금 사도 돼?» 가 가리키는 것 (Chat.contextItems)
 
   // 모달
   modalHist: [],
@@ -460,6 +457,19 @@ function productKey(title, mall, productId, vendorItemId) {
    */
   if (productId) return 'id' + SEP + String(productId) + SEP + String(mall || '') + SEP + String(vendorItemId || '');
   return String(title || '') + SEP + String(mall || '');
+}
+
+/**
+ * 옵션 번호를 잃은 옛 저장 항목(찜·최근 본 상품)에 구매 링크의 옵션을 되돌려 준다.
+ * 옵션이 없으면 서버가 어느 옵션의 가격인지 몰라 그래프가 섞이고, AI 는 «가격을 확인하지 못했어요» 라고 답한다.
+ */
+function withOption(it) {
+  if (!it || typeof it !== 'object' || it.vendorItemId || !it.productId) return it;
+  var link = String(it.link || '');
+  var page = /[?&]pageKey=(\d{3,20})/.exec(link);
+  var vid = /[?&]vendorItemId=(\d{3,20})/.exec(link);
+  if (vid && page && page[1] === String(it.productId)) it.vendorItemId = vid[1];
+  return it;
 }
 
 /**
@@ -555,8 +565,7 @@ var HistCache = {
 /* ============================================================
  *  [4-c] PriceStat — 가격 이력 → AI가 판단에 쓸 통계
  *
- *  화면에 쓰는 통계(Modal.stats)와 달리 "현재 가격이 어느 정도인지"를
- *  설명하는 데 필요한 값만 만든다. 기록이 없으면 아무것도 만들어내지 않고
+ *  "현재 가격이 어느 정도인지"를 설명하는 데 필요한 값만 만든다. 기록이 없으면 아무것도 만들어내지 않고
  *  null을 돌려준다 — AI가 없는 최저가·평균을 지어내면 안 되기 때문이다.
  * ========================================================== */
 var PriceStat = {
@@ -2215,6 +2224,59 @@ var Share = {
     } catch(e) {}
 
     Share.copy(text);
+  },
+
+  /** 상품 창 공유 — 지금 사도 되는지까지 보낸다. 주소를 열면 같은 판정과 가격 기록이 나온다. */
+  fromModal: function() {
+    var it = AppState.modalItem;
+    if (!it) return;
+    Track.ev('share');
+
+    var t = (AppState.modalDeal || {}).timing;
+    var text = (t && t.call !== 'unknown' ? t.head + '\n' : '')
+      + it.title + ' · ' + Fmt.won(AppState.modalPrice || it.lprice) + '원';
+    var url = Share.pageUrl(it) || 'https://seosa.ai.kr';
+    var copy = function() { Share.copy(text + '\n' + url); };
+
+    if (!navigator.share) { copy(); return; }
+    // 창을 닫은 것(AbortError)은 실패가 아니다 — 그때 몰래 복사하지 않는다.
+    navigator.share({ title: 'SEOSA', text: text, url: url }).catch(function(e) { if (!e || e.name !== 'AbortError') copy(); });
+  }
+};
+
+
+/* ============================================================
+ *  [10-1] CoupangLink — 붙여넣은 쿠팡 링크
+ *
+ *  검색창에 쿠팡 주소(또는 공유 문구)를 넣으면 검색하지 않고 그 상품의 가격 창을 연다.
+ *  우리 기록에 없거나 다른 옵션이면 AI 에게 그대로 넘긴다 — 함께 붙여 온 이름으로 찾아 답한다
+ *  (api/_coupanglink.js).
+ * ========================================================== */
+var CoupangLink = {
+
+  RE: /(?:^|[^a-z0-9.-])((?:https?:\/\/)?(?:[a-z0-9-]+\.)*coupang\.com\/[^\s<>"'가-힣]+)/i,
+
+  /** @returns {boolean} 쿠팡 링크여서 여기서 처리했으면 true */
+  open: function(text) {
+    var m = CoupangLink.RE.exec(String(text || ''));
+    if (!m) return false;
+    Track.ev('link_paste');
+
+    var pid = (/\/products\/(\d{3,20})/.exec(m[1]) || /[?&]pageKey=(\d{3,20})/.exec(m[1]) || [])[1];
+    var vid = (/[?&]vendorItemId=(\d{3,20})/.exec(m[1]) || [])[1];
+    var ask = function() { Chat.open(); Chat.send(text); };
+    if (!pid) { ask(); return true; }
+
+    fetch('/api/history?__route=product&pid=' + pid)
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .catch(function() { return null; })
+      .then(function(d) {
+        var p = d && d.product;
+        if (!p || !p.title || (vid && String(p.vendorItemId || '') !== vid)) { ask(); return; }
+        AppState.products[productKey(p.title, p.mall, p.productId, p.vendorItemId)] = p;
+        Modal.open(p);
+      });
+    return true;
   }
 };
 
@@ -2318,12 +2380,7 @@ var Nav = {
    * 프로필을 문장에 끌어오지 않는다 — 감시받는 느낌을 주지 않기 위해서다.
    */
   aiPrompt: function(ctx) {
-    if (ctx === 'product') {
-      var t = Fmt.textOf($('modalProd'));
-      // "상품명 · 몰" 형태라 몰 부분은 떼고 상품명만 쓴다.
-      t = String(t || '').split('  ·  ')[0].trim();
-      return t ? t + ' 지금 사도 괜찮은 가격인가요?' : '이 상품 지금 사도 괜찮은 가격인가요?';
-    }
+    if (ctx === 'product') return '';   // 그 상품에 맞는 질문은 아래 칩으로 권한다 (Chat.renderSuggest)
     if (ctx === 'compare') {
       var c = Fmt.textOf($('cmpProd'));
       return c ? c + ' 어느 몰에서 사는 게 나을까요?' : '어느 몰에서 사는 게 나을까요?';
@@ -2900,6 +2957,7 @@ var Search = {
     var fromUrl = !!(opts && opts.fromUrl);
     kw = kw || (qEl ? qEl.value.trim() : '');
     if (!kw) return;
+    if (CoupangLink.open(kw)) { if (qEl) qEl.value = ''; return; }
 
     /*
      * 필터·정렬 상태.
@@ -3146,6 +3204,7 @@ var Search = {
     // (예전에는 여기서 상위 5개의 {title, price}만 AppState.context에 넣어 AI에게 보냈다.
     //  지금은 Chat.contextItems()가 화면 상태를 보고 직접 만든다.)
     AppState.results = items.slice();
+    AppState.chatCards = [];   // 새로 검색하면 «이거» 는 이 목록이다
 
     /*
      * 여기서 상태를 초기화하지 않는다.
@@ -4084,7 +4143,8 @@ var Wish = {
       var ref = {
         title: Fmt.textOf(card.querySelector('.p-title')),
         mall:  Fmt.textOf(card.querySelector('.mall-line')),
-        productId: card.dataset.pid || ''
+        productId: card.dataset.pid || '',
+        vendorItemId: card.dataset.vid || ''
       };
       if (!ref.title) return;
       var on = AppState.wish.some(function(w) { return sameProduct(w, ref); });
@@ -4118,6 +4178,7 @@ var Wish = {
           mallLabel: info.mallLabel || info.mall,
           // 최신가 갱신을 상품명이 아니라 상품 단위로 하기 위해 같이 저장한다.
           productId: info.productId || '',
+          vendorItemId: info.vendorItemId || '',
           link: info.link, image: info.image, glyph: info.glyph,
           savedPrice: info.lprice, savedAt: Date.now(), targetPrice: null
         });
@@ -4260,7 +4321,8 @@ var Wish = {
         var ref = {
           title: Fmt.textOf(card.querySelector('.p-title')),
           mall:  Fmt.textOf(card.querySelector('.mall-line')),
-          productId: card.dataset.pid || ''
+          productId: card.dataset.pid || '',
+          vendorItemId: card.dataset.vid || ''
         };
         if (!sameProduct(ref, removed)) return;
         var h = card.querySelector('.heart');
@@ -4316,7 +4378,7 @@ var Recent = {
     AppState.viewed = AppState.viewed.filter(function(v) { return !sameProduct(v, it); });
     AppState.viewed.unshift({
       title: it.title, lprice: it.lprice, link: it.link, image: it.image, mall: it.mall,
-      mallLabel: it.mallLabel, productId: it.productId, savedPrice: firstPrice
+      mallLabel: it.mallLabel, productId: it.productId, vendorItemId: it.vendorItemId, savedPrice: firstPrice
     });
     AppState.viewed = AppState.viewed.slice(0, CONST.LIMIT.RECENT_VIEWED);
 
@@ -4669,7 +4731,11 @@ var Chat = {
 
   open: function() {
     var p = $('panel');
-    if (p) p.classList.add('open');
+    if (p) {
+      p.classList.add('open');
+      // 상품 창에서 열었으면 그 창 위로 올라온다. 예전에는 뒤에서 열려 «AI에게 묻기» 가 아무 일도 안 하는 것처럼 보였다.
+      p.classList.toggle('over', !!document.querySelector('.overlay.open'));
+    }
     /*
      * AI 패널은 "말을 거는" 화면이므로 닫기 버튼이 아니라 입력창으로 보낸다.
      * 키보드로 연 사람은 곧바로 질문을 칠 수 있어야 한다.
@@ -4695,7 +4761,10 @@ var Chat = {
     try { inp.focus(); inp.setSelectionRange(text.length, text.length); } catch (e) {}
   },
 
-  close: function() { var p = $('panel'); if (p) p.classList.remove('open'); Focus.leave(); },
+  close: function() { var p = $('panel'); if (p) p.classList.remove('open', 'over'); Focus.leave(); },
+
+  /** 상품 창·비교 창을 새로 열면 그 창이 대화창 위로 온다. */
+  under: function() { var p = $('panel'); if (p) p.classList.remove('over'); },
 
   /** localStorage에 대화 저장 */
   persist: function() {
@@ -4744,6 +4813,7 @@ var Chat = {
     AppState.lastTopRecommendationRef = '';
     AppState.convState = '';
     AppState.v3State = '';
+    AppState.chatCards = [];
     Chat.lastCards = null;
     // [대화 세션 만료] 빈 배열을 써 두면 옛 형식으로 남는다. 지우는 게 뜻에 맞다.
     Store.del(CONST.LS.CHAT);
@@ -4788,6 +4858,8 @@ var Chat = {
       if (CAT_SUGGEST[c]) sugg.push(CAT_SUGGEST[c]);
     });
     if (!sugg.length) sugg = ['10만원 이하 무선 이어폰', '데일리 향수 추천', '지금 살 만한 거 추천해줘'];
+    // 상품 창에서 열었으면 그 상품 이야기다. 지금 사도 되는지는 창에 이미 적혀 있으니 그다음에 궁금한 것을 권한다.
+    if (AppState.modalItem) sugg = ['이 할인 진짜야?', '지금 사도 되는 비슷한 거 찾아줘', '살 때 뭘 확인해야 해?'];
 
     box.innerHTML = sugg.map(function(s) {
       return '<button class="cs-chip" data-act="chat-suggest" data-q="' + Fmt.esc(s) + '">'
@@ -4815,18 +4887,29 @@ var Chat = {
    *   누르지 않아도 아무 일도 일어나지 않고, 재촉하는 문구도 넣지 않는다.
    *   시작 예시 칩이 있던 자리를 대신 쓰므로 화면이 더 복잡해지지도 않는다.
    */
-  renderFollowups: function(list) {
+  renderFollowups: function(list, alert, fresh) {
     var box = $('chatSuggest');
     if (!box) return;
-    if (!list || !list.length) return;   // 없으면 있던 칩을 그대로 둔다
 
-    var html = list.slice(0, 4).map(function(s) {
+    // 「○○원 되면 알려줘」 — 서버가 기록에서 고른 값(res.alert)이고, 누르면 알림 창이 그 값으로 열린다.
+    var target = alert ? Fmt.int(alert.target) : 0;
+    var item = target > 0 ? AppState.chatCards[alert.index] : null;
+    AppState.chatAlert = item ? { item: item, target: target } : AppState.chatAlert;
+    var html = item ? '<button class="cs-chip is-alert" data-act="chat-alert">' + Fmt.won(target) + '원 되면 알려줘</button>' : '';
+
+    html += (list || []).slice(0, 4).map(function(s) {
       var q = String(s == null ? '' : s).slice(0, 60);
       if (!q) return '';
       return '<button class="cs-chip" data-act="chat-suggest" data-q="' + Fmt.esc(q) + '">'
         + Fmt.esc(q) + '</button>';
     }).join('');
-    if (!html) return;
+    if (!html) {
+      // 새 상품으로 답했으면(fresh) 앞 상품의 칩은 이제 맞지 않는다. 아니면 방금 누른 것만 치운다.
+      [].slice.call(box.querySelectorAll('.cs-chip')).forEach(function(b) {
+        if (b.id !== 'chatClearBtn' && (fresh || b.getAttribute('data-q') === Chat.lastQuestion)) b.remove();
+      });
+      return;
+    }
 
     box.innerHTML = html
       + '<button class="cs-chip" id="chatClearBtn" data-act="chat-clear">🗑 대화 지우기</button>';
@@ -5037,9 +5120,10 @@ var Chat = {
     var displayPrice = Fmt.int(it.lprice);
     var purchase = it;
     var purchaseUrl = Fmt.buyUrl(purchase.link, purchase);
-    var note = it.note
-      ? '<div class="mnote">' + Fmt.esc(it.note) + '</div>'
-      : '';
+    // 지금 살지 기다릴지 (서버 card.call — 답변 첫 줄·상품 창과 같은 판정).
+    var note = (it.call && it.call.head
+      ? '<div class="mcall is-' + Fmt.esc(it.call.call) + '">' + Fmt.esc(it.call.head) + '</div>' : '')
+      + (it.note ? '<div class="mnote">' + Fmt.esc(it.note) + '</div>' : '');
     /*
      * 다른 모델이면(요청한 모델 번호·계열·용량·색상·상태와 다름) 카드에 분명히 보여 준다.
      * 서버 api/_aiidentity.js partition 이 판정하고, 정확한 후보가 하나라도 있으면 아예 카드에서 빠진다.
@@ -5075,12 +5159,15 @@ var Chat = {
    * 필터하거나 최저가순으로 정렬하거나 특정 상품의 가격 모달을 열어놔도
    * AI는 그걸 모른 채 엉뚱한 상품 이야기를 했다.
    *
-   * 우선순위: 가격 모달 > 검색 결과(필터·정렬 반영) > 찜 목록 > 없음
+   * 우선순위: 가격 모달 > AI 가 방금 보여 준 상품 > 검색 결과(필터·정렬 반영) > 찜 목록 > 없음
    */
   contextItems: function() {
     var ov = $('overlay');
     if (ov && ov.classList.contains('open') && AppState.modalItem) {
       return { source: 'modal', items: [AppState.modalItem] };
+    }
+    if (AppState.chatCards.length) {
+      return { source: 'chat', items: AppState.chatCards };
     }
     if (isSearching() && AppState.results.length) {
       return { source: 'search', items: Search.viewList().slice(0, CONST.LIMIT.AI_CTX_ITEMS) };
@@ -5097,53 +5184,6 @@ var Chat = {
     return Fmt.int(it.lprice) || Fmt.int(it.currentPrice) || Fmt.int(it.price);
   },
 
-  /**
-   * 컨텍스트 상품 중 아직 가격 이력을 모르는 것만 한 번에 조회한다.
-   * 이미 스파크라인·위시·모달이 받아둔 것은 캐시에서 그냥 쓴다.
-   *
-   * 실패하거나 느리면 이력 없이 그냥 진행한다 — 이력 조회가 AI 채팅을
-   * 막아서는 안 된다.
-   */
-  ensureHistory: function(items, done) {
-    if (!GS || !items || !items.length) return done();
-
-    /*
-     * AI 에게 줄 이력도 상품 단위 키로만 받는다.
-     *
-     * 상품명으로 받은 이력은 같은 이름의 다른 상품·다른 몰 기록이 날짜별
-     * 최저가로 합쳐진 값이다. 그걸 넘기면 AI 가 "역대 최저가입니다",
-     * "30일 평균보다 쌉니다" 같은 판단을 남의 가격으로 하게 된다.
-     * 화면에 찍히는 숫자는 아니지만 사용자가 구매를 결정하는 근거다.
-     * 식별자가 없는 옛 항목은 이력 없이 진행한다 (AI 는 현재가만 본다).
-     */
-    var keys = [];
-    items.forEach(function(it) {
-      if (HistCache.get(it) !== null) return;   // 이미 안다 (기록 없음도 아는 것)
-      var k = histKey(it);
-      if (k && keys.indexOf(k) === -1) keys.push(k);
-    });
-    if (!keys.length) return done();
-
-    var finished = false;
-    var t = setTimeout(function() {
-      if (finished) return;
-      finished = true;
-      done();          // 이력 없이 진행
-    }, CONST.AI_HIST_WAIT_MS);
-
-    Api.call('getHistoryBatch', [{ keys: keys }], function(map) {
-      HistCache.putAll(map);   // 늦게 왔어도 캐시는 채워둔다 (다음 질문에서 쓴다)
-      if (finished) return;
-      finished = true;
-      clearTimeout(t);
-      done();
-    }, function() {
-      if (finished) return;
-      finished = true;
-      clearTimeout(t);
-      done();
-    });
-  },
 
   /**
    * 상품 → AI가 가격 판단에 쓸 수 있는 형태.
@@ -5179,9 +5219,6 @@ var Chat = {
         // 할인율을 만들지 않고 참고값으로만 넘긴다.
         if (op > price) o.refHighPrice = op;
       }
-
-      var st = PriceStat.from(HistCache.get(it));
-      if (st) o.hist = st;   // 기록이 없으면 아예 넣지 않는다 (서버가 "기록 없음"으로 알린다)
 
       /*
        * 가격 신뢰도.
@@ -5269,135 +5306,128 @@ var Chat = {
       mallFilter: AppState.facets.mall
     };
 
-    // 빠진 가격 이력만 채운 뒤 질문한다 (실패해도 그냥 진행)
-    Chat.ensureHistory(ctx.items, function() {
+    timer = setTimeout(function() {
       if (settled) return;
+      settled = true;
+      Chat.setSending(false);
+      if (typing && typing.parentNode) typing.remove();
+      Chat.bubble('응답이 너무 오래 걸려요. 다시 시도해 주세요.', 'ai');
+    }, CONST.CHAT_TIMEOUT_MS);
 
-      // 가격 이력 조회는 선택적 사전 준비다. 이 4초를 AI의 응답 제한에
-      // 포함하면 서버의 27초 예산과 합쳐 30초 프론트 제한을 넘을 수 있다.
-      // 실제 /api/ai 요청을 보내는 순간부터 응답 타이머를 센다.
-      timer = setTimeout(function() {
-        if (settled) return;
+    Api.call('askAI', [val, Chat.buildContext(ctx.items), AppState.chatHistory, AppState.profile, view, AppState.lastTopProductId || '', AppState.lastTopRecommendationRef || '', AppState.convState || ''],
+      function(res) {
+        if (settled) return;   // 타임아웃이 이미 처리했다
         settled = true;
+        clearTimeout(timer);
         Chat.setSending(false);
         if (typing && typing.parentNode) typing.remove();
-        Chat.bubble('응답이 너무 오래 걸려요. 다시 시도해 주세요.', 'ai');
-      }, CONST.CHAT_TIMEOUT_MS);
 
-      Api.call('askAI', [val, Chat.buildContext(ctx.items), AppState.chatHistory, AppState.profile, view, AppState.lastTopProductId || '', AppState.lastTopRecommendationRef || '', AppState.convState || ''],
-        function(res) {
-          if (settled) return;   // 타임아웃이 이미 처리했다
-          settled = true;
-          clearTimeout(timer);
-          Chat.setSending(false);
-          if (typing && typing.parentNode) typing.remove();
+        if (!res) { Chat.bubble('응답을 받지 못했어요. 다시 시도해 주세요.', 'ai'); return; }
 
-          if (!res) { Chat.bubble('응답을 받지 못했어요. 다시 시도해 주세요.', 'ai'); return; }
 
-          
 
-          /*
-           * 추천이 바뀌었으면 그 사실을 먼저 알린다.
-           *
-           * ★ 서버가 실제로 1위가 바뀌었다고 판정했을 때만 온다
-           *   (api/ai.js recommendationChange). 매번 띄우면 배지가 늘 떠
-           *   있어서 아무 뜻도 없어진다.
-           */
-          var html = '';
-          if (res.recommendationChange && res.recommendationChange.changed) {
-            html += '<div class="rec-change">추천이 바뀌었어요'
-              + (res.recommendationChange.cause
-                  ? ' <span>' + Fmt.esc(res.recommendationChange.cause) + '</span>'
-                  : '')
-              + '</div>';
-          }
-          html += Chat.fmtText(res.text || '');
-          /*
-           * 카드 — 바로 앞에 그린 묶음과 똑같으면 다시 그리지 않는다 (Chat.lastCards 주석).
-           * res.reusePreviousCard 는 서버의 힌트일 뿐이다. 화면에 그 카드가 실제로 있을 때만 생략한다.
-           */
-          var drewCards = false;
-          if (res.items && res.items.length) {
-            // The follow-up server response contains only the chosen option:
-            // render it again instead of recalling a previous multi-card grid.
-            if (res.items.some(function(it) { return it && Fmt.buyUrl(it.link, it); })) html += AFF_NOTE_HTML;
-            html += Chat.miniGrid(res);
-            drewCards = true;
-          }
-          var aiBubble = Chat.bubble(html, 'ai');
-          if (drewCards && aiBubble) {
-            var grid = aiBubble.querySelector('.mini-grid');
-            if (grid) Chat.lastCards = { keys: Chat.cardKeys(res), top: Chat.topCardKey(res), el: grid };
-          }
-
-          /*
-           * 이번 1위를 기억해 다음 요청에 되돌려 보낸다.
-           *
-           * 서버는 추천 이력을 저장하지 않는다(개인 쇼핑 기록을 쌓지 않기
-           * 위해서). "추천이 왜 바뀌었어?"에 답할 수 있는 유일한 연결고리가
-           * 이 값이다. 탭을 닫으면 함께 사라진다 — 그거면 충분하다.
-           */
-          if (res.topProductId) AppState.lastTopProductId = String(res.topProductId);
-          // 추천과 무관한 답변 하나에 상품 기억이 사라지지 않도록 서명 참조를 보존한다.
-          // 새로운 추천에 서명이 없다면 이전 상품으로 오해하지 않도록 비운다.
-          if (res.topRecommendationRef) AppState.lastTopRecommendationRef = String(res.topRecommendationRef);
-          else if (res.topProductId && res.items && res.items.length) AppState.lastTopRecommendationRef = '';
-          /*
-           * 서버가 이번 질문까지 접은 대화 상태 (api/_convstate.js). 없는 응답(옛 서버)이면 가지고 있던
-           * 것을 그대로 둔다 — 서버는 그 상태 뒤의 아직 안 접힌 질문을 기록에서 다시 읽는다.
-           */
-          if (res.convState) AppState.convState = String(res.convState);
-
-          /*
-           * 게스트 응답이면 사용량 줄 대신 로그인 안내 한 줄을 둔다.
-           * 서버가 guest:true 를 줄 때만 — 로그인 사용자 화면은 그대로다.
-           */
-          if (res.guest) {
-            Track.ev('ai_guest_answer');
-            Chat.guestCta();
-          }
-
-          /*
-           * 서버가 이 답변 본문에 붙인 서명(turnSig)을 함께 남긴다. 다음 질문에서
-           * 서버는 서명이 맞는 발화만 AI 의 이전 답변으로 인정한다(api/ai.js
-           * normalizeHistory). 본문을 고치면 서명이 맞지 않으므로 그대로 둔다.
-           */
-          var turn = { role: 'assistant', text: res.text || '' };
-          if (res.turnSig) turn.sig = String(res.turnSig);
-          AppState.chatHistory.push(turn);
-          if (AppState.chatHistory.length > CONST.LIMIT.CHAT_HISTORY) {
-            AppState.chatHistory = AppState.chatHistory.slice(-CONST.LIMIT.CHAT_HISTORY);
-          }
-          Chat.persist();   // ★ 대화 저장
-
-          /*
-           * 후속 질문으로 잇는다. 서버가 준 것이 없으면 칩은 그대로 둔다
-           * (잡담·지식 질문에는 이어 갈 쇼핑 맥락이 없다).
-           */
-          Chat.renderFollowups(res.followups);
-
-          // 대화 지우기 버튼 없으면 추가
-          var box = $('chatSuggest');
-          if (box && !$('chatClearBtn')) {
-            var cb = document.createElement('button');
-            cb.className = 'cs-chip';
-            cb.id = 'chatClearBtn';
-            cb.setAttribute('data-act', 'chat-clear');
-            cb.textContent = '🗑 대화 지우기';
-            box.appendChild(cb);
-          }
-        },
-        function(err) {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          Chat.setSending(false);
-          if (typing && typing.parentNode) typing.remove();
-
-          Chat.bubble('연결 오류: ' + Fmt.esc((err && err.message) || '알 수 없는 오류'), 'ai');
+        /*
+         * 추천이 바뀌었으면 그 사실을 먼저 알린다.
+         *
+         * ★ 서버가 실제로 1위가 바뀌었다고 판정했을 때만 온다
+         *   (api/ai.js recommendationChange). 매번 띄우면 배지가 늘 떠
+         *   있어서 아무 뜻도 없어진다.
+         */
+        var html = '';
+        if (res.recommendationChange && res.recommendationChange.changed) {
+          html += '<div class="rec-change">추천이 바뀌었어요'
+            + (res.recommendationChange.cause
+                ? ' <span>' + Fmt.esc(res.recommendationChange.cause) + '</span>'
+                : '')
+            + '</div>';
         }
-      );
-    });
+        html += Chat.fmtText(res.text || '');
+        /*
+         * 카드 — 바로 앞에 그린 묶음과 똑같으면 다시 그리지 않는다 (Chat.lastCards 주석).
+         * res.reusePreviousCard 는 서버의 힌트일 뿐이다. 화면에 그 카드가 실제로 있을 때만 생략한다.
+         */
+        var drewCards = false;
+        if (res.items && res.items.length) {
+          AppState.chatCards = res.items.slice(0, CONST.LIMIT.AI_CTX_ITEMS);
+          // The follow-up server response contains only the chosen option:
+          // render it again instead of recalling a previous multi-card grid.
+          if (res.items.some(function(it) { return it && Fmt.buyUrl(it.link, it); })) html += AFF_NOTE_HTML;
+          html += Chat.miniGrid(res);
+          drewCards = true;
+        }
+        var aiBubble = Chat.bubble(html, 'ai');
+        if (drewCards && aiBubble) {
+          var grid = aiBubble.querySelector('.mini-grid');
+          if (grid) Chat.lastCards = { keys: Chat.cardKeys(res), top: Chat.topCardKey(res), el: grid };
+        }
+
+        /*
+         * 이번 1위를 기억해 다음 요청에 되돌려 보낸다.
+         *
+         * 서버는 추천 이력을 저장하지 않는다(개인 쇼핑 기록을 쌓지 않기
+         * 위해서). "추천이 왜 바뀌었어?"에 답할 수 있는 유일한 연결고리가
+         * 이 값이다. 탭을 닫으면 함께 사라진다 — 그거면 충분하다.
+         */
+        if (res.topProductId) AppState.lastTopProductId = String(res.topProductId);
+        // 추천과 무관한 답변 하나에 상품 기억이 사라지지 않도록 서명 참조를 보존한다.
+        // 새로운 추천에 서명이 없다면 이전 상품으로 오해하지 않도록 비운다.
+        if (res.topRecommendationRef) AppState.lastTopRecommendationRef = String(res.topRecommendationRef);
+        else if (res.topProductId && res.items && res.items.length) AppState.lastTopRecommendationRef = '';
+        /*
+         * 서버가 이번 질문까지 접은 대화 상태 (api/_convstate.js). 없는 응답(옛 서버)이면 가지고 있던
+         * 것을 그대로 둔다 — 서버는 그 상태 뒤의 아직 안 접힌 질문을 기록에서 다시 읽는다.
+         */
+        if (res.convState) AppState.convState = String(res.convState);
+
+        /*
+         * 게스트 응답이면 사용량 줄 대신 로그인 안내 한 줄을 둔다.
+         * 서버가 guest:true 를 줄 때만 — 로그인 사용자 화면은 그대로다.
+         */
+        if (res.guest) {
+          Track.ev('ai_guest_answer');
+          Chat.guestCta();
+        }
+
+        /*
+         * 서버가 이 답변 본문에 붙인 서명(turnSig)을 함께 남긴다. 다음 질문에서
+         * 서버는 서명이 맞는 발화만 AI 의 이전 답변으로 인정한다(api/ai.js
+         * normalizeHistory). 본문을 고치면 서명이 맞지 않으므로 그대로 둔다.
+         */
+        var turn = { role: 'assistant', text: res.text || '' };
+        if (res.turnSig) turn.sig = String(res.turnSig);
+        AppState.chatHistory.push(turn);
+        if (AppState.chatHistory.length > CONST.LIMIT.CHAT_HISTORY) {
+          AppState.chatHistory = AppState.chatHistory.slice(-CONST.LIMIT.CHAT_HISTORY);
+        }
+        Chat.persist();   // ★ 대화 저장
+
+        /*
+         * 후속 질문으로 잇는다. 서버가 준 것이 없으면 칩은 그대로 둔다
+         * (잡담·지식 질문에는 이어 갈 쇼핑 맥락이 없다).
+         */
+        Chat.renderFollowups(res.followups, res.alert, drewCards);
+
+        // 대화 지우기 버튼 없으면 추가
+        var box = $('chatSuggest');
+        if (box && !$('chatClearBtn')) {
+          var cb = document.createElement('button');
+          cb.className = 'cs-chip';
+          cb.id = 'chatClearBtn';
+          cb.setAttribute('data-act', 'chat-clear');
+          cb.textContent = '🗑 대화 지우기';
+          box.appendChild(cb);
+        }
+      },
+      function(err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        Chat.setSending(false);
+        if (typing && typing.parentNode) typing.remove();
+
+        Chat.bubble('연결 오류: ' + Fmt.esc((err && err.message) || '알 수 없는 오류'), 'ai');
+      }
+    );
   }
 };
 
@@ -5549,6 +5579,7 @@ var Modal = {
     setText('modalProd', p.title);
     var ov = $('overlay');
     if (ov) ov.classList.add('open');
+    Chat.under();
     Focus.enter('overlay');   // 키보드 포커스를 모달 안으로 (Focus 주석 참고)
 
     AppState.modalHist = [];
@@ -5572,6 +5603,7 @@ var Modal = {
     // 신뢰도 근거는 이력 조회를 기다릴 필요가 없다 (서버가 이미 계산해 보냈다).
     Modal.renderTrust(p.trust);
     Modal.renderPrice(p);
+    setText('modalAlert', '가격 알림');
     Modal.say('', '불러오는 중…');
     Modal.renderGraph(null);
 
@@ -5608,7 +5640,7 @@ var Modal = {
         AppState.modalPrice = last ? last.price : Fmt.int(p.lprice);
 
         Modal.renderPrice(p, last && last.date);
-        Modal.renderVerdict(AppState.modalPrice);
+        Modal.renderVerdict();
         Modal.renderGraph(hist);
       },
       function() {
@@ -5624,14 +5656,6 @@ var Modal = {
     if (ov) ov.classList.remove('open');
     AppState.modalItem = null;
     Focus.leave();
-  },
-
-  /** 가격 통계 계산 (여러 곳에서 재사용) */
-  stats: function(prices) {
-    var min = Math.min.apply(null, prices);
-    var max = Math.max.apply(null, prices);
-    var avg = Math.round(prices.reduce(function(a, b) { return a + b; }, 0) / prices.length);
-    return { min: min, max: max, avg: avg, range: max - min };
   },
 
   /** 맨 위 큰 숫자. 그래프 끝점과 같은 «마지막으로 확인한 가격» 이고, 어디서 언제 본 값인지 옆에 적는다. */
@@ -5654,9 +5678,10 @@ var Modal = {
     if (!hist) more.open = false;
     Modal.fillMore('priceList', '날짜별 가격', drawn ? G.table(hist) : '');
     // 서버가 판정하며 적은 근거와 주의. 하나도 빼거나 고쳐 쓰지 않는다.
-    Modal.fillMore('dealWhy', '판단 근거', [].concat(d.reasons || [], d.cautions || [], d.anomalies || []).map(function(t) {
+    var why = [].concat(d.reasons || [], d.cautions || [], d.anomalies || []).map(function(t) {
       return '<li><i>·</i>' + Fmt.esc(t) + '</li>';
-    }).join(''));
+    }).join('');
+    Modal.fillMore('dealWhy', '판단 근거', why && why + '<li><a href="/score" target="_blank" rel="noopener">이 판정이 얼마나 맞았는지 보기</a></li>');
   },
 
   /** «자세히 보기» 의 한 칸. 세 칸이 모두 비면 줄 자체를 그리지 않는다. */
@@ -5689,7 +5714,7 @@ var Modal = {
    * 서버 판정(Deal Engine)을 화면 문구로 옮긴다.
    *
    * ── 왜 서버가 정하는가 ──────────────────────────────────────────
-   * 이 모달은 원래 자기가 직접 판정을 만들었다(아래 renderVerdictLocal).
+   * 이 모달은 원래 자기가 직접 판정을 만들었다.
    * 그런데 서버에는 _pricestat.assess() 와 _deal.js 가 있고 AI 답변은
    * 그쪽을 쓴다. 같은 상품을 두고 모달은 "역대 최저가 수준 · 지금이 기회",
    * AI 는 "평범한 가격" 이라고 말하는 일이 실제로 가능했다. 사용자에게는
@@ -5718,7 +5743,20 @@ var Modal = {
     }).join('');
   },
 
-  renderVerdict: function(cur) {
+  /* 지금 살지 기다릴지 (서버 d.timing — api/_buytiming.js). 카드·AI 답변·상품 페이지와 같은 문장이다. */
+  CALL_STYLE: { wait: 'wait', low: 'buy-v', flat: 'buy-v', unsure: '', unknown: '' },
+
+  renderVerdict: function() {
+    var t = AppState.modalDeal && AppState.modalDeal.timing;
+    // 기다리라고 한 상품이면 다음에 할 일은 알림이다 — 더 쌌던 값을 단추에 적어 둔다.
+    var ab = $('modalAlert');
+    if (ab) ab.textContent = t && t.target > 0 ? Fmt.won(t.target) + '원 되면 알림' : '가격 알림';
+    if (t && t.head) {
+      if (t.call === 'unknown') setText('trustNote', '');   // 이유를 이미 말했다
+      Modal.say(Modal.CALL_STYLE[t.call] || '', t.head, [t.why]);
+      return;
+    }
+
     if (AppState.modalHist.length < 2) {
       Modal.say('', '가격 추이를 수집하고 있어요', ['가격이 확인될 때마다 기록되며, 데이터가 쌓이면 그래프가 표시됩니다.']);
       return;
@@ -5739,31 +5777,8 @@ var Modal = {
       return;
     }
 
-    // 서버 판정을 못 받았을 때만 예전 계산으로 그린다 (배포 중간·조회 실패).
-    Modal.renderVerdictLocal(Fmt.int(cur));
-  },
-
-  /** 서버 판정을 못 받았을 때의 폴백. 예전 기준과 문장을 그대로 둔다. */
-  renderVerdictLocal: function(cur) {
-    var st = Modal.stats(AppState.modalHist.map(function(h) { return h.price; }));
-    var spread = st.min > 0 ? (st.range / st.min) : 0;
-    var pos = st.range > 0 ? (cur - st.min) / st.range : 0;
-
-    var diffPct = st.avg > 0 ? Math.round(Math.abs(cur - st.avg) / st.avg * 1000) / 10 : 0;
-    var diff = '평균보다 ' + diffPct + '% (' + Fmt.won(Math.abs(cur - st.avg)) + '원) ';
-    var fell = '최저 ' + Fmt.won(st.min) + '원까지 내려간 적 있어요.';
-
-    if (spread < CONST.VERDICT.STABLE_SPREAD) {
-      Modal.say('', '가격이 안정적이에요', ['평균 ' + Fmt.won(st.avg) + '원 · 변동 ' + (st.range > 0 ? Fmt.won(st.range) + '원 이내' : '없음')]);
-    } else if (cur > 0 && pos <= CONST.VERDICT.LOW) {
-      Modal.say('buy-v', '역대 최저가 수준 · 지금이 기회', [diff + '저렴해요.']);
-    } else if (cur > 0 && pos >= CONST.VERDICT.HIGH) {
-      Modal.say('wait', '지금은 비싼 편 · 조금 기다려보세요', [diff + '비싸요. ' + fell]);
-    } else if (cur > 0 && cur <= st.avg) {
-      Modal.say('buy-v', '평균보다 저렴 · 사기 좋은 시점', [diff + '저렴해요.']);
-    } else {
-      Modal.say('wait', '평균보다 다소 높아요', [diff + '비싸요. ' + fell]);
-    }
+    // 서버 판정을 못 받았다(조회 실패). 여기서 따로 판정하면 AI 답변과 다른 말을 하게 된다 — 그래프에 보이는 사실만 말한다.
+    Modal.say('', '지금은 판정을 불러오지 못했어요', [window.PriceGraph ? PriceGraph.sentence(AppState.modalHist) : '']);
   }
 };
 
@@ -5782,6 +5797,7 @@ var Compare = {
     setText('cmpProd', info.title);
     var ov = $('cmpOverlay');
     if (ov) ov.classList.add('open');
+    Chat.under();
     Focus.enter('cmpOverlay');
 
     show('cmpSummary', false);
@@ -6299,14 +6315,15 @@ var Compare = {
  * ========================================================== */
 var Alert = {
 
-  open: function(product) {
+  /** target 을 주면 그 값으로 연다 (「○○원 되면 알려줘」). 없으면 지금 가격의 일정 비율. */
+  open: function(product, target) {
     if (!product || !product.title) return;
     AppState.alertTarget = product;
 
     setText('alertProductName', product.title);
     setText('alertCurrentPrice', Fmt.won(product.lprice) + '원');
 
-    var target = Math.round((product.lprice || 0) * CONST.ALERT_DEFAULT_RATIO);
+    target = Fmt.int(target) || Math.round((product.lprice || 0) * CONST.ALERT_DEFAULT_RATIO);
     var tp = $('alertTargetPrice');
     if (tp) tp.value = target;
     setText('alertTargetPreview', Fmt.won(target) + '원');
@@ -6454,7 +6471,7 @@ var Sync = {
     if (!o || typeof o !== 'object') return null;
     var title = String(o.title || '').slice(0, 300);
     if (!title) return null;
-    return {
+    return withOption({
       title:        title,
       price:        Fmt.int(o.price),
       lprice:       Fmt.int(o.lprice),
@@ -6462,10 +6479,11 @@ var Sync = {
       savedPrice:   Fmt.int(o.savedPrice),
       mall:         String(o.mall || '').slice(0, 100),
       productId:    String(o.productId || '').slice(0, 100),
+      vendorItemId: String(o.vendorItemId || '').replace(/\D/g, '').slice(0, 20),
       link:         Fmt.safeUrl(o.link),
       image:        Fmt.safeUrl(o.image),
       glyph:        String(o.glyph || '').slice(0, 4)
-    };
+    });
   },
 
   cleanList: function(arr, limit) {
@@ -6919,6 +6937,7 @@ var Actions = {
   'close-ai':     function() { Chat.close(); },
   'chat-send':    function() { Chat.send(); },
   'chat-suggest': function(el) { Chat.send(el.dataset.q); },
+  'chat-alert':   function() { var a = AppState.chatAlert; if (a) Alert.open(a.item, a.target); },
   'chat-clear':   function() { Chat.clear(); },
   'chat-width-reset': function() { ChatResize.reset(); },
   'chat-show-cards':  function() { Chat.recallCards(); },
@@ -6956,8 +6975,9 @@ var Actions = {
   'modal-alert': function() {
     var it = AppState.modalItem;
     if (!it) return;
-    Alert.open(it);
+    Alert.open(it, ((AppState.modalDeal || {}).timing || {}).target);
   },
+  'modal-share': function() { Share.fromModal(); },
   'close-compare': function() { Compare.close(); },
   'toggle-theme': function() { Theme.toggle(); },
   'histrec-refresh': function() { HistRec.load(true); },

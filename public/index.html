@@ -268,7 +268,7 @@
 
   <div class="hsearch search-box">
     <div class="search-field">
-      <input id="q" placeholder="찾고 있는 상품을 검색해 보세요" autocomplete="off" aria-label="상품 검색">
+      <input id="q" placeholder="상품 이름이나 쿠팡 링크" autocomplete="off" aria-label="상품 검색">
       <button class="search-go" data-act="search" aria-label="검색">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.2" y1="16.2" x2="21" y2="21"/></svg>
       </button>
@@ -1285,6 +1285,7 @@
   -->
   <p style="margin-top:10px;font-size:.7rem;color:var(--faint)">
     <a href="/category" style="color:var(--faint);text-decoration:underline">카테고리·브랜드별 최저가</a> &nbsp;·&nbsp;
+    <a href="/score" style="color:var(--faint);text-decoration:underline">판정 성적표</a> &nbsp;·&nbsp;
     <a href="#" onclick="Policy.openPrivacy();return false" style="color:var(--faint);text-decoration:underline">개인정보처리방침</a> &nbsp;·&nbsp;
     <a href="#" onclick="Policy.openTerms();return false" style="color:var(--faint);text-decoration:underline">이용약관</a> &nbsp;·&nbsp;
     <a href="#" onclick="Policy.openBusiness();return false" style="color:var(--faint);text-decoration:underline">사업자 정보</a>
@@ -1433,9 +1434,10 @@
     <div class="modal-foot">
       <button class="buy" id="modalBuy" data-act="modal-buy" hidden>구매하러 가기</button>
       <!-- 카드에서 옮겨 온 상품 액션 (Card.actionsHTML 주석 참고) -->
-      <button class="lact" data-act="modal-alert">가격 알림</button>
+      <button class="lact" id="modalAlert" data-act="modal-alert">가격 알림</button>
       <button class="lact" data-act="modal-compare">몰별 비교</button>
       <button class="lact" data-act="ai-entry" data-ctx="product">AI에게 묻기</button>
+      <button class="lact" data-act="modal-share">공유</button>
     </div>
   </div>
 </div></div>

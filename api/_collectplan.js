@@ -110,13 +110,15 @@ function ageDaysOf(collectedAt, dayStartMs) {
 }
 
 /** 상품 하나의 확보 확률·긴급도·가치. */
-function scoreProduct(p, { mall, tier, dayStartMs, prior = PRIOR }) {
+function scoreProduct(p, { mall, tier, dayStartMs, prior = PRIOR, demandOf }) {
   const ageDays = ageDaysOf(p.collected_at, dayStartMs);
   const cls = freshnessClass(ageDays, tier);
   const table = (prior[mall] || prior['쿠팡'])[tier] || (prior[mall] || prior['쿠팡']).rotation;
   const pHit = table[cls];
   const urgency = urgencyOf(ageDays, tier);
-  return { pHit, urgency, value: pHit * urgency, ageDays, cls };
+  // 사람들이 찾는 상품이면 같은 확률이라도 먼저 부른다 (api/_demand.js, 없으면 1).
+  const demand = demandOf ? demandOf(p) : 1;
+  return { pHit, urgency, value: pHit * urgency * demand, ageDays, cls };
 }
 
 /** FNV-1a 32bit. 동점 순서를 날짜마다 바꾸는 데만 쓴다 — 보안 용도가 아니다. */
@@ -136,7 +138,7 @@ function hash32(s) {
 function scoreGroup(rows, ctx) {
   const scored = rows.map(p => {
     const tier = ctx.tierOf(p);
-    return { tier, ...scoreProduct(p, { mall: ctx.mall, tier, dayStartMs: ctx.dayStartMs, prior: ctx.prior }) };
+    return { tier, ...scoreProduct(p, { mall: ctx.mall, tier, dayStartMs: ctx.dayStartMs, prior: ctx.prior, demandOf: ctx.demandOf }) };
   }).sort((a, b) => b.value - a.value);
   const top = scored.slice(0, Math.max(1, ctx.limit || scored.length));
   let score = 0, expected = 0, maxAge = -1, starving = false;
@@ -159,6 +161,7 @@ function scoreGroup(rows, ctx) {
  *   dayStartMs  KST 오늘 0시 (ms)
  *   tierOf      (row) => 'daily' | 'rotation'
  *   limit       응답 한 번의 최대 항목 수 (쿠팡 10 / 제휴몰 20)
+ *   demandOf    (row) => 수요 가중치 (api/_demand.js, 없으면 전부 1)
  *   starveEvery 예약 슬롯 주기 (기본 STARVE_EVERY, 0 이면 끈다)
  *   starveAfter 예약 레인 커서 — 지난번에 마지막으로 부른 굶은 그룹의 hash (없으면 처음부터)
  * @returns {Array<{kw, rows, score, expected, maxAgeDays, starving, lane, hash}>}
@@ -241,11 +244,11 @@ function recoveryProbability(mall, ageDays) {
     ? table.recent : table.stale;
 }
 
-function orderRecoveryQueue(queue, { mall, dayStartMs }) {
+function orderRecoveryQueue(queue, { mall, dayStartMs, demandOf }) {
   return queue.map((group, index) => ({
     group, index,
     expected: group.rows.reduce((sum, p) =>
-      sum + recoveryProbability(mall, ageDaysOf(p.collected_at, dayStartMs)), 0),
+      sum + recoveryProbability(mall, ageDaysOf(p.collected_at, dayStartMs)) * (demandOf ? demandOf(p) : 1), 0),
   })).sort((a, b) =>
     b.expected - a.expected || b.group.rows.length - a.group.rows.length || a.index - b.index
   ).map(x => x.group);

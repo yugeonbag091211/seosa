@@ -40,6 +40,8 @@ const TREND_DAYS = 7;
 const SHORT_AVG_DAYS = 7;
 /** 프롬프트에 실을 최근 기록 점 개수. */
 const MAX_POINTS = 6;
+/** 살 때 판정에 넘길 점 개수. 하루 한 점이라 60일 창(_buytiming.WINDOW_DAYS)을 다 덮는다. */
+const RECENT_POINTS = 60;
 /**
  * 최저가를 "확인됐다" 고 부르기 위해 필요한 관측 일수.
  *
@@ -269,7 +271,9 @@ function statsFrom(points) {
     maxGapDays,       // 기록이 가장 오래 끊겼던 구간(일)
     median,           // 이상치에 흔들리지 않는 대표값
     p25,              // 하위 25% 지점 (api/_radar.goodBuyPrice)
-    firstDate: pts[0].date
+    firstDate: pts[0].date,
+    /* 살 때·기다릴 때 판정(api/_buytiming.js)의 재료 — 최근 60일의 하루 한 점. points 는 6개뿐이라 못 쓴다. */
+    recent: pts.slice(-RECENT_POINTS).map(h => ({ d: String(h.date).slice(0, 10), p: int(h.price) }))
   };
 }
 

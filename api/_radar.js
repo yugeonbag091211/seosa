@@ -330,18 +330,27 @@ function decisionOf(stat, price, today, title) {
   const action = ACTION_OF[deal.verdict] || ACTION.WATCH;
   const confidence = confidenceOf(stat || {}, deal, dataState);
   const e = deal.evidence || {};
-  const good = dataState === DATA.SUFFICIENT ? goodBuyPrice(stat) : null;
+  const timing = deal.timing || null;
+  /*
+   * «지금은 기다리세요» 옆에 다른 기준의 «좋은 가격» 을 적으면 서로 어긋난다 (18,800원에 기다리라면서 «19,800원 이하라면 좋은 가격»).
+   * 살 때 판정이 있으면 그 판정의 목표 가격만 말한다. 판정이 없는 옛 통계만 하위 25% 지점을 쓴다.
+   */
+  const judged = !!timing && timing.call !== 'unknown';
+  const good = judged ? (timing.target > 0 && timing.target < price ? { price: timing.target, explain: null } : null)
+    : dataState === DATA.SUFFICIENT ? goodBuyPrice(stat) : null;
 
   return {
     decision: action,
-    label: ACTION_LABEL[action],
+    /* 상품 창·상품 페이지·AI 와 같은 말 (api/_buytiming.js). 날짜별 기록이 없는 옛 통계만 예전 이름표를 쓴다. */
+    label: timing ? timing.head : ACTION_LABEL[action],
+    timing,
     /* 원래 판정도 함께 낸다 — 상세 화면은 일곱 갈래를 그대로 쓴다. */
     verdict: deal.verdict,
     confidence,
     dataState,
     reason: deal.reasons && deal.reasons[0] ? deal.reasons[0] : '',
     reasons: (deal.reasons || []).slice(0, 3),
-    cautions: (deal.cautions || []).slice(0, 2),
+    cautions: judged ? [] : (deal.cautions || []).slice(0, 2),
     evidence: {
       currentPrice: Math.round(Number(price) || 0) || null,
       median30: e.avg30 || null,

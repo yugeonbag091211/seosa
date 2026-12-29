@@ -94,31 +94,47 @@ async function fetchAllRows(label, build) {
  */
 const HIST30_MAX_ROWS = 500;
 
-function buildTiming(cur, avg30, min30, alerts) {
+/** @param {object|null} call  상품 창·AI 와 같은 판정(_buytiming.publicTiming). 메일이 다른 말을 하지 않는다. */
+function buildTiming(cur, avg30, min30, alerts, call) {
   const lines = [];
-  if (alerts.some(a => a.type === 'target')) lines.push('설정하신 목표 가격에 도달했습니다.');
-  if (alerts.some(a => a.type === 'atl'))    lines.push('역대 최저가를 갱신했습니다. 지금이 가장 저렴한 시점입니다.');
+  if (alerts.some(a => a.type === 'target')) lines.push('정해 두신 가격이 됐어요.');
+  if (alerts.some(a => a.type === 'atl'))    lines.push('지금까지 본 값 중 가장 싸요.');
   if (alerts.some(a => a.type === 'drop')) {
     const drop = alerts.find(a => a.type === 'drop');
-    lines.push(`전날보다 ${drop.dropPct.toFixed(1)}% 하락했습니다.`);
+    lines.push(`어제보다 ${drop.dropPct.toFixed(1)}% 내렸어요.`);
   }
-  /*
-   * Deal 판정으로 발동한 경우. 판정이 만든 근거 문장을 그대로 싣는다 —
-   * 메일에서 다시 쓰면 화면·AI 답변과 다른 말이 된다.
-   */
-  const deal = alerts.find(a => a.type === 'deal');
-  if (deal) {
-    lines.push(deal.reason
-      ? `구매 시점 판정이 "${deal.verdict}" 입니다. ${deal.reason}.`
-      : `구매 시점 판정이 "${deal.verdict}" 입니다.`);
+  if (call && call.call !== 'unknown') lines.push(`${call.head}. ${call.why}`);
+  else {
+    const deal = alerts.find(a => a.type === 'deal');
+    if (deal && deal.reason) lines.push(`${deal.reason}.`);
   }
   if (avg30 > 0) {
     const pct = ((cur - avg30) / avg30) * 100;
-    if (pct < -10)      lines.push(`최근 30일 평균보다 ${Math.abs(pct).toFixed(1)}% 저렴합니다. 지금 구매를 추천드립니다.`);
-    else if (pct < 0)   lines.push(`최근 30일 평균보다 ${Math.abs(pct).toFixed(1)}% 저렴합니다.`);
-    else                lines.push(`최근 30일 평균(${won(avg30)}원)보다 ${pct.toFixed(1)}% 높지만, 알림 조건을 충족했습니다.`);
+    if (Math.abs(pct) >= 1) lines.push(`최근 30일 평균 ${won(avg30)}원보다 ${Math.abs(pct).toFixed(1)}% ${pct < 0 ? '싸요' : '비싸요'}.`);
   }
-  return lines.join(' ') || '가격 알림 조건이 충족되었습니다.';
+  return lines.join(' ') || '알림 조건에 맞는 가격이 됐어요.';
+}
+
+/** 오늘 가격의 구매 시점 판정 — 화면·AI 답변과 같은 함수(_deal.dealOf)를 쓴다. 여기서 다시 계산하지 않는다. */
+async function dealNow(row, vendorItemId, cur) {
+  const { statsFrom } = require('../api/_pricestat');
+  const { dealOf } = require('../api/_deal');
+  const { data } = await supabase
+    .from('price_history')
+    .select('recorded_date, recorded_at, price, vendor_item_id')
+    .eq('product_id', row.product_id)
+    .eq('mall', row.mall)
+    .order('recorded_at', { ascending: false })
+    .limit(HIST30_MAX_ROWS);
+  const byDate = new Map();
+  sameVendorRows(data || [], vendorItemId).forEach(r => {
+    const d = observedKstDate(r);
+    if (!d) return;
+    const got = byDate.get(d);
+    if (got === undefined || r.price < got) byDate.set(d, r.price);
+  });
+  const points = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([date, price]) => ({ date, price }));
+  return dealOf(statsFrom(points), cur, TODAY);
 }
 
 /**
@@ -307,31 +323,11 @@ async function run() {
      * 화면·AI 답변·알림 메일이 같은 상품을 두고 다른 말을 하면 안 된다.
      * BUY / GOOD_BUY 일 때만 보낸다. NORMAL 에 메일을 보내면 알림이 소음이 된다.
      */
+    let deal = null;
     if (alert.on_deal) {
       try {
-        const { statsFrom } = require('../api/_pricestat');
-        const { dealOf, DEAL_ORDER } = require('../api/_deal');
-
-        const { data: histRows } = await supabase
-          .from('price_history')
-          .select('recorded_date, recorded_at, price, vendor_item_id')
-          .eq('product_id', todayRow.product_id)
-          .eq('mall', todayRow.mall)
-          .order('recorded_at', { ascending: false })
-          .limit(HIST30_MAX_ROWS);
-
-        const byDate = new Map();
-        sameVendorRows(histRows || [], curVid).forEach(r => {
-          const d = observedKstDate(r);
-          if (!d) return;
-          const got = byDate.get(d);
-          if (got === undefined || r.price < got) byDate.set(d, r.price);
-        });
-        const points = [...byDate.entries()]
-          .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-          .map(([date, price]) => ({ date, price }));
-
-        const deal = dealOf(statsFrom(points), cur, TODAY);
+        const { DEAL_ORDER } = require('../api/_deal');
+        deal = await dealNow(todayRow, curVid, cur);
         if (DEAL_ORDER[deal.verdict] >= DEAL_ORDER.GOOD_BUY) {
           triggeredAlerts.push({ type: 'deal', verdict: deal.verdict, reason: deal.reasons[0] || '' });
         }
@@ -374,6 +370,9 @@ async function run() {
       triggeredAlerts.push({ type: 'atl' });
 
     if (!triggeredAlerts.length) { skipped++; continue; }
+    if (!deal) {
+      try { deal = await dealNow(todayRow, curVid, cur); } catch (e) { console.warn(`⚠️ 구매 시점 판정 없이 보냅니다(${alert.title}): ${e.message}`); }
+    }
 
     // 30일 통계 — 여기도 라벨이 아니라 절대 시각으로 자른다 (위 TODAY 주석 참고)
     const thirtyAgo = kstToday(new Date(Date.now() - 30 * 86400000));
@@ -399,7 +398,7 @@ async function run() {
 
     const analysis = {
       avg30, min30, diffPct,
-      timing: buildTiming(cur, avg30, min30, triggeredAlerts)
+      timing: buildTiming(cur, avg30, min30, triggeredAlerts, deal && deal.timing)
     };
 
     /*
@@ -408,7 +407,7 @@ async function run() {
      * 이 두 번 나왔다. 표로 바꿔서 모르는 종류는 종류 이름 그대로 남긴다.
      */
     const COND_NAME = {
-      target: '목표가 달성', atl: '역대 최저가', drop: '가격 급락', deal: 'AI 구매 추천'
+      target: '목표가 달성', atl: '기록 중 최저가', drop: '가격 급락', deal: '지금 사도 좋아요'
     };
     const condNames = triggeredAlerts.map(a => COND_NAME[a.type] || a.type).join(' · ');
 

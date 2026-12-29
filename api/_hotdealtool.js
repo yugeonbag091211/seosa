@@ -278,6 +278,16 @@ function hotdealBlock(result) {
  * 핫딜을 묻는 말인가 — "핫딜", "특가", "할인 중인 거", "세일".
  * ★ 좁게 잡는다. "할인율 알려줘" 처럼 그 상품의 할인을 묻는 말은 핫딜 목록이 아니다.
  */
+/** 오늘 실제로 값이 내린 상품 — 홈 «핫딜» 과 같은 목록. 상품 번호가 있어 AI 답에서 카드로 보여 줄 수 있다. */
+async function todayDrops() {
+  const r = await callHotdeals({ limit: '60' }, 'today-drop');
+  return r.items.filter(d => d && d.productId && d.link && Number(d.currentPrice) > 0).map(d => ({
+    productId: String(d.productId), vendorItemId: String(d.vendorItemId || ''), title: d.title,
+    lprice: Number(d.currentPrice), oprice: Number(d.currentPrice), savePct: 0,
+    mall: d.mall || '쿠팡', mallLabel: d.mallLabel || '', isCoupang: (d.mall || '쿠팡') === '쿠팡', link: d.link, image: d.image || ''
+  }));
+}
+
 const HOTDEAL_ASK_RE = /(핫\s*딜|hotdeal|특가|떨이|세일\s*(?:중|하는|상품|제품)|할인\s*(?:중인|하는)\s*(?:거|것|상품|제품|.{1,8})|(?:지금|제일|가장)\s*(?:싼|저렴한)\s*(?:거|것|상품|제품|.{1,8}))/i;
 
 function asksHotdeal(text) {
@@ -285,6 +295,6 @@ function asksHotdeal(text) {
 }
 
 module.exports = {
-  searchHotdeals, hotdealBlock, asksHotdeal,
+  searchHotdeals, hotdealBlock, asksHotdeal, todayDrops,
   MAX_STALE_HOURS, MAX_ITEMS, HOTDEAL_ASK_RE
 };

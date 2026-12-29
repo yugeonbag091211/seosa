@@ -19,7 +19,7 @@ function won(n) {
  * 값이기도 하다. 그대로 HTML 에 끼워 넣으면 따옴표 하나로 style 속성을 닫고
  * 메일 본문을 통째로 바꿔 쓸 수 있다 (상품명에 </td><td>... 를 넣는 식).
  * 메일 클라이언트에서 스크립트는 안 돌지만, 레이아웃을 위조해 다른 링크를
- * "지금 최저가 구매" 버튼처럼 보이게 만드는 것은 충분히 가능하다.
+ * "지금 가격 보러 가기" 버튼처럼 보이게 만드는 것은 충분히 가능하다.
  */
 function esc(v) {
   return String(v == null ? '' : v)
@@ -36,13 +36,15 @@ function safeUrl(u) {
 function verdictColor(type) {
   if (type === 'target')  return '#0b7a4b';
   if (type === 'atl')     return '#0b7a4b';
+  if (type === 'deal')    return '#0b7a4b';
   if (type === 'drop')    return '#1a6bb5';
   return '#555';
 }
 
 function verdictLabel(type) {
   if (type === 'target') return '🎯 목표가 달성';
-  if (type === 'atl')    return '🏆 역대 최저가 갱신';
+  if (type === 'atl')    return '🏆 기록 중 최저가';
+  if (type === 'deal')   return '👍 지금 사도 좋아요';
   if (type === 'drop')   return '📉 급격한 가격 하락';
   return '가격 알림';
 }
@@ -97,7 +99,7 @@ function buildHtml(payload) {
   const ctaBlock = safeUrl(product.link)
     ? `<a href="${safeUrl(product.link)}" style="display:inline-block;background:#111;color:#fff;font-size:14px;font-weight:700;
         padding:14px 36px;border-radius:8px;text-decoration:none;letter-spacing:.04em">
-        지금 최저가 구매 →
+        지금 가격 보러 가기 →
       </a>`
     : `<div style="font-size:13px;color:#888">구매 링크가 등록되어 있지 않아요. SEOSA에서 상품명으로 검색해 주세요.</div>`;
 

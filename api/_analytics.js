@@ -92,6 +92,8 @@ const METRICS = [
   'ai_guest_answer', 'ai_login_from_guest',
   'price_history_open', 'comparison_open',
   'wishlist_add', 'price_alert_add', 'external_shop_click',
+  // 쿠팡 링크를 붙여넣어 연 횟수 · 상품 창에서 공유한 횟수 (2026-12-26)
+  'link_paste', 'share',
 
   /*
    * 핫딜 퍼널 (2026-09-07 — 화이트리스트 누락 수정)

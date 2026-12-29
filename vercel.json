@@ -42,6 +42,10 @@
       "destination": "/api/history?__route=page&pid=:pid"
     },
     {
+      "source": "/score",
+      "destination": "/api/history?__route=score"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/history?__route=sitemap-index"
     },

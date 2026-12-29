@@ -217,6 +217,25 @@ for (const [name, url, allow] of FORMS) {
   ok(/var url  = book \? Fmt\.buyUrl\(book\.coupangUrl\) : '';/.test(src), '(보조) 히어로 책등 링크도 같은 관문을 쓴다');
 }
 
+/* ═════════════════════════════════════════════════════════════════════ */
+section('5) 찜·최근 본 상품이 옵션을 기억한다 — 잃으면 그래프가 섞이고 AI 는 «가격을 확인하지 못했어요» 라고 답한다');
+{
+  const it = { title: '필립스 무선 이어폰', lprice: 18800, mall: '쿠팡', mallLabel: '쿠팡', productId: '8498887873', vendorItemId: '91612183770', link: aff('8498887873', '91612183770'), image: '' };
+  const t = fresh();
+  t.app.Recent.addViewed(it);
+  ok(t.app.AppState.viewed[0].vendorItemId === it.vendorItemId, '최근 본 상품에 옵션이 남는다', t.app.AppState.viewed[0]);
+  const { card } = renderCard(t, it, t.grid);
+  const heart = new FakeEl('button', { className: 'heart' }); card.appendChild(heart);
+  t.app.Wish.toggle(heart);
+  ok(t.app.AppState.wish[0] && t.app.AppState.wish[0].vendorItemId === it.vendorItemId, '찜에도 옵션이 남는다', t.app.AppState.wish[0]);
+  ok(t.app.Chat.buildContext(t.app.AppState.wish)[0].vendorItemId === it.vendorItemId, '찜한 상품을 물으면 옵션까지 서버로 간다');
+  const old = o => { const { vendorItemId, ...rest } = { ...it, ...o }; return rest; };
+  const k = t.app.CONST.LS;
+  const saved = loadApp({ storage: { [k.VIEWED]: JSON.stringify([old()]), [k.WISH]: JSON.stringify([old(), old({ productId: '1' }), old({ link: '' }), { title: '옛 상품' }]) } }).app.AppState;
+  ok(saved.viewed[0].vendorItemId === it.vendorItemId && saved.wish[0].vendorItemId === it.vendorItemId, '예전에 저장한 것은 구매 링크에서 옵션을 되찾는다', saved.viewed[0]);
+  ok(saved.wish.length === 4 && saved.wish.slice(1).every(w => !w.vendorItemId), '다른 상품의 링크·링크 없는 항목은 지어내지 않는다', saved.wish);
+}
+
 console.log(`\n${'='.repeat(58)}`);
 console.log(`PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log('\n실패한 항목:'); failures.forEach(f => console.log(`  · ${f}`)); process.exit(1); }

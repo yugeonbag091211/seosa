@@ -3,7 +3,7 @@
 /*
  * AI lite 엔진 오프라인 테스트 (api/_ai-lite.js). 외부 호출 0회 — LLM·검색·DB 는 전부 가짜.
  *
- * 지키는 것: 코드가 맡은 세 가지(가격·상품·링크)와 실패 시 동작, 그리고 «기본은 꺼짐».
+ * 지키는 것: 코드가 맡은 것(가격·상품·링크·결론·조건)과 실패 시 동작, 그리고 «기본은 lite, 0 이면 기존 엔진».
  */
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-auth-secret-lite';
 const Lite = require('../api/_ai-lite');
@@ -46,7 +46,8 @@ function makeDeps(o = {}) {
 
 (async () => {
   section('1. shouldUse — 2단계: 기본 lite');
-  check(!Lite.shouldUse({ engine: 'lite' }, {}), 'AI_LITE_ENABLED 없으면 안 탄다');
+  check(Lite.shouldUse({ engine: 'lite' }, {}), 'AI_LITE_ENABLED 가 없어도 기본은 lite');
+  check(!Lite.shouldUse({ engine: 'lite' }, { AI_LITE_ENABLED: '0' }), 'AI_LITE_ENABLED=0 이면 기존 엔진');
   check(Lite.shouldUse({}, { AI_LITE_ENABLED: '1' }), '켜져 있으면 engine 미지정도 lite');
   check(Lite.shouldUse({ engine: 'lite' }, { AI_LITE_ENABLED: '1' }), 'engine:lite 명시도 탄다');
   check(!Lite.shouldUse({ engine: 'legacy' }, { AI_LITE_ENABLED: '1' }), 'engine:legacy 면 기존 엔진');
@@ -55,7 +56,7 @@ function makeDeps(o = {}) {
   section('2. 정상 흐름 — 검색 → AI → 카드');
   {
     const d = makeDeps();
-    const r = await Lite.answer({ question: '30만원 이하 무선 이어폰 추천' }, d);
+    const r = await Lite.answer({ question: '무선 이어폰 추천' }, d);
     check(d.calls.search[0] === '무선 이어폰', 'AI 가 정한 검색어로 검색', d.calls.search[0]);
     check(r.engine === 'lite' && r.items.length === 2, '고른 상품 2개가 카드로', r.items.length);
     check(r.items[0].productId === '101' && r.items[1].productId === '103', '카드 순서 = AI 추천 순');
@@ -109,7 +110,7 @@ function makeDeps(o = {}) {
   {
     const d = makeDeps({ plan: { ok: true, text: '음 검색이 필요해 보여요' } });
     const r = await Lite.answer({ question: '갤럭시 버즈 3 프로 최저가' }, d);
-    check(d.calls.search[0] === '갤럭시 버즈 3 프로 최저가' && !r.lite.planned, '계획 JSON 이 깨지면 질문 그대로 검색');
+    check(d.calls.search[0] === '갤럭시 버즈 3 프로' && !r.lite.planned, '계획 JSON 이 깨지면 질문에 적힌 상품 이름으로 검색', d.calls.search[0]);
   }
   {
     const r = await Lite.answer({ question: '이어폰 추천' }, makeDeps({ search: { ok: false, items: [] }, answer: { ok: false } }));
@@ -267,14 +268,14 @@ function makeDeps(o = {}) {
     check(/본품은 찾지 못했다/.test(I.ANSWER_SYSTEM), '답변 지침: 부속을 본품처럼 추천하지 않는다');
   }
 
-  section('17. eval 2026-12-13 — 0건이면 질문 그대로 한 번 더');
+  section('17. eval 2026-12-13 — 0건이면 질문에 적힌 상품 이름으로 한 번 더');
   {
     const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"3만원대 기계식 키보드 유선","queries":["3만원대 기계식 키보드 유선"],"maxPrice":39999,"minPrice":30000}' },
       answer: { ok: true, finish: 'stop', text: '{"text":"「QCY T13 무선 이어폰」을 추천해요.","picks":["P3"]}' } });
     let n = 0;
     d.search = async q => { d.calls.search.push(q); n++; return n === 1 ? { ok: true, items: [] } : { ok: true, items: ROWS.map(x => ({ ...x })) }; };
     const r = await Lite.answer({ question: '3만원대 기계식 키보드' }, d);
-    check(d.calls.search.length === 2 && d.calls.search[1] === '3만원대 기계식 키보드' && r.lite.retried, '두 번째는 질문 그대로', d.calls.search.join(' | '));
+    check(d.calls.search.length === 2 && d.calls.search[1] === '기계식 키보드' && r.lite.retried, '두 번째는 금액을 뺀 상품 이름', d.calls.search.join(' | '));
     check(/3만원대.*minPrice 30000, maxPrice 39999/.test(Lite._internal.PLAN_SYSTEM), '계획 지침: «N만원대» 범위를 알려 준다');
   }
   {
@@ -305,16 +306,15 @@ function makeDeps(o = {}) {
     const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":1000,"minPrice":null}' },
       answer: { ok: true, finish: 'stop', text: '{"text":"예산 안에는 없어요. 가장 싼 건 「QCY T13 무선 이어폰」 19,900원이에요. 예산을 늘려도 될까요?","picks":["P1"]}' } });
     const r = await Lite.answer({ question: '1000원짜리 무선 이어폰' }, d);
-    const prompt = d.calls.chat[1].messages[d.calls.chat[1].messages.length - 1].content;
-    check(/<예산밖>/.test(prompt) && /"price":19900/.test(prompt) && !/289000/.test(prompt), 'AI 에게 예산 밖 최저가 하나만 참고로 준다');
-    check(/19,900원/.test(r.text) && !r.lite.gate.includes('UNVERIFIED_PRICE'), '예산 밖 최저가는 말해도 된다', r.text);
+    check(d.calls.chat.length === 1, '예산 안에 상품이 없으면 AI 를 부르지 않고 코드가 답한다');
+    check(/^\*\*예산 안에서는 상품을 찾지 못했어요/.test(r.text) && /예산 밖에서 가장 가까운 건 「QCY T13 무선 이어폰」 19,900원이에요/.test(r.text), '예산에서 가장 가까운 상품 하나를 말로만 알려 준다', r.text);
     check(r.items.length === 0 && r.lite.outsideBudget, '예산 밖 상품은 카드로 안 나간다');
   }
   {
-    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":1000,"minPrice":null}' },
-      answer: { ok: false } });
-    const r = await Lite.answer({ question: '1000원짜리 무선 이어폰' }, d);
-    check(/예산 밖에서 가장 가까운 건 「QCY T13 무선 이어폰」 19,900원/.test(r.text), 'AI 실패해도 예산 밖 최저가를 안내', r.text);
+    // «40만원대» 에는 319,000원짜리가 가깝다 — 가장 싼 19,900원이 아니다.
+    const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":499999,"minPrice":400000}' } });
+    const r = await Lite.answer({ question: '40만원대 무선 이어폰' }, d);
+    check(/예산 밖에서 가장 가까운 건 「애플 에어팟 프로 2」 319,000원이에요/.test(r.text) && !/19,900/.test(r.text), '예산에서 가장 가까운 것은 가장 싼 것이 아니다', r.text);
   }
   {
     const d = makeDeps({ plan: { ok: true, text: '{"search":true,"query":"무선 이어폰","queries":["무선 이어폰"],"maxPrice":400000,"minPrice":null}' } });
