@@ -40,8 +40,11 @@ function literal(word, title) { return flat(title).includes(flat(word)); }
 function named(word, title) {
   const w = flat(word);
   if (!w) return false;
-  if (literal(w, title)) return true;
-  const fam = FAMILY.find(([brand]) => brand.test(w));
+  return literal(w, title) || related(w, title);
+}
+/** «애플» 과 에어팟처럼, 상품명에 회사 이름 없이 제품 이름만 적힌 것. */
+function related(word, title) {
+  const fam = FAMILY.find(([brand]) => brand.test(flat(word)));
   return !!fam && fam[1].test(String(title || '').toLowerCase()) && !FOR_OTHERS.test(String(title || ''));
 }
 
@@ -56,8 +59,14 @@ const [REFUSE, UNWANTED] = (() => {
   const spare = '(?:케이스|커버|필름|[액악]세[서사]리|부속품?|부품|소모품|충전기|거치대|스트랩|필터|호환[품용]?|중고[품폰]?|리퍼(?:비시)?[품폰]?|전시품?|반품|한\\s*쪽|유닛|낱개|(?:해외\\s*)?직구)';
   return [[new RegExp(`[^\\s,.?!]+\\s+(?:없는|빠진)\\s*${sort}${tail}${no}`, 'g'), new RegExp(`([^\\s,.?!]+?)만?\\s+(?:${that}\\s*)+(?:${sort})?${tail}${no}`, 'g')], new RegExp(`(${spare})만?\\s*(?:${sort})?${tail}(?:${no}|안\\s*(?:돼|되|사|살|볼|봐)[가-힣]*)`, 'g')];
 })();
+/** 싫다고 한 이름과 지나가며 말한 이름은 따로 읽는다 (_ai-refusal.js). */
+const REFUSAL = require('./_ai-refusal')({
+  isMaker: w => isMaker(w), isGrade: w => GRADE_WORD.test(w), kindsOf: t => kindsOf(t), coloursOf: t => coloursOf(t), sizesIn: t => sizesIn(t), hasPart: t => hasPart(t), fitsOther: t => fitsOther(t), core: t => coreQuery(t), named, related,
+  groups: (() => { let g = null; return () => (g = g || { makers: MAKERS, all: MAKERS.concat(MORE_MAKERS.map(m => m.names), LINE_NAMES, require('./_ai-v32-brands').BRANDS.map(b => b[1])) }); })()
+});
 /** 본체 · 세트처럼 상품 이름에 흔히 적히는 말은 «○○만 파는 거 말고» 라고 해도 이름으로 빼지 않는다. */
-const tidy = question => String(question || '').replace(REFUSE[0], ' ').replace(REFUSE[1], (_, what) => (/^(?:본체|본품|기기|세트)$/.test(what) ? ' ' : `${what} 제외 `)).replace(UNWANTED, '$1 제외 ');
+const tidyRest = text => text.replace(REFUSE[0], ' ').replace(REFUSE[1], (_, what) => (/^(?:본체|본품|기기|세트)$/.test(what) ? ' ' : `${what} 제외 `)).replace(UNWANTED, '$1 제외 ');
+const tidy = question => tidyRest(REFUSAL.read(question).text);
 
 /**
  * 빼 달라고 한 것.
@@ -71,9 +80,10 @@ function exclusion(question, before, titles) {
   const AIID = require('./_aiidentity');
   const CS = require('./_convstate');
   const list = (titles || []).map(t => String(t || ''));
-  const said0 = tidy(question), positive = flat(AIID.splitNegations(said0).positive);
+  const refusal = REFUSAL.read(question, list), said0 = tidyRest(refusal.text), positive = flat(AIID.splitNegations(said0).positive);
   // «삼성도 괜찮아» — 다시 원한다고 말한 브랜드는 푼다.
   const carried = ((before && before.avoid) || []).filter(w => !positive.includes(flat(w)));
+  const refused = refusal.names.map(REFUSAL.refuses).concat(carried.map(w => REFUSAL.refuses(REFUSAL.partsOf(w))));
   const c = AIID.buildContract({ query: '', userText: said0, titles: list });
   CS.applyConditions(c, (before && before.conditions) || []);
   const said = (c.excluded || []).map(sub => ({
@@ -82,7 +92,7 @@ function exclusion(question, before, titles) {
 
   const hits = it => {
     const title = String((it && it.title) || '');
-    if (carried.some(w => named(w, title))) return true;
+    if (refused.some(is => is(title))) return true;
     const excluded = AIID.verdict(c, it).reasons.filter(r => /excluded$/.test(String(r.kind || '')));
     // «S26+ 말고» 의 S26, «맥북 에어 말고» 의 맥북처럼 이름의 일부만 같은 것은 빼지 않는다.
     if (!excluded.length) return said.some(s => s.words.length === 1 && flat(s.text) === flat(s.words[0]) && named(s.words[0], title));
@@ -100,9 +110,9 @@ function exclusion(question, before, titles) {
 
   const fresh = said.map(s => s.text).filter(t => t && t.length <= AVOID_LEN
     && (AIID.namesBrand(t) || list.some(title => literal(t, title))));
-  const avoid = [...new Set(carried.concat(fresh))].slice(-MAX_AVOID);
+  const avoid = [...new Set(carried.concat(refusal.names.map(parts => parts.join(' ')).filter(t => t.length <= AVOID_LEN), fresh))].slice(-MAX_AVOID);
   const conditional = !!(c.condition && c.condition.excluded && c.condition.excluded.size) || !!(c.excludedColors && c.excludedColors.size);
-  return { hits, avoid, any: carried.length > 0 || said.length > 0 || conditional };
+  return { hits, avoid, any: refused.length > 0 || said.length > 0 || conditional };
 }
 
 /* ── 예산 ──────────────────────────────────────────────────────── */
@@ -290,10 +300,12 @@ const undress = (() => {
 const WANTED_NEXT = /^(?:은|는|을|를|이|가|도|만|요|용)?\s*(?:[?.!~]*\s*$|(?:좀|하나|제일|가장)?\s*(?:추천|얼마|가격|최저가|시세|핫\s*딜|특가|할인|세일|사도|사면|살까|사고|사려|사야|살\s*만|찾|보여|골라|구매|구입|주문|파는|어디서|비교))/;
 function readBy(question, queries) {
   const plan = (queries || []).join(' ');
-  if (!plan.trim() || hasPart(plan) || !hasPart(question)) return String(question || '');
+  if (!plan.trim()) return String(question || '');
+  if (hasPart(plan) || !hasPart(question)) return REFUSAL.passing(REFUSAL.read(question).text, plan);
   // 빼 달라는 말은 먼저 뗀다 — «에어팟 프로 3 케이스 말고» 에서 케이스만 지우면 «에어팟 프로 3 말고» 가 된다.
   const s = positiveOf(question);
-  return s.replace(PART, (m, at) => (typeof at === 'number' && WANTED_NEXT.test(s.slice(at + m.length)) ? m : ' ')).replace(/\s+(?:이?랑|하고|까지)(?=\s)/g, ' ').replace(/\s{2,}/g, ' ').trim() || s;
+  const left = s.replace(PART, (m, at) => (typeof at === 'number' && WANTED_NEXT.test(s.slice(at + m.length)) ? m : ' ')).replace(/\s+(?:이?랑|하고|까지)(?=\s)/g, ' ').replace(/\s{2,}/g, ' ').trim() || s;
+  return hasPart(left) ? left : REFUSAL.passing(left, plan);
 }
 /** «필터 샤워기» · «스탠드 에어컨» · «물걸레 청소기» 도 샤워기와 에어컨과 청소기를 찾는 말이다. */
 const compound = name => {
@@ -412,7 +424,8 @@ function aim(question, queries, part) {
     const stem = tokens.filter(t => t.length > 1 && flat(w).startsWith(t) && TAIL.test(flat(w).slice(t.length))).sort((a, b) => b.length - a.length)[0];
     return stem ? w.slice(0, stem.length) : '';
   });
-  const share = q => kept.filter(w => w && flat(q).includes(flat(w))).reduce((n, w) => n + flat(w).length, 0) / flat(q).length;
+  // 검색어에서도 꾸미는 말을 떼고 견준다 — 질문의 «배터리 오래가는 무선 이어폰» 은 여기서 «무선 이어폰» 이 되어 있다.
+  const share = q => kept.filter(w => w && flat(q).includes(flat(w))).reduce((n, w) => n + flat(w).length, 0) / (flat(coreWords(q).join('')).length || flat(q).length);
   if (!lines.some(q => share(q) >= (part ? 0.01 : 0.5))) return kept.some(Boolean) ? '' : null;
   const sized = new Set(sizesIn(all).map(x => x[0])), coloured = coloursOf(all).size > 0, counted = countsIn(all).length > 0, branded = all.split(/\s+/).some(maker), sorted = categoryNounsOf(all).length > 0;
   for (let i = words.length - 1; i >= 0; i--) if (!kept[i] && maker(words[i]) && (kept[i + 1] || !branded)) kept[i] = words[i];

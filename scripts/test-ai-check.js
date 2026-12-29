@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * 답을 내보내기 전 검사 (api/_ai-check.js · api/_ai-traits.js · api/_ai-conditions.js · api/_ai-lite.js) — 물어본 것과 상품이 맞나.
+ * 답을 내보내기 전 검사 (api/_ai-check.js · api/_ai-traits.js · api/_ai-conditions.js · api/_ai-refusal.js · api/_ai-lite.js) — 물어본 것과 상품이 맞나.
  * 외부 호출 0회. 상품 이름과 값은 거의 다 실제 판매 글이고(2026-12-26 검색), 5번은 그날 진짜 GPT 가 틀렸던 답이다.
  *
  *   1  다른 상품  — 다른 모델·회사·부속·한쪽 유닛·약정 상품은 물어본 상품의 자리에 놓지 않는다
@@ -31,6 +31,7 @@
  *  28  제일 싼 것
  *  29  딸린 물건만 찾았을 때
  *  30  둘을 견주는 말
+ *  31  빼 달라는 이름 · 지나가며 말한 이름
  */
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-auth-secret-check';
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-key-not-real';
@@ -671,6 +672,8 @@ const NOTFOUND = /찾지 못했어요/;
     judge('삼성 에어컨', [['same', '삼성전자 비스포크 무풍 갤러리 스탠드 에어컨 17평형']]);
     judge('샤워기', [['same', '바디럽 퓨어썸 필터 샤워기']]);
     judge('무선 선풍기', [['same', '홈플래닛 충전식 배터리 내장 무선 선풍기 14인치'], ['other', '무선 선풍기 호환 교체용 배터리', 'thing']]);
+    judge('이어폰', [['same', '아이리버 무선 ANC ENC 노이즈캔슬링 LCD 배터리 표시 아이폰 삼성 호환 C타입 충전 블루투스 6.0 이어폰, 화이트']]);
+    judge('가방', [['same', '구즈파크 맥북 삼성 이온 엘지 그램 노트북 파우치 가방 13 15 15.6, 그레이, 1개']]);
     const BUDS = [item(1, '갤럭시 버즈4 프로 투명 하드 케이스', 9900), item(2, '삼성전자 갤럭시 버즈4 프로 SM-R640N', 259000)];
     const w = await ask('버즈4 프로 케이스 무선충전 되는 걸로 추천해줘', BUDS, { query: '갤럭시 버즈4 프로', say: insist(BUDS[0].title) });
     check(w.card && w.card.productId === '2', '검색어에 케이스가 없으면 케이스를 찾는 말이 아니다', w.r.text);
@@ -885,7 +888,7 @@ const NOTFOUND = /찾지 못했어요/;
     check(/바로 사실 거면 「브리츠[^」]*」 24,900원도 있어요\. 필요하면 지금 사세요\./.test(a.r.text) && a.r.items.some(x => x.productId === '3'), '모델이 고르지 않았으면 한 줄 곁들인다', a.r.text);
     const b = await run('5만원 이하 무선 이어폰 추천해줘', { say: seen => ({ text: '노이즈캔슬링이 돼요.', picks: [refOf({ shown: seen }, '3')] }) });
     check(/「브리츠[^」]*」 추천해요\. 필요하면 지금 사세요\./.test(b.first) && !/바로 사실 거면/.test(b.r.text), '먼저 권할 상품을 골랐으면 그대로 답한다', b.r.text);
-    for (const q of ['배터리 오래가는 무선 이어폰 추천해줘', '운동할 때 쓸 무선 이어폰 추천해줘', '제일 싼 무선 이어폰 추천해줘', '고급 무선 이어폰 추천해줘', 'KONLI 무선 이어폰 얼마야?', '무선 이어폰 지금 사도 돼?']) {
+    for (const q of ['배터리 오래가는 무선 이어폰 추천해줘', '운동할 때 쓸 무선 이어폰 추천해줘', '제일 싼 무선 이어폰 추천해줘', '싼 무선 이어폰 추천해줘', '비싼 무선 이어폰 추천해줘', '고급 무선 이어폰 추천해줘', 'KONLI 무선 이어폰 얼마야?', '무선 이어폰 지금 사도 돼?']) {
       const x = await run(q);
       check(!told(x), `«${q}» — 맞는지 모르거나 순서를 정해 준 말이면 나서지 않는다`, told(x));
     }
@@ -1335,7 +1338,8 @@ const NOTFOUND = /찾지 못했어요/;
     const vague = await Promise.all(['세탁기 추천해줘', '세탁기 얼마야?', '세탁기 지금 사도 돼?', '세탁기 두 개만 비교해줘'].flatMap(q => [S28, GOOD].map(rows => wash(q, () => ({ text: '무난하게 쓰기 좋은 제품이에요.', picks: [] }), rows))));
     check(vague.every(x => x.r.items.length > 1 && /[\d,]+원/.test(x.r.text) && !/무난하게/.test(x.r.text)), '상품도 값도 없는 말만 했으면 찾은 것을 보여 준다', vague.map(x => x.r.text));
     const never = await wash('검색 결과가 없는 것과 조회 실패를 구분해줘. 다른 상품을 억지로 추천하지 마.', () => ({ text: '네, 구분해서 말할게요.', picks: [] }), S28);
-    check(!never.r.items.length && !V.asksRecommend('중고는 추천하지 마') && V.asksRecommend('비싼 거 추천하지 말고 싼 거 알려줘') && V.asksRecommend('세탁기 추천해줘. LG는 추천하지 마'), '«추천하지 마» 는 추천해 달라는 말이 아니다', never.r.text);
+    check(!never.r.items.length && !V.asksRecommend('중고는 추천하지 마') && V.asksRecommend('비싼 거 추천하지 말고 싼 거 알려줘') && V.asksRecommend('세탁기 추천해줘. LG는 추천하지 마')
+      && ['추천하지 마세요', '추천은 하지 마', '추천하지 말아 주세요'].every(q => !V.asksRecommend(q)) && ['게이밍 추천 마우스', '추천은 마이크로', '추천 마사지건'].every(q => V.asksRecommend(q)), '«추천하지 마» 는 추천해 달라는 말이 아니다', never.r.text);
     const askBack = await wash('세탁기 지금 사도 돼?', () => ({ text: '어떤 세탁기인지 알려 주시면 살 때인지 봐 드릴게요.', picks: [] }), S28);
     check(/알려 주시면/.test(askBack.r.text), '무엇인지 알려 달라는 말은 그대로 둔다', askBack.r.text);
   }
@@ -1420,6 +1424,79 @@ const NOTFOUND = /찾지 못했어요/;
     const seen2 = { input: { ...after.input, contextProducts: SS.map(x => ({ productId: x.productId, vendorItemId: x.vendorItemId, title: x.title, mall: '쿠팡', mallId: '쿠팡' })) }, context: SS.map(x => ({ ...x, hist: steady(x.lprice) })) };
     const among = await ask('첫 번째가 나아 두 번째가 나아?', [], { query: '세탁기', find: () => LG, ...seen2, say: PICKS.앞 });
     check(among.r.items.every(c => /삼성전자/.test(c.title)), '앞에서 본 둘 가운데 고르는 말에 다른 상품을 끼워 넣지 않는다', among.r.text);
+  }
+
+  section('31. 빼 달라는 이름 · 지나가며 말한 이름');
+  {
+    let id = 100;
+    const set = (...titles) => titles.map((t, i) => item(++id, t, 900000 - i * 70000));
+    const WASH = set('삼성전자 그랑데 세탁기 21kg', 'LG전자 트롬 드럼 세탁기 21kg', '삼성전자 통버블 세탁기 10kg', 'LG전자 통돌이 세탁기 16kg', '위니아 통돌이 세탁기 15kg'), BUDS = set('Apple 에어팟 프로 3', '삼성전자 갤럭시 버즈4 프로 이어폰', '소니 WF-1000XM5 무선 이어폰', 'QCY T13 블루투스 이어폰'),
+      PHONE = set('Apple 아이폰 17 자급제 256GB', 'Apple 아이폰 17 프로 자급제 256GB', '삼성전자 갤럭시 S26 자급제 256GB', '샤오미 레드미노트 15 256GB'), WATCH = set('Apple 애플워치 시리즈 11', '삼성전자 갤럭시워치8 44mm 스마트워치', '가민 포러너 265 스마트워치'),
+      BOOK = set('ASUS 비보북 15 노트북', 'LG전자 그램 16 노트북', 'Apple 맥북 에어 13 노트북', '레노버 아이디어패드 슬림 노트북'), GAME = set('소니 플레이스테이션5 슬림 콘솔 게임기', '닌텐도 스위치 2 게임기 본체', 'Xbox 시리즈 X 콘솔 게임기'), VAC = set('다이슨 V12 디텍트 슬림 무선청소기', 'LG전자 코드제로 A9S 무선청소기', '삼성전자 비스포크 제트 무선청소기'),
+      TV = set('삼성전자 Neo QLED 65인치 TV', 'LG전자 올레드 evo 65인치 TV', 'LG전자 UHD 55인치 TV', 'TCL QLED 65인치 TV'), DRY = set('LG전자 트롬 건조기 19kg', '삼성전자 그랑데 건조기 19kg', '위니아 건조기 10kg');
+    const see = async (q, rows, query, o) => { const x = await ask(q, rows, { query, say: s => ({ text: '무난해요.', picks: s[0] ? [s[0].ref] : [] }), ...o }); return { q, r: x.r, titles: x.shown && x.shown.length ? x.shown.map(l => l.title || l.name) : (x.r.items || []).map(c => c.title) }; };
+    const told = (list, ok) => [list.every(ok), list.filter(x => !ok(x)).map(x => [x.q, x.titles.map(t => t.slice(0, 18))])];
+    /** rows 가운데 re 에 맞는 것만 빠지고 나머지는 다 보인다 */
+    const without = (rows, re) => x => x.titles.length === rows.filter(r => !re.test(r.title)).length && !x.titles.some(t => re.test(t));
+    const only = (rows, re) => x => x.titles.length > 0 && x.titles.every(t => re.test(t));
+    const NONE = /없는 이름/;
+
+    const SAID = ['세탁기 추천해줘 LG는 빼고', '세탁기 추천해줘. LG는 싫어', 'LG는 싫어 세탁기 추천해줘', 'LG는 별로야 세탁기 추천해줘', '세탁기 추천해줘 LG 제외', 'LG 제품은 안 사고 싶어 세탁기 추천해줘', 'LG는 추천하지 마 세탁기 추천해줘', '세탁기 추천해줘 LG는 빼줘', 'LG 아닌 세탁기 추천해줘', 'LG는 됐고 세탁기 추천해줘', 'LG는 필요 없어 세탁기 추천해줘', 'LG만 아니면 돼 세탁기 추천해줘', '엘지 말고 세탁기 추천해줘', 'LG말고 세탁기 추천해줘', '세탁기 추천해줘 LG싫어', '엘지싫어 세탁기 추천해줘',
+      'LG 이외의 세탁기 추천해줘', 'LG 거는 정말 싫어요 세탁기 추천해 주세요', 'LG 세탁기는 싫어 다른 세탁기 추천해줘', 'LG 세탁기 빼고 추천해줘', 'LG는 써 봤는데 별로였어 세탁기 추천해줘', 'LG는 너무 비싸서 싫어 세탁기 추천해줘', 'LG는 피하고 싶어 세탁기 추천해줘', 'LG는 마음에 안 들어 세탁기 추천해줘', 'LG는 보여주지 마 세탁기 추천해줘'];
+    let got = told(await Promise.all(SAID.map(q => see(q, WASH, '세탁기'))), without(WASH, /LG/));
+    check(got[0], '어떻게 말해도 싫다는 회사를 빼고 나머지를 보여 준다', got[1]);
+    got = told(await Promise.all(['삼성이랑 LG 빼고 세탁기 추천해줘', 'LG, 삼성은 싫어 세탁기 추천해줘', '세탁기 추천해줘 삼성·LG 제외', 'LG 삼성 말고 세탁기 추천해줘', 'LG는 싫고 삼성도 별로야 세탁기 추천해줘'].map(q => see(q, WASH, '세탁기'))), without(WASH, /LG|삼성/));
+    check(got[0], '둘을 싫다고 하면 둘 다 뺀다', got[1]);
+
+    // 여러 낱말로 된 이름, 다르게 적는 이름.
+    const NAMES = [['갤럭시 버즈는 싫어 이어폰 추천해줘', BUDS, '이어폰', /버즈/], ['에어팟 말고 이어폰 추천해줘', BUDS, '이어폰', /에어팟/], ['애플은 싫어 이어폰 추천해줘', BUDS, '이어폰', /Apple/], ['아이폰 17 말고 스마트폰 추천해줘', PHONE, '스마트폰', /아이폰 17 자급제/], ['스마트폰 추천해줘 아이폰은 빼고', PHONE, '스마트폰', /아이폰/], ['홍미노트 말고 스마트폰 추천해줘', PHONE, '스마트폰', /레드미노트/],
+      ['스마트워치 추천해줘 애플워치 빼고', WATCH, '스마트워치', /애플워치/], ['갤워치는 별로야 스마트워치 추천해줘', WATCH, '스마트워치', /갤럭시워치/], ['아수스 말고 노트북 추천해줘', BOOK, '노트북', /ASUS/], ['맥북 말고 노트북 추천해줘', BOOK, '노트북', /맥북/], ['플스 말고 게임기 추천해줘', GAME, '게임기', /플레이스테이션/], ['LG 올레드는 싫어 TV 추천해줘', TV, 'TV', /올레드/], ['다이슨은 무거워서 싫어 무선청소기 추천해줘', VAC, '무선청소기', /다이슨/]];
+    for (const [q, rows, query, re] of NAMES) { const x = await see(q, rows, query); check(without(rows, re)(x), `그것만 뺀다 — «${q}»`, x.titles); }
+    // 회사 사전에 없는 이름은 찾은 상품의 이름을 보고 안다. 종류 · 크기를 말해도 뺀다.
+    const MINI = set('미닉스 더 에어드라이 미니건조기 5kg', '위닉스 인버터 건조기 10kg', '쿠오레 히트펌프 빨래건조기 10kg', '미닉스 미니건조기 프로 3.5kg'), ROBOT = set('HU LULU 무선 스마트 로봇청소기', 'THUNDER 흡입 로봇청소기', '틴도우 스마트 로봇청소기'), COOL = set('캐리어 클라윈드 슬림 냉장고 168L', '위니아 양문형 냉장고 500L', 'TCL 일반형 냉장고 200L'),
+      MIST = set('풀라스 대용량 초음파 가습기 7L', '포른 미니 초음파 가습기', '한일 가열식 가습기 4L'), LONG = set('브리츠 무선 블루투스 이어폰 BE5', 'BOACE 무선 이어폰 V6', '앤커 사운드코어 무선 이어폰 P30i');
+    const MORE = [['미닉스는 싫어 건조기 추천해줘', MINI, '건조기', /미닉스/], ['미닉스는 별로였어 건조기 추천해줘', MINI, '건조기', /미닉스/], ['건조기 추천해줘 쿠오레랑 미닉스 빼고', MINI, '건조기', /미닉스|쿠오레/], ['HU는 싫어 로봇청소기 추천해줘', ROBOT, '로봇청소기', /^HU /], ['캐리어는 싫어 냉장고 추천해줘', COOL, '냉장고', /캐리어/], ['대용량은 싫어 가습기 추천해줘', MIST, '가습기', /대용량/], ['미니 말고 가습기 추천해줘', MIST, '가습기', /미니/], ['초음파는 싫고 가습기 추천해줘', MIST, '가습기', /초음파/],
+      ['BOACE는 별로였어 배터리 오래가는 무선 이어폰 추천해줘', LONG, '배터리 오래가는 무선 이어폰', /BOACE/], ['브리츠는 별로였어 배터리 오래가는 무선 이어폰 추천해줘', LONG, '배터리 오래가는 무선 이어폰', /브리츠/]];
+    got = told(await Promise.all(MORE.concat([['드럼은 싫어 세탁기 추천해줘', WASH, '세탁기', /드럼/]]).map(([q, rows, query, re]) => see(q, rows, query).then(x => ({ ...x, rows, re })))), x => without(x.rows, x.re)(x));
+    check(got[0], '사전에 없는 회사나 종류 이름도 싫다고 하면 그것만 뺀다', got[1]);
+
+    // 싫다는 말이 아닌 것.
+    const KEPT = [['LG 말고는 다 별로야 세탁기 추천해줘', WASH, '세탁기', /LG/], ['소음 싫어서 조용한 LG 세탁기 찾아요', WASH, '세탁기', /LG/], ['LG 조용한 세탁기 추천해줘', WASH, '세탁기', /LG/], ['세탁기 LG로 추천해줘', WASH, '세탁기', /LG/], ['세탁기 추천해줘 LG면 좋겠어', WASH, '세탁기', /LG/], ['설치비 별로 안 드는 LG 세탁기 추천해줘', WASH, '세탁기', /LG/]];
+    for (const [q, rows, query, re] of KEPT) { const x = await see(q, rows, query); check(only(rows, re)(x), `찾는 회사다 — «${q}»`, x.titles); }
+    const asks = await see('LG는 별로야?', WASH, 'LG 세탁기'), either = await see('LG만 추천하지 말고 다른 것도 보여줘 세탁기', WASH, '세탁기');
+    check(asks.titles.some(t => /LG/.test(t)) && without(WASH, NONE)(either), '«LG는 별로야?» · «LG만 추천하지 말고» 는 빼 달라는 말이 아니다', [asks.titles, either.titles]);
+    const doubt = await see('아이폰 17 별로인데 살까?', PHONE, '아이폰 17');
+    check(doubt.titles.some(t => /아이폰 17 자급제/.test(t)), '«아이폰 17 별로인데 살까?» 는 그 상품을 묻는 말이다', doubt.titles);
+    const dryer = await see('LG 세탁기는 별로였는데 건조기 추천해줘', DRY, '건조기');
+    check(without(DRY, NONE)(dryer), '세탁기가 별로였다고 건조기까지 빼지 않는다', dryer.titles);
+
+    // 지나가며 말한 이름 — 모델이 검색어에서 뺀 회사를 도로 붙이지 않는다.
+    const PAST = [['지금 LG 쓰는데 세탁기 추천해줘', WASH, '세탁기'], ['LG 세탁기가 고장났어 세탁기 추천해줘', WASH, '세탁기'], ['LG급 세탁기 추천해줘', WASH, '세탁기'], ['LG는 비싸던데 세탁기 추천해줘', WASH, '세탁기'], ['LG는 믿음이 안 가 세탁기 추천해줘', WASH, '세탁기'], ['꼭 LG일 필요는 없어 세탁기 추천해줘', WASH, '세탁기'], ['아이폰이랑 잘 맞는 이어폰 추천해줘', BUDS, '이어폰'], ['LG 건조기 옆에 둘 세탁기 추천해줘', WASH, '세탁기'], ['LG 냉장고랑 어울릴 세탁기 추천해줘', WASH, '세탁기'], ['갤럭시랑 연동 잘 되는 이어폰 추천해줘', BUDS, '이어폰'], ['다이슨 쓰다가 고장나서 무선청소기 추천해줘', VAC, '무선청소기'], ['지금 브리츠 쓰는데 배터리 오래가는 무선 이어폰 추천해줘', LONG, '배터리 오래가는 무선 이어폰'], ['지금 다이슨 쓰는데 배터리 오래가는 무선청소기 추천해줘', VAC, '무선청소기'], ['지금 BOACE 쓰는데 배터리 오래가는 무선 이어폰 추천해줘', LONG, '배터리 오래가는 무선 이어폰']];
+    got = told(await Promise.all(PAST.map(([q, rows, query]) => see(q, rows, query).then(x => ({ ...x, rows })))), x => without(x.rows, NONE)(x));
+    check(got[0], '지나가며 말한 회사 것만 보여 주지 않는다', got[1]);
+
+    // 이어지는 대화 — 서버가 하듯 서명한 상태로만 넘긴다.
+    const AC = require('../api/_aicontext'), CS = require('../api/_convstate');
+    const chat = async (rows, turns) => {
+      const out = []; let token = '', history = [], cards = [];
+      for (const [q, query] of turns) {
+        const now = Date.now(), prior = AC.verifyConversationState(token, now), memory = CS.resolve(prior, history, q, { window: 6, textLimit: 1200 });
+        const x = await see(q, rows, query, { input: { history, memory, lastProduct: prior ? prior.product : '', view: { source: 'chat' }, contextProducts: cards.map(c => ({ productId: c.productId, vendorItemId: c.vendorItemId, title: c.title, mall: '쿠팡', mallId: '쿠팡' })) }, context: cards.map(c => rows.find(r => r.productId === c.productId)).filter(Boolean).map(r => ({ ...r, hist: steady(r.lprice) })) });
+        const rem = x.r.remember || {}; memory.next.product = rem.product || (prior && prior.product) || memory.next.product; memory.next.constraints.avoid = (rem.avoid || []).join(',');
+        token = AC.createConversationState(memory.next, now); cards = x.r.items || []; history = history.concat([{ role: 'user', content: q }, { role: 'assistant', content: x.r.text }]); out.push(x);
+      }
+      return out;
+    };
+    for (const no of ['LG는 싫어', 'LG 말고 다른 거', 'LG 세탁기는 별로야', 'LG는 추천하지 마']) {
+      const [, a, b, c] = await chat(WASH, [['세탁기 추천해줘', '세탁기'], [no, '세탁기'], ['더 싼 거 없어?', '세탁기'], ['통돌이로 추천해줘', '통돌이 세탁기']]);
+      check([a, b, c].every(x => x.titles.length && !x.titles.some(t => /LG/.test(t))), `«${no}» 라고 하면 그다음 질문에서도 뺀다`, [a, b, c].map(x => x.titles));
+    }
+    const oled = await chat(TV, [['LG 올레드는 싫어 TV 추천해줘', 'TV'], ['더 싼 거 없어?', 'TV'], ['65인치로 추천해줘', '65인치 TV']]);
+    check(oled.every(x => x.titles.length && !x.titles.some(t => /올레드/.test(t))) && oled[0].titles.some(t => /LG/.test(t)), '여러 낱말로 된 이름도 그대로 기억한다', oled.map(x => x.titles));
+    const back = await chat(WASH, [['LG는 싫어 세탁기 추천해줘', '세탁기'], ['LG도 괜찮아 다시 추천해줘', '세탁기']]);
+    check(back[1].titles.some(t => /LG/.test(t)), '다시 괜찮다고 하면 푼다', back[1].titles);
+    const buds = await chat(BUDS, [['갤럭시 버즈 말고 이어폰 추천해줘', '이어폰'], ['에어팟도 빼줘', '이어폰'], ['더 싼 거 없어?', '이어폰']]);
+    check(buds[2].titles.length && !buds[2].titles.some(t => /버즈|에어팟/.test(t)) && without(BUDS, /버즈|에어팟/)(buds[1]), '둘을 나눠 말해도 둘 다 기억한다', buds.map(x => x.titles));
   }
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);
