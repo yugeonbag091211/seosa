@@ -12,7 +12,7 @@ const openai = require('./_openai-provider');
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000;
 const CACHE_MAX = 200;
-const OPENAI_MAX_INFLIGHT = 2;
+const OPENAI_MAX_INFLIGHT = 6;
 // Keep a little headroom for real Responses API latency. Live price-grounding
 // evaluation reproduced an 8s abort even though the upstream returned at 8.2s.
 // The per-request/function budgets still cap this attempt below its own limit.
@@ -64,9 +64,9 @@ function cacheTtl() {
   return Number.isFinite(n) && n > 0 ? Math.min(n, 30 * 60 * 1000) : 0;
 }
 
-function cacheKey(role, messages, maxTokens, temperature, model, schemaName) {
+function cacheKey(role, messages, maxTokens, temperature, model, schemaName, effort) {
   return crypto.createHash('sha1')
-    .update(`${model}|${role}|${maxTokens}|${temperature}|${schemaName || ''}|${JSON.stringify(messages)}`)
+    .update(`${model}|${role}|${maxTokens}|${temperature}|${schemaName || ''}|${effort || ''}|${JSON.stringify(messages)}`)
     .digest('hex');
 }
 
@@ -221,7 +221,7 @@ async function chatOnce(opts) {
   const model = openai.modelFromEnv();
   const ttl = cacheTtl();
   const schemaName = o.jsonSchema && o.jsonSchema.name || '';
-  const key = ttl ? cacheKey(role, messages, maxTokens, temperature, model, schemaName) : '';
+  const key = ttl ? cacheKey(role, messages, maxTokens, temperature, model, schemaName, o.effort) : '';
   const hit = cacheGet(key, ttl, startedAt);
   if (hit) {
     state.cacheHits++;
@@ -241,7 +241,7 @@ async function chatOnce(opts) {
   }
 
   const attemptMs = Math.min(OPENAI_ATTEMPT_MS, perCallMs, budgetMs);
-  const chatOpts = { messages, maxTokens, temperature, extra: o.extra };
+  const chatOpts = { messages, maxTokens, temperature, extra: o.extra, effort: o.effort };
   if (o.jsonSchema) chatOpts.jsonSchema = o.jsonSchema;
   const r = await attemptOpenAI(chatOpts, attemptMs);
   if (r.ok) {
@@ -279,7 +279,7 @@ async function chat(opts) {
   const role = o.role === 'classify' ? 'classify' : 'answer';
   const maxTokens = Math.max(1, Number(o.maxTokens) || 900);
   const temperature = Number.isFinite(Number(o.temperature)) ? Number(o.temperature) : 0.2;
-  const key = cacheKey(role, messages, maxTokens, temperature, openai.modelFromEnv(), o.jsonSchema && o.jsonSchema.name || '');
+  const key = cacheKey(role, messages, maxTokens, temperature, openai.modelFromEnv(), o.jsonSchema && o.jsonSchema.name || '', o.effort);
   const pending = state.inflightChats.get(key);
   if (pending) {
     state.coalesced++;

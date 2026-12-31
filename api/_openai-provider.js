@@ -17,6 +17,8 @@ function modelFromEnv() {
   return MODEL_RE.test(raw) ? raw : DEFAULT_MODEL;
 }
 
+const EFFORTS = ['low', 'medium'];
+
 function request(model, opts) {
   const messages = Array.isArray(opts && opts.messages) ? opts.messages : [];
   const instructions = messages
@@ -43,7 +45,8 @@ function request(model, opts) {
   // its product/ranking reasoning deterministically, so use Luna's documented
   // no-reasoning mode for the final conversational pass. Do not apply this to
   // other models because their supported effort levels can differ.
-  if (/^gpt-6-luna(?:$|-)/i.test(model)) body.reasoning = { effort: 'none' };
+  // 호출부가 effort 를 말하면 그만큼 생각하고 답한다 (_ai-lite). 생각한 글자도 max_output_tokens 에 든다.
+  if (/^gpt-6-luna(?:$|-)/i.test(model)) body.reasoning = { effort: EFFORTS.includes(opts && opts.effort) ? opts.effort : 'none' };
   if (instructions) body.instructions = instructions;
 
   // Structured Output — text.format 으로 JSON 스키마 강제

@@ -30,24 +30,50 @@ function callFor(stat, price, today, dealOf) {
 
 /* ── 질문 읽기 ─────────────────────────────────────────────────── */
 
-const TIMING_RE = /(?:지금|오늘|당장|바로|이번\s*(?:주|달))\s*(?:사|구매|구입|살|질러)|사도\s*(?:돼|되|될|괜찮|좋|돨)|살까|살\s*(?:때|만)|사야\s*(?:해|돼|되|하|할|될)|기다(?:릴|려|리)|언제\s*(?:사|구매|구입|쯤)|(?:더|곧)\s*(?:떨어|내려|싸[지질]|저렴해)|(?:구매|구입)\s*(?:시점|타이밍|적기)|(?:가격|값)\s*(?:이|은|는|가)?\s*(?:어때|괜찮|적당|비싼|싼|좋)|비싼\s*(?:거|편|가격)|싼\s*(?:거\s*(?:야|맞)|편|가격)/;
-const RECOMMEND_RE = /추천|골라|찾아|뭐\s*(?:사|살)|뭐가\s*(?:좋|나)|어떤\s*(?:게|거|걸|것|제품)|비교|차이/;
+const TIMING_RE = /(?:지금|오늘|당장|바로|이번\s*(?:주|달))\s*(?:사|구매|구입|살|질러)|사도\s*(?:돼|되|될|괜찮|좋|돨)|살까|살\s*(?:때|만)|사야\s*(?:해|돼|되|하|할|될)|기다(?:릴|려|리)|언제\s*(?:사|구매|구입|쯤)|(?:더|곧)\s*(?:떨어|내려|싸[지질]|저렴해)|(?:구매|구입)\s*(?:시점|타이밍|적기)|(?:가격|값)\s*(?:이|은|는|가)?\s*(?:어때|어떰|어떤가|어떄|괜찮|적당|비싼|싼|좋)|비싼\s*(?:거|편|가격)|싼\s*(?:거\s*(?:야|맞)|편|가격)|존버|지금\s*(?:이\s*)?(?:타이밍|적기|이니|이냐|이야|인가)|(?:살|사는|구매|매수)\s*타이밍/;
+const RECOMMEND_RE = /추천|ㅊㅊ|골라|찾아|(?:뭐|뭘|무엇을)\s*(?:사|살)|뭐가\s*(?:좋|나)|어떤\s*(?:게|거|걸|것|제품)|비교|차이/;
 /** «노트북 알려줘» 는 골라 달라는 말이지만 «가격 알려줘» · «배터리 용량 알려줘» 는 그것만 묻는 말이다. */
 const TELL_RE = /(?:보여|알려)\s*(?:줘|주)/;
 const FACT_RE = /가격|얼마|최저가|시세|판매가|현재가|결제|실구매가|용량|무게|크기|사이즈|배터리|스펙|사양|화소|소음|성능|후기|리뷰|재고|배송|언제|방법|이유|뜻|(?:인지|는지|은지|한지|될지|할지)\s*(?:좀\s*)?알려/;
 
-const asksTiming = q => TIMING_RE.test(String(q || ''));
+/**
+ * «제습기 몇 리터짜리 사야 돼?» · «어떤 거 사야 해?» — 무엇을 살지 묻는 말이다. «사야 돼» 만 보고 살 때를 묻는 말로 읽어 «아직 판단하기 어려워요» 라고 답했다 (실제 GPT 시험 2026-12-29).
+ * «몇 월에 사야 해?» · «어느 계절에 사야 돼?» 는 살 때를 묻는 말이다.
+ */
+const WHICH_TO_BUY = /(?:몇(?!\s*(?:월|달|주|일|시|년))|어떤|어느|무슨|뭐|뭘|무엇|얼마나|얼마짜리)(?!\s*(?:때|요일|계절|시기|시점|시즌|달|날|명절))[^?.!]{0,16}?(?:사야\s*(?:해|돼|되|하|할|될)|살까|사면\s*(?:돼|되|될))[가-힣]*/g;
+/** «칫솔모도 같이 사야 돼?» · «필터는 따로 사야 해?» — 딸린 물건이 있어야 하는지 묻는 말이다. 살 때로 읽어 «필요하면 지금 사세요» 부터 답했다 (실제 GPT 시험 2026-12-29). */
+const ADD_ON = /(?:같이|함께|따로|별도로?|추가로)\s*(?:더\s*)?(?:사|구매해|구입해)야[가-힣]*(?:\s*(?:해|돼|되|하|할|될)[가-힣]*)?|(?<![가-힣])(?!(?:이|그|저|요)(?:것|거)|지금|오늘|당장|이번)[가-힣]{2,}도\s*(?:꼭\s*)?(?:사|구매해|구입해)야\s*(?:해|돼|되|하|할|될)[가-힣]*/g;
+const asksTiming = q => TIMING_RE.test(String(q || '').replace(WHICH_TO_BUY, ' ').replace(ADD_ON, ' '));
+/** «언제 사는 게 좋아?» — 지금 살지가 아니라 살 때를 묻는 말. */
+const asksWhen = q => /언제|시기|시점|타이밍|적기|몇\s*월|무슨\s*달/.test(String(q || '')) && !/언제\s*(?:와|오|배송|도착|출시|나와|나오|입고)/.test(String(q || ''));
+const asksWhich = q => String(q || '').search(WHICH_TO_BUY) >= 0;
+/** «몇 리터짜리 사야 돼?» · «크기는 어느 정도가 좋아?» — 알맞은 크기나 용량을 묻는 말. 상품보다 그 답이 먼저다. */
+const SIZE_UNIT = '(?:리터|l(?![a-z])|인치|평|kg|키로|킬로|단계|인용|호|ml|와트|w(?![a-z])|도어|채널|hz|헤르츠|mah|기가|gb|테라|tb|단|미터|센치|센티|cm|mm|사이즈|벌|개|구|매|장|롤|포)';
+const ASKS_SIZE = new RegExp(`몇\\s*${SIZE_UNIT}[^?.!]{0,14}(?:사|필요|좋|적당|알맞|맞|추천|골라|해야|하면|돼|되|써|쓰|정도|짜리)|(?:크기|사이즈|용량|평수|인치|화면|단수|두께|무게)(?:는|은|를|을|가|이)?\\s*(?:몇|어느\\s*정도|얼마나|어떤\\s*(?:게|걸|거)|뭐가|뭘로|어떻게)|얼마나\\s*(?:큰|커야|작은|무거운|두꺼운)\\s*(?:거|걸|게|것)?\\s*(?:사|필요|좋|해야|돼|되|골라)?`, 'i');
+const asksSize = q => ASKS_SIZE.test(String(q || ''));
+/** «왜 그걸 추천했어?» — 까닭만 묻는 말. 같은 상품을 한 번 더 추천하지 않는다. */
+const asksWhy = q => /(?:왜|어째서|무슨\s*(?:이유|근거)|이유(?:가|는|도|를)?|근거(?:가|는|를)?|까닭)[^?.!]{0,24}(?:추천|골랐|고른|골라|권|보여|이거|그거|이걸|그걸|저걸|뭐|뭔|알려|말해|궁금|있)|추천(?:한|해\s*준|하는)?\s*(?:이유|까닭|근거)/.test(String(q || '')) && !/말고|다른\s*(?:거|것|걸|상품|제품)/.test(String(q || ''));
 /** «억지로 추천하지 마» · «추천은 하지 마세요». «추천 마우스» 의 마는 아니다. */
 const NOT_ASKED = /추천\s*(?:은|는)?\s*(?:하지\s*)?(?:마|말아)(?:라|요|세요|셔|시오|십시오|\s*(?:줘|주)[가-힣]*)?(?![가-힣])/g;
 function asksRecommend(q) {
   // «가격만 찾아줘» 는 가격 조회다. «저렴한 상품을 찾아줘» 는 추천이다.
   const s = String(q || '').replace(/(가격|최저가|판매가|현재가|결제가|결제액|실구매가)(?:만|을|를)?\s*(?:좀\s*)?찾아/g, '$1').replace(NOT_ASKED, ' ');
-  return RECOMMEND_RE.test(s) || (TELL_RE.test(s) && !FACT_RE.test(s));
+  return RECOMMEND_RE.test(s) || asksWhich(s) || (TELL_RE.test(s) && !FACT_RE.test(s));
 }
 
 /** 가리키는 말 — «이거», «두 번째 거», «방금 추천한 거». */
 const ORDINALS = [[/첫\s*번?\s*째|1\s*번|맨\s*(?:위|앞|처음)/, 0], [/두\s*번?\s*째|둘\s*째|2\s*번/, 1], [/세\s*번?\s*째|셋\s*째|3\s*번/, 2], [/네\s*번?\s*째|넷\s*째|4\s*번/, 3]];
+/** 몇 번째 상품을 불렀나 — «1번이랑 2번» 이면 [0, 1]. */
+const ordinals = q => ORDINALS.filter(([re]) => re.test(String(q || ''))).map(([, i]) => i);
 const POINT_RE = /(?:이|그|저|요|고)(?:거|것|걸|게|건)(?=\s|$|[은는이가을를도만,?!.])|(?:이|그|저|해당)\s*(?:상품|제품|물건|모델)|(?:방금|아까|위에?|추천(?:한|해\s*준)?)\s*(?:거|것|걸|상품|제품)/;
+
+/**
+ * «젠하이저 제품» · «아이소이 거» 의 «저 제품» · «이 거» 는 가리키는 말이 아니라 회사 이름의 끝이다.
+ * 젠하이저 이어폰의 값을 물었는데 앞에서 보던 상품의 값을 답했다 (회사를 바꿔 묻는 시험 2026-12-30).
+ */
+const NOT_NAME = /^(?:둘|셋|넷|그럼|그러면|근데|그런데|그래서|혹시|아니|일단|지금|오늘|왜|아까|그냥|바로|방금)[이그저]$/;
+const namesOff = q => String(q || '').replace(/([가-힣]+[이그저요고])(?=\s+(?:거|것|걸|게|건|상품|제품|물건|모델|중))/g, w => (NOT_NAME.test(w) ? w : '○'))
+  .replace(/([가-힣]+[이그저요고])(?=거|것|걸|게|건|상품|제품|물건|모델|중에|에서)/g, w => (w.length > 2 && require('./_ai-conditions').isMaker(w) ? '○' : w));
 
 /**
  * 질문이 화면 상품 중 무엇을 가리키나.
@@ -59,7 +85,7 @@ const POINT_RE = /(?:이|그|저|요|고)(?:거|것|걸|게|건)(?=\s|$|[은는�
 function focusOf(q, items, o) {
   const list = Array.isArray(items) ? items : [];
   if (!list.length) return -1;
-  const text = String(q || '');
+  const text = namesOff(q);
   for (const [re, i] of ORDINALS) if (re.test(text)) return i < list.length ? i : -1;
   if (/마지막\s*(?:거|것|걸|상품|제품)/.test(text)) return list.length - 1;
   if (list.length === 1) return 0;
@@ -72,7 +98,7 @@ function focusOf(q, items, o) {
 }
 
 /** 화면 상품을 가리키는 말이 있나. */
-const points = q => POINT_RE.test(String(q || '')) || ORDINALS.some(([re]) => re.test(String(q || ''))) || /둘\s*중|이\s*중|그\s*중|(?<!나)중에(?:서)?/.test(String(q || ''));
+const points = q => POINT_RE.test(namesOff(q)) || ORDINALS.some(([re]) => re.test(String(q || ''))) || /둘\s*중|이\s*중|그\s*중|(?<!나)중에(?:서)?/.test(String(q || ''));
 
 /*
  * «지금 사도 돼?» 말고 다른 것을 함께 묻지 않았나.
@@ -92,37 +118,73 @@ function onlyTiming(q) {
 /* ── 결론 문장 ─────────────────────────────────────────────────── */
 
 const quoted = name => `「${name}」`;
+/** 받침이 있나 — «그래픽카드가» · «노트북이». 영문 약자는 읽는 소리로 본다 (RAM 이 · SSD 가). */
+const closed = w => { const c = String(w).trim().slice(-1), n = c.charCodeAt(0); return n >= 0xac00 && n <= 0xd7a3 ? (n - 0xac00) % 28 > 0 : /[lmnr013678]/i.test(c); };
 const SEE_STOCK = '재고는 판매처에서 확인해 주세요.';
 /** 값이 다른 것의 5분의 1도 안 되는 상품에 붙인다 — 약정폰 · 장난감 같은 것이 섞인다. */
 const TOO_CHEAP = '다른 상품보다 훨씬 싸서 구성과 조건을 꼭 확인해 주세요.';
 const good = t => !!t && (t.call === 'low' || t.call === 'flat');
 
+/** «그럼 언제 사는 게 좋아?» — 판정만 되풀이하지 않고 얼마쯤이면 사도 되는지로 답한다. 언제 그 값이 될지는 우리도 모른다. */
+function whenToBuy(line) {
+  const t = line.timing, goal = Number(t.target) > 0 && t.target < line.price ? `${Number(t.target).toLocaleString('ko-KR')}원` : '';
+  const head = t.call === 'unknown' ? '언제가 좋은지는 아직 말하기 어려워요' : t.call === 'flat' ? '언제 사도 비슷해요. 필요할 때 사세요' : goal && !good(t) ? `${goal}쯤 되면 사세요` : t.head;
+  return `**${head}.**\n${quoted(line.name)} 지금 ${line.priceText}이에요. ${t.why}`;
+}
+
 /**
  * 답의 첫머리.
  * @param {{name:string, priceText:string, timing:object}} line  추천 1위(또는 물어본 상품)
  * @param {{timing?:boolean, price?:boolean, none?:boolean, stock?:boolean}} o  timing = «지금 사도 돼?» 에 대한 답, price = «얼마야?» 에 대한 답, 없으면 추천.
+ *   later = 앞날의 값을 물었으면 그 때의 이름 («다음 주»), when = «언제 사는 게 좋아?», shown = 보여 준 것 몇 개 가운데 가장 싼 것을 물었다(그 개수),
  *   none = «지금 사도 되는 거 찾아줘» 인데 그런 것이 없었다, stock = «품절이야?» — 재고는 우리가 모른다고 먼저 말한다, 
- *   cheapest = «제일 싼 거» 에 정말 가장 싼 것을 골랐다, odd = 유난히 싼 상품 (이 상품이거나, 따로 알려 줄 다른 상품)
+ *   kind = «지금 그래픽카드 사도 돼?» 처럼 종류를 두고 물었다 {name 그 종류, seen 값을 지켜본 상품 수, good 그중 지금 사도 되는 수, wait 그중 기다릴 수}, loose = 묶음 개수를 몰라 적힌 값으로만 견줬다,
+ *   cheapest = «제일 싼 거» 에 정말 가장 싼 것을 골랐다, each = 묶음을 한 개 값으로 견줬다 {word, text, pack, all, least}, odd = 유난히 싼 상품 (이 상품이거나, 따로 알려 줄 다른 상품)
  */
 function lead(line, o) {
+  const text = leadOf(line, o), later = o && o.later, m = later && (o.timing || o.kind) ? /^\*\*([^*]+?)\.?\*\*\n?([^]*)$/.exec(text) : null;
+  if (!m) return text;
+  // «다음주에 더 싸질까?» — 앞날의 값은 아무도 모른다. 그 말을 먼저 하고, 지금이 어떤지는 기록으로 답한다.
+  const blank = o.kind ? !o.kind.seen : line.timing.call === 'unknown';
+  return blank ? `**${later} 값은 알 수 없어요.**\n${o.kind ? m[1] + '. ' : ''}${m[2]}` : `**${later} 값은 알 수 없지만, ${m[1]}.**\n${m[2]}`;
+}
+function leadOf(line, o) {
   const t = line && line.timing;
   if (!t || !line.name) return '';
   const price = `지금 ${line.priceText}이에요.`;
   if (o && o.stock) return `**${SEE_STOCK}**\n${quoted(line.name)} ${price} ${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
-  if (o && o.timing) return `**${t.head}.**\n${quoted(line.name)} ${price} ${t.why}`;
+  if (o && o.timing) return o.when ? whenToBuy(line) : `**${t.head}.**\n${quoted(line.name)} ${price} ${t.why}`;
   // 우리가 본 것은 검색 결과 몇 개라서 «제일 싸요» 라고만 하지 않는다.
   if (o && o.cheapest) {
     const own = `${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
+    // 묶음은 한 개 값으로 견준 것이다.
+    if (o.each) return `**${o.each.all ? '' : '개수가 적힌 것 중에는 '}한 ${o.each.word} 값으로 견주면 ${quoted(line.name)} 쪽이 가장 싸요. ${o.each.text}이에요.**\n${o.each.pack}에 ${line.priceText}이에요.${o.each.least ? ` 내는 돈이 가장 적은 건 ${quoted(o.each.least.name)} ${o.each.least.priceText}이에요.` : ''}\n${own}`;
+    if (o.loose) return `**적힌 값은 ${quoted(line.name)} ${line.priceText}이 가장 낮아요.**\n묶음 개수가 저마다 달라서 한 개 값은 다를 수 있어요. ${own}`;
+    if (o.shown > 1) return `**${o.shown === 2 ? '둘 중에는' : '보여 드린 것 중에는'} ${quoted(line.name)} ${line.priceText}이 ${o.shown === 2 ? '더' : '가장'} 싸요.**\n${own}`;
     if (o.odd && o.odd !== line) return `**${quoted(line.name)} ${price}**\n${own}\n더 싼 ${quoted(o.odd.name)} ${o.odd.priceText}도 있는데, ${TOO_CHEAP}`;
     return `**찾은 것 중에는 ${quoted(line.name)} ${line.priceText}이 가장 싸요.**\n${o.odd ? TOO_CHEAP + '\n' : ''}${own}`;
   }
   if (o && o.price) return `**${quoted(line.name)} ${price}**\n${t.call === 'unknown' ? '' : t.head + '. '}${t.why}`;
   // 없으면 없다고 먼저 말한다 — «추천해요» 로 시작하면 지금 사도 되는 것으로 읽힌다.
+  if (o && o.kind) return ofKind(line, price, o.kind);
   if (o && o.none) return `**지금 사기 좋은 상품은 찾지 못했어요.**\n그래도 보신다면 ${quoted(line.name)} ${line.priceText}이에요. ${t.head}. ${t.why}`;
   // 기록이 모자라도 첫 줄에서 말한다. 빼놓았더니 여섯 답에 판정이 없었다 (실제 GPT 시험 1·2·8·20·21·22번).
   if (t.call === 'unknown') return `**${quoted(line.name)} 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n${price} ${t.why}`;
   const link = good(t) ? '' : '다만 ';
   return `**${quoted(line.name)} 추천해요. ${link}${t.head}.**\n${price} ${t.why}`;
+}
+
+/**
+ * «지금 에어컨 사도 돼?» — 상품 하나가 아니라 종류를 물었으면, 우리가 값을 지켜본 상품들이 지금 어떤지로 답한다.
+ * 절반이 넘게 지금 사도 되면 «많아요», 아니면 가장 흔한 판정을 먼저 말한다. 판정은 상품마다 _buytiming 이 정한 그대로다.
+ */
+function ofKind(line, price, k) {
+  const t = line.timing, tell = said => `${quoted(line.name)} ${price} ${t.call === 'unknown' || t.head === said ? '' : t.head + '. '}${t.why}`, own = tell(''), is = closed(k.name) ? ['이', '은'] : ['가', '는'];
+  // 값을 지켜본 것이 하나도 없으면 «좋은 것이 없다» 가 아니라 아직 모르는 것이다.
+  if (!k.seen) return `**${k.name}${is[1]} 지금이 살 때인지 아직 판단하기 어려워요.**\n${own}`;
+  if (k.good * 2 >= k.seen) return `**지금 사도 괜찮은 ${k.name}${is[0]} ${k.good > 2 ? '많아요' : '있어요'}.**\n${k.seen < 2 ? '' : `값을 지켜본 ${k.seen}개 ${k.good < k.seen ? `중 ${k.good}개가` : '모두'} 그래요. `}${own}`;
+  const head = k.wait * 2 > k.seen ? '지금은 기다리세요' : '급하지 않으면 지켜보세요';
+  return `**${head}.**\n${k.good ? `값을 지켜본 ${k.name} ${k.seen}개 중 ${k.good}개만 지금 사도 괜찮아요. ` : k.seen > 1 ? `값을 지켜본 ${k.name} ${k.seen}개 가운데 지금이 싼 때인 것은 없었어요. 그래도 보신다면 ` : ''}${tell(head)}`;
 }
 
 /* ── «이 할인 진짜야?» ────────────────────────────────────────────
@@ -174,6 +236,11 @@ const asksStock = q => ASKS_STOCK.test(String(q || ''));
 function sellerOnly(question, text) {
   const told = re => sentences(text).flat().some(s => re.test(s) && UNSURE_TALK.test(s));
   const stock = ASKS_STOCK.test(question) && !told(ASKS_STOCK), pay = ASKS_PAYMENT.test(question) && !told(/결제|쿠폰|배송비/);
+  // A direct price lookup reports an observed listing, not a guaranteed checkout price.
+  const listing = !ASKS_PAYMENT.test(question) && !asksRecommend(question)
+    && /현재가(?:격)?|판매가|가격(?:을|은|이|만)?\s*(?:알려|조회|확인|찾아)|얼마(?:야|예요|인가|인지)/.test(question)
+    && !told(/결제|쿠폰|배송비/) && !/표시된 판매가|검색 결과의 판매가/.test(text);
+  if (listing) return [stock ? SEE_STOCK : '', '위 금액은 검색 결과에 표시된 판매가예요. 실제 결제 금액은 달라질 수 있어요.'].filter(Boolean).join('\n');
   return stock && pay ? '재고와 실제 결제 금액은 판매처에서 확인해 주세요.' : stock ? SEE_STOCK : pay ? '쿠폰과 배송비까지 더한 금액은 판매처에서 확인해 주세요.' : '';
 }
 
@@ -257,10 +324,12 @@ const flat = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\-
 const amounts = s => (String(s || '').match(/\d{1,3}(?:,\d{3})+(?=\s*원)|\d{4,}(?=\s*원)/g) || []).map(n => Number(n.replace(/,/g, '')));
 
 /** 이름을 적은 그 상품의 값이 아니라, 목록의 다른 상품 값을 말했나. 두 상품을 견주는 문장은 보지 않는다. */
-function wrongOwner(s, o, all) {
-  const h = o.history || {};
-  const own = new Set([o.price, o.listPrice, h.low, h.high, h.avg30, o.timing && o.timing.target, ...amounts(o.timing && o.timing.why)].map(Number));
-  const others = new Set(all.filter(x => x !== o).map(x => Number(x.price)));
+const worthOf = o => { const h = o.history || {}; return new Set([o.price, o.listPrice, h.low, h.high, h.avg30, o.timing && o.timing.target, ...amounts(o.timing && o.timing.why)].map(Number)); };
+function wrongOwner(text, o, all, before) {
+  // «89,890원이고, 더 저렴한 「B」는 25,800원이에요» 의 앞 값은 바로 앞 문장에서 말한 상품의 것이다.
+  const lead = before && before !== o ? /^[^「]*?원(?:이고|이며|인데|이지만)[\s,]+/.exec(text) : null;
+  const s = lead && amounts(lead[0]).every(n => worthOf(before).has(n)) ? text.slice(lead[0].length) : text;
+  const own = worthOf(o), others = new Set(all.filter(x => x !== o).flatMap(x => [...worthOf(x)]));
   return !/보다|차이|비교|대신|반면/.test(s) && amounts(s).some(n => !own.has(n) && others.has(n));
 }
 
@@ -272,8 +341,24 @@ function wrongColour(s, all) {
   const said = [...coloursOf(s)];
   if (said.length !== 1 || /보다|차이|비교|대신|반면/.test(s)) return false;
   const is = o => coloursOf(o.title || '').has(said[0]);
-  const worth = o => { const h = o.history || {}; return [o.price, o.listPrice, h.low, h.high, h.avg30, o.timing && o.timing.target].map(Number); };
-  return amounts(s).some(n => !all.some(o => is(o) && worth(o).includes(n)) && all.some(o => !is(o) && coloursOf(o.title || '').size && Number(o.price) === n));
+  return amounts(s).some(n => !all.some(o => is(o) && worthOf(o).has(n)) && all.some(o => !is(o) && coloursOf(o.title || '').size && worthOf(o).has(n)));
+}
+/** Explicit single-price claims must match the indicated price field, not merely a known amount.
+ * Avoid comparative, hypothetical, negative, and multi-price statements; those have separate checks. */
+function wrongPriceField(s, list, named, first) {
+  const values = amounts(s);
+  if (values.length !== 1 || /보다|차이|비교|대신|반면|예산|차액|쿠폰|배송비|아니|않|못|확인해|가정|목표|이하|이상|라면|이면/.test(s)) return false;
+  const { coloursOf } = require('./_ai-conditions');
+  const colours = [...coloursOf(s)];
+  const candidates = named.length ? named : colours.length === 1
+    ? list.filter(o => coloursOf(o.title || '').has(colours[0])) : first ? [first] : list;
+  if (!candidates.length) return false;
+  let field;
+  if (/(?:30일|최근\s*한\s*달)\s*(?:평균|평균가)/.test(s)) field = o => o.history && o.history.avg30;
+  else if (/(?:기록(?:상|의)?|관측(?:된)?|확인된)\s*(?:중\s*)?최저(?:가|\s*가격)/.test(s)) field = o => o.history && o.history.low;
+  else if (/(?:현재가|현재\s*가격|지금\s*가격|판매가)[은는이가의:\s]*\d/.test(s) && !/최저|평균|과거|어제|이전|정가/.test(s)) field = o => o.price;
+  if (!field) return false;
+  return !candidates.every(o => Number(field(o)) === values[0]);
 }
 function wrongSpec(s, title) {
   if (GENERAL.test(s)) return false;
@@ -320,9 +405,12 @@ function check(text, lines, first, question, o) {
   const free = (`${question || ''} ${list.map(o => o.title || '').join(' ')}`.match(/\d+(?:\.\d+)?\s*%/g) || []).map(parseFloat);
   const dropped = [];
   const known = flat(`${question || ''} ${list.map(o => o.title || o.name || '').join(' ')}`);
+  /** 바로 앞 문장이 이름을 부른 상품. */
+  let last = null;
   const keep = s => {
     if (!s.trim()) return true;
-    const named = list.filter(o => o.name && s.includes(o.name));
+    const named = list.filter(o => o.name && s.includes(o.name)), before = last;
+    if (named.length) last = named.length === 1 ? named[0] : null;
     const scope = named.length ? named : (first ? [first] : list);
     const fail = why => { dropped.push(why); return false; };
 
@@ -330,8 +418,9 @@ function check(text, lines, first, question, o) {
     if (CHECKOUT_CLAIM.test(s)) return fail('UNVERIFIED_CHECKOUT');
     if (o && o.stock && ASKS_STOCK.test(s) && UNSURE_TALK.test(s)) return fail('REPEAT');
     if (FORETELL.test(s)) return fail('FORETELL');
-    if (named.length === 1 && wrongOwner(s, named[0], list)) return fail('PRICE_OWNER');
+    if (named.length === 1 && wrongOwner(s, named[0], list, before)) return fail('PRICE_OWNER');
     if (!named.length && wrongColour(s, list)) return fail('PRICE_OWNER');
+    if (wrongPriceField(s, list, named, first)) return fail('PRICE_FIELD');
     const about = named.length === 1 ? named[0] : !named.length ? first || (list.length === 1 ? list[0] : null) : null;
     if (about && about.title && wrongSpec(s, about.title)) return fail('UNVERIFIED_SPEC');
     // 같은 이름으로 여러 곳에서 팔면, 그 어느 것에도 맞지 않는 말만 뺀다.
@@ -363,7 +452,12 @@ function check(text, lines, first, question, o) {
     // 2) «역대 최저가» — 기록에서 정말 그럴 때만. 확인된 상품이 없으면 언제나 지어낸 말이다.
     if (RECORD_LOW.test(s) && !/(?:아니|않|없|못)/.test(s)) {
       const near = /수준|근처|가까/.test(s) ? 1.03 : 1;
-      if (!scope.length || !scope.every(o => o.history && o.history.low > 0 && o.price <= o.history.low * near)) return fail('FALSE_LOW');
+      // A statement of the observed historical low is not a claim that today's price is at that low.
+      const values = amounts(s);
+      const observedLow = !/현재|지금|오늘|역대|사상|수준|근처|가까/.test(s)
+        && /(?:기록(?:상|의)?|관측(?:된)?|확인된)\s*(?:중\s*)?최저(?:가|\s*가격)/.test(s)
+        && values.length === 1 && scope.length && scope.every(o => o.history && Number(o.history.low) === values[0]);
+      if (!observedLow && (!scope.length || !scope.every(o => o.history && o.history.low > 0 && o.price <= o.history.low * near))) return fail('FALSE_LOW');
     }
     // 3) «가장 저렴한» — 이름을 붙여 말한 상품이 정말 목록에서 가장 쌀 때만.
     if (named.length === 1 && list.length > 1 && CHEAPEST.test(s) && !/중\s*(?:하나|에서도)/.test(s) && Number(named[0].price) > min) return fail('FALSE_CHEAPEST');
@@ -416,6 +510,6 @@ function followups(o) {
 }
 
 module.exports = {
-  callFor, RENTED, TOO_CHEAP, asksTiming, asksRecommend, asksDiscount, asksStock, focusOf, points, onlyTiming, lead, discount, unseen, sellerOnly, instead, cheaperUnknown, beside, check, followups, good,
+  callFor, RENTED, TOO_CHEAP, asksSize, asksWhy, asksWhen, asksTiming, asksRecommend, asksDiscount, asksStock, focusOf, ordinals, points, namesOff, onlyTiming, lead, discount, unseen, sellerOnly, instead, cheaperUnknown, beside, check, followups, good,
   _internal: { BUY_TALK, WAIT_TALK, sentences, percentsOf, NO_RECORD }
 };

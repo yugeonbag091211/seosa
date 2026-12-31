@@ -60,6 +60,30 @@ function openAIResponse(text) {
     ok(!otherReq.body.reasoning, 'Luna latency override is not applied to other models');
   }
 
+  // 방문자 답(_ai-lite)은 얼마나 생각하고 답할지 말한다. 말하지 않거나 모르는 말이면 생각하지 않는다.
+  {
+    const { request } = require('../api/_openai-provider'), msg = [{ role: 'user', content: '노트북 추천해줘' }];
+    const effortOf = effort => request('gpt-6-luna', { messages: msg, maxTokens: 10, effort }).body.reasoning.effort;
+    ok(effortOf('low') === 'low' && effortOf('medium') === 'medium', 'reasoning effort asked by the caller is forwarded');
+    ok([undefined, null, '', 'high', 'max', 3].every(x => effortOf(x) === 'none'), 'unknown reasoning efforts fall back to none');
+    ok(!request('gpt-6.1-sol', { messages: msg, maxTokens: 10, effort: 'medium' }).body.reasoning, 'caller effort is not applied to other models');
+
+    const ttlWas = process.env.AI_CACHE_TTL_MS;
+    process.env.AI_CACHE_TTL_MS = '60000';
+    llm._internal._reset();
+    const sent = [];
+    global.fetch = async (url, opts) => { sent.push(JSON.parse(opts.body).reasoning.effort); return openAIResponse('EFFORT_' + sent.length); };
+    const say = effort => llm.chat({ role: 'answer', messages: msg, maxTokens: 200, budgetMs: 9000, effort });
+    const plain = await say(undefined), deep = await say('medium'), again = await say('medium');
+    ok(plain.text === 'EFFORT_1' && deep.text === 'EFFORT_2' && sent.join() === 'none,medium', 'the same question asked with another effort is not served from cache');
+    ok(again.text === 'EFFORT_2' && sent.length === 2, 'the same question and effort is served from cache');
+
+    llm._internal._reset(); sent.length = 0;
+    const both = await Promise.all([say('low'), say('medium')]);
+    ok(sent.length === 2 && both[0].text !== both[1].text, 'simultaneous calls with different efforts are not merged');
+    if (ttlWas === undefined) delete process.env.AI_CACHE_TTL_MS; else process.env.AI_CACHE_TTL_MS = ttlWas;
+  }
+
   // A live request on 2026-10-23 hit the fixed 8s OpenAI deadline and fell back
   // before the upstream produced a response. Reproduce that latency boundary.
   {

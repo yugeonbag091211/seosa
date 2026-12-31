@@ -9,6 +9,7 @@ import { AffiliateNote, Chip } from '../components/ui';
 import { buildAiRequest, MAX_QUESTION } from '../lib/ai';
 import { takeAiContext } from '../lib/aiContext';
 import { formatAiText } from '../lib/aiText';
+import { splitAiCards } from '../lib/parse';
 import { ApiError, userMessage } from '../lib/api';
 import { api } from '../lib/config';
 import { pushOnce } from '../lib/navigation';
@@ -82,7 +83,7 @@ export default function Concierge() {
       const answer = await api.ask(body, token(), abort.current.signal);
       setMessages(m => [...m, { id: nextId(), role: 'ai', answer }]);
       setHistory(h => [...h, { role: 'user', text: question }, answer.turnSig ? { role: 'assistant', text: answer.text, sig: answer.turnSig } : { role: 'assistant', text: answer.text }]);
-      setPrevTop({ id: answer.topProductId || prevTop.id, ref: answer.topRecommendationRef });
+      setPrevTop(answer.modelMissing ? { id: '', ref: '' } : { id: answer.topProductId || prevTop.id, ref: answer.topRecommendationRef });
       // An answer without one (older server) keeps the last state.
       setConvState(s => answer.convState || s);
       setV3State(s => answer.v3State || s);
@@ -148,6 +149,7 @@ export default function Concierge() {
             );
           }
           const a = item.answer;
+          const { regular, alternatives } = splitAiCards(a);
           return (
             <View style={{ marginVertical: space.md }}>
               <View style={styles.pad}>
@@ -156,22 +158,33 @@ export default function Concierge() {
                     추천이 바뀌었어요{a.recommendationChanged ? ` · ${a.recommendationChanged}` : ''}
                   </AppText>
                 ) : null}
-                {formatAiText(a.text).map((b, i) => (
+                {formatAiText(a.text || (a.modelMissing ? '요청하신 모델을 찾지 못했어요.' : '')).map((b, i) => (
                   <AppText key={i} style={[t.body, b.kind === 'item' && { paddingLeft: 14 }]}>
                     {b.kind === 'item' ? '•  ' : ''}
                     {b.spans.map((s, j) => <AppText key={j} style={s.bold ? { fontWeight: '700' } : undefined}>{s.text}</AppText>)}
                   </AppText>
                 ))}
               </View>
-              {a.items.length ? (
+              {regular.length || alternatives.length ? (
                 <View style={{ marginTop: space.sm }}>
                   <AffiliateNote />
-                  {a.items.map((p, i) => (
+                  {regular.map((p, i) => (
                     <View key={`${p.productId}|${p.mall}|${p.vendorItemId}`}>
                       {i > 0 ? <Separator /> : null}
                       <ProductRow product={p} />
                     </View>
                   ))}
+                  {alternatives.length ? (
+                    <View style={{ marginTop: space.sm, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line }}>
+                      <AppText accessibilityRole="header" style={[styles.pad, t.footnote, { color: theme.caution, fontWeight: '600' }]}>대체 상품 · 요청하신 모델·옵션과 일치하지 않아요</AppText>
+                      {alternatives.map((p, i) => (
+                        <View key={`alt|${p.productId}|${p.mall}|${p.vendorItemId}`}>
+                          {i > 0 ? <Separator /> : null}
+                          <ProductRow product={p.identityNote ? p : { ...p, identityNote: '대체 상품' }} />
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
               {a.guest ? (

@@ -21,7 +21,7 @@ function toLegacyBody(body) {
   for (const m of Array.isArray(body.input) ? body.input : []) {
     messages.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') });
   }
-  return { model: body.model, max_tokens: body.max_output_tokens, messages };
+  return { model: body.model, max_tokens: body.max_output_tokens, messages, ...(body.text?.format?.name ? { schemaName: body.text.format.name } : {}) };
 }
 
 function toOpenAIResponse(res) {

@@ -1,0 +1,93 @@
+{
+  "question": "에어팟 5세대 일반형 최저가 찾아줘",
+  "fixtureOnly": true,
+  "responses": {
+    "exact": {
+      "text": "**찾은 것 중에는 「Apple AirPods 5 일반형 블루투스 이어폰」 399,000원이 가장 싸요.**\n아직 모은 가격이 없어요.",
+      "items": [
+        {
+          "title": "Apple AirPods 5 일반형 블루투스 이어폰",
+          "lprice": 399000,
+          "link": "https://link.coupang.com/re/AFFSDP?lptag=AF8789251&pageKey=9100000009&itemId=9100000009&vendorItemId=9100100009",
+          "image": "",
+          "mall": "쿠팡",
+          "isCoupang": true,
+          "productId": "9100000009",
+          "vendorItemId": "9100100009"
+        }
+      ],
+      "followups": [],
+      "engine": "lite",
+      "lite": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "topProductId": "9100000009"
+    },
+    "alternatives": {
+      "text": "**「에어팟 5세대 일반형」 상품은 찾지 못했어요.**\n\n**아래 카드는 요청 모델·옵션과 정확히 일치하는 상품이 아닙니다. 대체 상품입니다.**\n대신 이런 상품이 있어요.\n· Apple 에어팟 4세대 일반형 — 199,000원 · 다른 모델이에요\n· 에어팟 프로 2세대 — 209,000원 · 다른 모델이에요",
+      "items": [
+        {
+          "title": "Apple 에어팟 4세대 일반형",
+          "lprice": 199000,
+          "link": "https://link.coupang.com/re/AFFSDP?lptag=AF8789251&pageKey=9100000001&itemId=9100000001&vendorItemId=9100100001",
+          "image": "",
+          "mall": "쿠팡",
+          "isCoupang": true,
+          "productId": "9100000001",
+          "vendorItemId": "9100100001",
+          "alternative": true
+        },
+        {
+          "title": "에어팟 프로 2세대",
+          "lprice": 209000,
+          "link": "https://link.coupang.com/re/AFFSDP?lptag=AF8789251&pageKey=9100000002&itemId=9100000002&vendorItemId=9100100002",
+          "image": "",
+          "mall": "쿠팡",
+          "isCoupang": true,
+          "productId": "9100000002",
+          "vendorItemId": "9100100002",
+          "alternative": true
+        }
+      ],
+      "followups": [],
+      "engine": "lite",
+      "lite": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "ok",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none"
+      },
+      "modelStatus": "missing",
+      "itemRole": "alternatives"
+    },
+    "empty": {
+      "text": "조건에 맞는 상품을 찾지 못했어요.",
+      "items": [],
+      "followups": [],
+      "engine": "lite",
+      "lite": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "ok",
+        "gate": [],
+        "retried": true,
+        "outsideBudget": false
+      },
+      "modelStatus": "missing"
+    }
+  }
+}

@@ -2092,6 +2092,9 @@ footer p{font-size:.75rem;color:var(--faint)}
  * 가깝게 키우고 가격을 키운다. (AI 는 상품을 찾아주는 도구다)
  */
 .mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.mini-alternatives{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.mini-alternative-title{font-size:.75rem;font-weight:600;line-height:1.45;color:var(--brand);word-break:keep-all}
+.mini-alternatives .mini-grid{margin-top:8px}
 .mini{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
   transition:border-color .15s;cursor:pointer}
 .mini:hover{border-color:var(--line-2)}

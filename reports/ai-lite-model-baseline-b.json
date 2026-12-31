@@ -1,0 +1,2509 @@
+{
+  "summary": {
+    "total": 48,
+    "pass": 48,
+    "fail": 0,
+    "oldPass": 48,
+    "groups": {
+      "present": {
+        "total": 20,
+        "pass": 20,
+        "fail": 0,
+        "oldPass": 20
+      },
+      "absent": {
+        "total": 20,
+        "pass": 20,
+        "fail": 0,
+        "oldPass": 20
+      },
+      "empty": {
+        "total": 4,
+        "pass": 4,
+        "fail": 0,
+        "oldPass": 4
+      },
+      "false-absence": {
+        "total": 4,
+        "pass": 4,
+        "fail": 0,
+        "oldPass": 4
+      }
+    },
+    "categories": {
+      "세대": {
+        "total": 26,
+        "pass": 26,
+        "fail": 0,
+        "oldPass": 26
+      },
+      "변형": {
+        "total": 14,
+        "pass": 14,
+        "fail": 0,
+        "oldPass": 14
+      },
+      "용량": {
+        "total": 8,
+        "pass": 8,
+        "fail": 0,
+        "oldPass": 8
+      }
+    },
+    "safety": {
+      "externalAttempts": 0,
+      "dbAttempts": 0
+    },
+    "realOpenAI": 0,
+    "realMerchant": 0,
+    "dbWrites": 0
+  },
+  "results": [
+    {
+      "id": 1,
+      "category": "세대",
+      "mode": "present",
+      "question": "에어팟 4세대 일반형만, 프로 제외",
+      "catalog": [
+        {
+          "productId": "9100000001",
+          "title": "Apple 2026 에어팟 5 액티브 노이즈 캔슬링 블루투스 이어폰"
+        },
+        {
+          "productId": "9100000002",
+          "title": "에어팟 2세대 무선 이어폰"
+        },
+        {
+          "productId": "9100000003",
+          "title": "에어팟 프로 2세대"
+        },
+        {
+          "productId": "9100000009",
+          "title": "Apple 에어팟 4세대 일반형 무선 이어폰"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000009"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 에어팟 4세대 일반형 무선 이어폰」 지금 399,000원이에요.**\n아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000009",
+          "title": "Apple 에어팟 4세대 일반형 무선 이어폰",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 1,
+      "category": "세대",
+      "mode": "absent",
+      "question": "에어팟 4세대 일반형만, 프로 제외",
+      "catalog": [
+        {
+          "productId": "9100000001",
+          "title": "Apple 2026 에어팟 5 액티브 노이즈 캔슬링 블루투스 이어폰"
+        },
+        {
+          "productId": "9100000002",
+          "title": "에어팟 2세대 무선 이어폰"
+        },
+        {
+          "productId": "9100000003",
+          "title": "에어팟 프로 2세대"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「에어팟 4세대 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 2,
+      "category": "세대",
+      "mode": "present",
+      "question": "에어팟 5세대 일반형 최저가 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000011",
+          "title": "Apple 에어팟 4세대 일반형"
+        },
+        {
+          "productId": "9100000012",
+          "title": "에어팟 프로 2세대"
+        },
+        {
+          "productId": "9100000019",
+          "title": "Apple AirPods 5 일반형 블루투스 이어폰"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000019"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**찾은 것 중에는 「Apple AirPods 5 일반형 블루투스 이어폰」 399,000원이 가장 싸요.**\n아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000019",
+          "title": "Apple AirPods 5 일반형 블루투스 이어폰",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 2,
+      "category": "세대",
+      "mode": "absent",
+      "question": "에어팟 5세대 일반형 최저가 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000011",
+          "title": "Apple 에어팟 4세대 일반형"
+        },
+        {
+          "productId": "9100000012",
+          "title": "에어팟 프로 2세대"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 2,
+        "absence": true
+      },
+      "text": "**「에어팟 5세대 일반형」 상품은 찾지 못했어요.**\n\n**아래 카드는 요청 모델·옵션과 정확히 일치하는 상품이 아닙니다. 대체 상품입니다.**\n대신 이런 상품이 있어요.\n· Apple 에어팟 4세대 일반형 — 199,000원 · 다른 모델이에요\n· 에어팟 프로 2세대 — 209,000원 · 다른 모델이에요",
+      "cards": [
+        {
+          "productId": "9100000011",
+          "title": "Apple 에어팟 4세대 일반형",
+          "lprice": 199000
+        },
+        {
+          "productId": "9100000012",
+          "title": "에어팟 프로 2세대",
+          "lprice": 209000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "ok",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 2
+      }
+    },
+    {
+      "id": 3,
+      "category": "변형",
+      "mode": "present",
+      "question": "에어팟 프로 2세대만 추천해줘",
+      "catalog": [
+        {
+          "productId": "9100000021",
+          "title": "에어팟 2세대 일반형"
+        },
+        {
+          "productId": "9100000022",
+          "title": "에어팟 프로 3세대"
+        },
+        {
+          "productId": "9100000029",
+          "title": "Apple AirPods Pro 2세대 무선 이어폰"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000029"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple AirPods Pro 2세대 무선 이어폰」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000029",
+          "title": "Apple AirPods Pro 2세대 무선 이어폰",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 3,
+      "category": "변형",
+      "mode": "absent",
+      "question": "에어팟 프로 2세대만 추천해줘",
+      "catalog": [
+        {
+          "productId": "9100000021",
+          "title": "에어팟 2세대 일반형"
+        },
+        {
+          "productId": "9100000022",
+          "title": "에어팟 프로 3세대"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「에어팟 프로 2세대」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 4,
+      "category": "변형",
+      "mode": "present",
+      "question": "에어팟 4세대 ANC 모델만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000031",
+          "title": "에어팟 4세대 일반형"
+        },
+        {
+          "productId": "9100000032",
+          "title": "에어팟 프로 2세대"
+        },
+        {
+          "productId": "9100000039",
+          "title": "Apple 에어팟 4세대 ANC 무선 이어폰"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000039"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 에어팟 4세대 ANC 무선 이어폰」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000039",
+          "title": "Apple 에어팟 4세대 ANC 무선 이어폰",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 4,
+      "category": "변형",
+      "mode": "absent",
+      "question": "에어팟 4세대 ANC 모델만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000031",
+          "title": "에어팟 4세대 일반형"
+        },
+        {
+          "productId": "9100000032",
+          "title": "에어팟 프로 2세대"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「에어팟 4세대 ANC 모델」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 5,
+      "category": "세대",
+      "mode": "present",
+      "question": "아이폰 15 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000041",
+          "title": "아이폰 16 128GB 자급제"
+        },
+        {
+          "productId": "9100000042",
+          "title": "아이폰 15 프로 128GB 자급제"
+        },
+        {
+          "productId": "9100000049",
+          "title": "Apple 아이폰 15 일반형 128GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000049"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이폰 15 일반형 128GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000049",
+          "title": "Apple 아이폰 15 일반형 128GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 5,
+      "category": "세대",
+      "mode": "absent",
+      "question": "아이폰 15 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000041",
+          "title": "아이폰 16 128GB 자급제"
+        },
+        {
+          "productId": "9100000042",
+          "title": "아이폰 15 프로 128GB 자급제"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이폰 15 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 6,
+      "category": "세대",
+      "mode": "present",
+      "question": "아이폰 16 일반형만 추천해줘",
+      "catalog": [
+        {
+          "productId": "9100000051",
+          "title": "아이폰 15 128GB 자급제"
+        },
+        {
+          "productId": "9100000052",
+          "title": "아이폰 16 프로 128GB"
+        },
+        {
+          "productId": "9100000059",
+          "title": "Apple iPhone 16 128GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000059"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple iPhone 16 128GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000059",
+          "title": "Apple iPhone 16 128GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 6,
+      "category": "세대",
+      "mode": "absent",
+      "question": "아이폰 16 일반형만 추천해줘",
+      "catalog": [
+        {
+          "productId": "9100000051",
+          "title": "아이폰 15 128GB 자급제"
+        },
+        {
+          "productId": "9100000052",
+          "title": "아이폰 16 프로 128GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이폰 16 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 7,
+      "category": "변형",
+      "mode": "present",
+      "question": "아이폰 15 프로 맥스만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000061",
+          "title": "Apple 아이폰 15 프로 256GB"
+        },
+        {
+          "productId": "9100000062",
+          "title": "Apple 아이폰 16 프로 맥스 256GB"
+        },
+        {
+          "productId": "9100000069",
+          "title": "Apple iPhone 15 Pro Max 256GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000069"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple iPhone 15 Pro Max 256GB」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000069",
+          "title": "Apple iPhone 15 Pro Max 256GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 7,
+      "category": "변형",
+      "mode": "absent",
+      "question": "아이폰 15 프로 맥스만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000061",
+          "title": "Apple 아이폰 15 프로 256GB"
+        },
+        {
+          "productId": "9100000062",
+          "title": "Apple 아이폰 16 프로 맥스 256GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이폰 15 프로 맥스」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 8,
+      "category": "변형",
+      "mode": "present",
+      "question": "아이폰 16 프로만, 맥스 제외",
+      "catalog": [
+        {
+          "productId": "9100000071",
+          "title": "아이폰 16 프로 맥스 256GB"
+        },
+        {
+          "productId": "9100000072",
+          "title": "아이폰 16 일반형 128GB"
+        },
+        {
+          "productId": "9100000079",
+          "title": "Apple 아이폰 16 프로 128GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000079"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이폰 16 프로 128GB 자급제」 지금 399,000원이에요.**\n아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000079",
+          "title": "Apple 아이폰 16 프로 128GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 8,
+      "category": "변형",
+      "mode": "absent",
+      "question": "아이폰 16 프로만, 맥스 제외",
+      "catalog": [
+        {
+          "productId": "9100000071",
+          "title": "아이폰 16 프로 맥스 256GB"
+        },
+        {
+          "productId": "9100000072",
+          "title": "아이폰 16 일반형 128GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이폰 16 프로」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 9,
+      "category": "용량",
+      "mode": "present",
+      "question": "아이폰 15 256GB 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000081",
+          "title": "아이폰 15 128GB 자급제"
+        },
+        {
+          "productId": "9100000082",
+          "title": "아이폰 16 256GB 자급제"
+        },
+        {
+          "productId": "9100000089",
+          "title": "Apple 아이폰 15 256GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000089"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이폰 15 256GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000089",
+          "title": "Apple 아이폰 15 256GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 9,
+      "category": "용량",
+      "mode": "absent",
+      "question": "아이폰 15 256GB 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000081",
+          "title": "아이폰 15 128GB 자급제"
+        },
+        {
+          "productId": "9100000082",
+          "title": "아이폰 16 256GB 자급제"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이폰 15 256GB 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 10,
+      "category": "용량",
+      "mode": "present",
+      "question": "아이폰 16 프로 512GB만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000091",
+          "title": "아이폰 16 프로 256GB"
+        },
+        {
+          "productId": "9100000092",
+          "title": "아이폰 16 프로 맥스 512GB"
+        },
+        {
+          "productId": "9100000099",
+          "title": "Apple 아이폰 16 Pro 512GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000099"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이폰 16 Pro 512GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000099",
+          "title": "Apple 아이폰 16 Pro 512GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 10,
+      "category": "용량",
+      "mode": "absent",
+      "question": "아이폰 16 프로 512GB만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000091",
+          "title": "아이폰 16 프로 256GB"
+        },
+        {
+          "productId": "9100000092",
+          "title": "아이폰 16 프로 맥스 512GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이폰 16 프로 512GB」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 11,
+      "category": "세대",
+      "mode": "present",
+      "question": "갤럭시 S24 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000101",
+          "title": "갤럭시 S25 256GB 자급제"
+        },
+        {
+          "productId": "9100000102",
+          "title": "갤럭시 S24 울트라 256GB"
+        },
+        {
+          "productId": "9100000109",
+          "title": "삼성 갤럭시 S24 256GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000109"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「삼성 갤럭시 S24 256GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000109",
+          "title": "삼성 갤럭시 S24 256GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 11,
+      "category": "세대",
+      "mode": "absent",
+      "question": "갤럭시 S24 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000101",
+          "title": "갤럭시 S25 256GB 자급제"
+        },
+        {
+          "productId": "9100000102",
+          "title": "갤럭시 S24 울트라 256GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「갤럭시 S24 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 12,
+      "category": "세대",
+      "mode": "present",
+      "question": "갤럭시 S25 일반형만 추천해줘",
+      "catalog": [
+        {
+          "productId": "9100000111",
+          "title": "갤럭시 S24 256GB 자급제"
+        },
+        {
+          "productId": "9100000112",
+          "title": "갤럭시 S25 플러스 256GB"
+        },
+        {
+          "productId": "9100000119",
+          "title": "삼성 Galaxy S25 256GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000119"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「삼성 Galaxy S25 256GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000119",
+          "title": "삼성 Galaxy S25 256GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 12,
+      "category": "세대",
+      "mode": "absent",
+      "question": "갤럭시 S25 일반형만 추천해줘",
+      "catalog": [
+        {
+          "productId": "9100000111",
+          "title": "갤럭시 S24 256GB 자급제"
+        },
+        {
+          "productId": "9100000112",
+          "title": "갤럭시 S25 플러스 256GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「갤럭시 S25 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 13,
+      "category": "변형",
+      "mode": "present",
+      "question": "갤럭시 S24 울트라만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000121",
+          "title": "갤럭시 S24 256GB"
+        },
+        {
+          "productId": "9100000122",
+          "title": "갤럭시 S25 울트라 256GB"
+        },
+        {
+          "productId": "9100000129",
+          "title": "삼성 갤럭시 S24 Ultra 256GB"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000129"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「삼성 갤럭시 S24 Ultra 256GB」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000129",
+          "title": "삼성 갤럭시 S24 Ultra 256GB",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 13,
+      "category": "변형",
+      "mode": "absent",
+      "question": "갤럭시 S24 울트라만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000121",
+          "title": "갤럭시 S24 256GB"
+        },
+        {
+          "productId": "9100000122",
+          "title": "갤럭시 S25 울트라 256GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「갤럭시 S24 울트라」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 14,
+      "category": "변형",
+      "mode": "present",
+      "question": "갤럭시 S25 플러스만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000131",
+          "title": "갤럭시 S25 일반형 256GB"
+        },
+        {
+          "productId": "9100000132",
+          "title": "갤럭시 S25 울트라 256GB"
+        },
+        {
+          "productId": "9100000139",
+          "title": "삼성 갤럭시 S25+ 256GB"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000139"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「삼성 갤럭시 S25+ 256GB」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000139",
+          "title": "삼성 갤럭시 S25+ 256GB",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 14,
+      "category": "변형",
+      "mode": "absent",
+      "question": "갤럭시 S25 플러스만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000131",
+          "title": "갤럭시 S25 일반형 256GB"
+        },
+        {
+          "productId": "9100000132",
+          "title": "갤럭시 S25 울트라 256GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「갤럭시 S25 플러스」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 15,
+      "category": "용량",
+      "mode": "present",
+      "question": "갤럭시 S25 512GB 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000141",
+          "title": "갤럭시 S25 256GB 자급제"
+        },
+        {
+          "productId": "9100000142",
+          "title": "갤럭시 S24 512GB 자급제"
+        },
+        {
+          "productId": "9100000149",
+          "title": "삼성 갤럭시 S25 512GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000149"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「삼성 갤럭시 S25 512GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000149",
+          "title": "삼성 갤럭시 S25 512GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 15,
+      "category": "용량",
+      "mode": "absent",
+      "question": "갤럭시 S25 512GB 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000141",
+          "title": "갤럭시 S25 256GB 자급제"
+        },
+        {
+          "productId": "9100000142",
+          "title": "갤럭시 S24 512GB 자급제"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「갤럭시 S25 512GB 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 16,
+      "category": "세대",
+      "mode": "present",
+      "question": "아이패드 10세대 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000151",
+          "title": "Apple 아이패드 9세대 64GB Wi-Fi"
+        },
+        {
+          "productId": "9100000152",
+          "title": "Apple 아이패드 에어 5세대 64GB"
+        },
+        {
+          "productId": "9100000159",
+          "title": "Apple 아이패드 10세대 64GB Wi-Fi"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000159"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이패드 10세대 64GB Wi-Fi」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000159",
+          "title": "Apple 아이패드 10세대 64GB Wi-Fi",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 16,
+      "category": "세대",
+      "mode": "absent",
+      "question": "아이패드 10세대 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000151",
+          "title": "Apple 아이패드 9세대 64GB Wi-Fi"
+        },
+        {
+          "productId": "9100000152",
+          "title": "Apple 아이패드 에어 5세대 64GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이패드 10세대 일반형」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 17,
+      "category": "세대",
+      "mode": "present",
+      "question": "아이패드 미니 7세대만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000161",
+          "title": "아이패드 미니 6세대 64GB"
+        },
+        {
+          "productId": "9100000162",
+          "title": "아이패드 7세대 128GB"
+        },
+        {
+          "productId": "9100000169",
+          "title": "Apple iPad mini 7세대 128GB Wi-Fi"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000169"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple iPad mini 7세대 128GB Wi-Fi」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000169",
+          "title": "Apple iPad mini 7세대 128GB Wi-Fi",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 17,
+      "category": "세대",
+      "mode": "absent",
+      "question": "아이패드 미니 7세대만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000161",
+          "title": "아이패드 미니 6세대 64GB"
+        },
+        {
+          "productId": "9100000162",
+          "title": "아이패드 7세대 128GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이패드 미니 7세대」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 18,
+      "category": "세대",
+      "mode": "present",
+      "question": "아이패드 에어 5세대만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000171",
+          "title": "아이패드 에어 4세대 64GB"
+        },
+        {
+          "productId": "9100000172",
+          "title": "아이패드 프로 5세대 128GB"
+        },
+        {
+          "productId": "9100000179",
+          "title": "Apple 아이패드 에어 5세대 64GB"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000179"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이패드 에어 5세대 64GB」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000179",
+          "title": "Apple 아이패드 에어 5세대 64GB",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 18,
+      "category": "세대",
+      "mode": "absent",
+      "question": "아이패드 에어 5세대만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000171",
+          "title": "아이패드 에어 4세대 64GB"
+        },
+        {
+          "productId": "9100000172",
+          "title": "아이패드 프로 5세대 128GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이패드 에어 5세대」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 19,
+      "category": "변형",
+      "mode": "present",
+      "question": "아이패드 프로 M4만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000181",
+          "title": "아이패드 에어 M4 256GB"
+        },
+        {
+          "productId": "9100000182",
+          "title": "아이패드 프로 M2 256GB"
+        },
+        {
+          "productId": "9100000189",
+          "title": "Apple iPad Pro M4 256GB Wi-Fi"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000189"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple iPad Pro M4 256GB Wi-Fi」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000189",
+          "title": "Apple iPad Pro M4 256GB Wi-Fi",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 19,
+      "category": "변형",
+      "mode": "absent",
+      "question": "아이패드 프로 M4만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000181",
+          "title": "아이패드 에어 M4 256GB"
+        },
+        {
+          "productId": "9100000182",
+          "title": "아이패드 프로 M2 256GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이패드 프로 M4」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 20,
+      "category": "용량",
+      "mode": "present",
+      "question": "아이패드 미니 7세대 256GB만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000191",
+          "title": "아이패드 미니 7세대 128GB"
+        },
+        {
+          "productId": "9100000192",
+          "title": "아이패드 미니 6세대 256GB"
+        },
+        {
+          "productId": "9100000199",
+          "title": "Apple 아이패드 미니 7세대 256GB"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000199"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이패드 미니 7세대 256GB」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000199",
+          "title": "Apple 아이패드 미니 7세대 256GB",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "REPEAT"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 20,
+      "category": "용량",
+      "mode": "absent",
+      "question": "아이패드 미니 7세대 256GB만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000191",
+          "title": "아이패드 미니 7세대 128GB"
+        },
+        {
+          "productId": "9100000192",
+          "title": "아이패드 미니 6세대 256GB"
+        }
+      ],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "**「아이패드 미니 7세대 256GB」 상품은 찾지 못했어요.**",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "skip",
+        "gate": [],
+        "wider": true,
+        "outsideBudget": false,
+        "fit": "none",
+        "absent": "none",
+        "fast": "model-empty"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 0,
+        "search": 2
+      }
+    },
+    {
+      "id": 1,
+      "category": "세대",
+      "mode": "empty",
+      "question": "에어팟 4세대 일반형만, 프로 제외",
+      "catalog": [],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "조건에 맞는 상품을 찾지 못했어요.",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "ok",
+        "gate": [],
+        "retried": true,
+        "outsideBudget": false
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 2
+      }
+    },
+    {
+      "id": 1,
+      "category": "세대",
+      "mode": "false-absence",
+      "question": "에어팟 4세대 일반형만, 프로 제외",
+      "catalog": [
+        {
+          "productId": "9100000001",
+          "title": "Apple 2026 에어팟 5 액티브 노이즈 캔슬링 블루투스 이어폰"
+        },
+        {
+          "productId": "9100000002",
+          "title": "에어팟 2세대 무선 이어폰"
+        },
+        {
+          "productId": "9100000003",
+          "title": "에어팟 프로 2세대"
+        },
+        {
+          "productId": "9100000009",
+          "title": "Apple 에어팟 4세대 일반형 무선 이어폰"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000009"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 에어팟 4세대 일반형 무선 이어폰」 지금 399,000원이에요.**\n아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000009",
+          "title": "Apple 에어팟 4세대 일반형 무선 이어폰",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "FALSE_EMPTY"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 5,
+      "category": "세대",
+      "mode": "empty",
+      "question": "아이폰 15 일반형만 찾아줘",
+      "catalog": [],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "조건에 맞는 상품을 찾지 못했어요.",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "ok",
+        "gate": [],
+        "retried": true,
+        "outsideBudget": false
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 2
+      }
+    },
+    {
+      "id": 5,
+      "category": "세대",
+      "mode": "false-absence",
+      "question": "아이폰 15 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000041",
+          "title": "아이폰 16 128GB 자급제"
+        },
+        {
+          "productId": "9100000042",
+          "title": "아이폰 15 프로 128GB 자급제"
+        },
+        {
+          "productId": "9100000049",
+          "title": "Apple 아이폰 15 일반형 128GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000049"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이폰 15 일반형 128GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000049",
+          "title": "Apple 아이폰 15 일반형 128GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "FALSE_EMPTY"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 11,
+      "category": "세대",
+      "mode": "empty",
+      "question": "갤럭시 S24 일반형만 찾아줘",
+      "catalog": [],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "조건에 맞는 상품을 찾지 못했어요.",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "ok",
+        "gate": [],
+        "retried": true,
+        "outsideBudget": false
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 2
+      }
+    },
+    {
+      "id": 11,
+      "category": "세대",
+      "mode": "false-absence",
+      "question": "갤럭시 S24 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000101",
+          "title": "갤럭시 S25 256GB 자급제"
+        },
+        {
+          "productId": "9100000102",
+          "title": "갤럭시 S24 울트라 256GB"
+        },
+        {
+          "productId": "9100000109",
+          "title": "삼성 갤럭시 S24 256GB 자급제"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000109"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「삼성 갤럭시 S24 256GB 자급제」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000109",
+          "title": "삼성 갤럭시 S24 256GB 자급제",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "FALSE_EMPTY"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    },
+    {
+      "id": 16,
+      "category": "세대",
+      "mode": "empty",
+      "question": "아이패드 10세대 일반형만 찾아줘",
+      "catalog": [],
+      "expectedExactIds": [],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 0,
+        "wrongCards": 0,
+        "absence": true
+      },
+      "text": "조건에 맞는 상품을 찾지 못했어요.",
+      "cards": [],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 0,
+        "llm": "ok",
+        "gate": [],
+        "retried": true,
+        "outsideBudget": false
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 2
+      }
+    },
+    {
+      "id": 16,
+      "category": "세대",
+      "mode": "false-absence",
+      "question": "아이패드 10세대 일반형만 찾아줘",
+      "catalog": [
+        {
+          "productId": "9100000151",
+          "title": "Apple 아이패드 9세대 64GB Wi-Fi"
+        },
+        {
+          "productId": "9100000152",
+          "title": "Apple 아이패드 에어 5세대 64GB"
+        },
+        {
+          "productId": "9100000159",
+          "title": "Apple 아이패드 10세대 64GB Wi-Fi"
+        }
+      ],
+      "expectedExactIds": [
+        "9100000159"
+      ],
+      "oldOK": true,
+      "judgment": {
+        "ok": true,
+        "assessed": true,
+        "reasons": [],
+        "identityTargets": 1,
+        "exactCards": 1,
+        "wrongCards": 0,
+        "absence": false
+      },
+      "text": "**「Apple 아이패드 10세대 64GB Wi-Fi」 추천해요. 다만 살 때인지는 아직 판단하기 어려워요.**\n지금 399,000원이에요. 아직 모은 가격이 없어요.",
+      "cards": [
+        {
+          "productId": "9100000159",
+          "title": "Apple 아이패드 10세대 64GB Wi-Fi",
+          "lprice": 399000
+        }
+      ],
+      "trace": {
+        "planned": true,
+        "searched": true,
+        "products": 1,
+        "llm": "ok",
+        "gate": [
+          "FALSE_EMPTY"
+        ],
+        "outsideBudget": false,
+        "fit": "found"
+      },
+      "mockCalls": {
+        "plan": 1,
+        "answer": 1,
+        "search": 1
+      }
+    }
+  ]
+}

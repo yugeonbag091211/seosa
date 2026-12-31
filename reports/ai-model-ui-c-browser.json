@@ -1,0 +1,82 @@
+{
+  "pass": 6,
+  "fail": 0,
+  "fixtureOnly": true,
+  "localApiPosts": 8,
+  "externalRequestsAllowed": 0,
+  "externalRequestsDenied": 0,
+  "servedLocalRequests": 92,
+  "cases": [
+    {
+      "mode": "exact",
+      "text": "서사\n찾은 것 중에는 「Apple AirPods 5 일반형 블루투스 이어폰」 399,000원이 가장 싸요.\n아직 모은 가격이 없어요.\n\n제휴 안내\n이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.\n\nCOUPANG\n🎧\nApple AirPods 5 일반형 블루투스 이어폰\n399,000원",
+      "regular": 1,
+      "alternatives": 0,
+      "sections": 0,
+      "altTop": 0,
+      "top": 0,
+      "contextCount": 1,
+      "prevTop": "9100000009",
+      "prevRef": "",
+      "altLabel": "",
+      "alert": false,
+      "screenshot": "01-exact.png"
+    },
+    {
+      "mode": "alternatives",
+      "text": "서사\n「에어팟 5세대 일반형」 상품은 찾지 못했어요.\n\n아래 카드는 요청 모델·옵션과 정확히 일치하는 상품이 아닙니다. 대체 상품입니다.\n대신 이런 상품이 있어요.\n· Apple 에어팟 4세대 일반형 — 199,000원 · 다른 모델이에요\n· 에어팟 프로 2세대 — 209,000원 · 다른 모델이에요\n\n제휴 안내\n이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.\n\n대체 상품 · 요청하신 모델·옵션과 일치하지 않아요\nCOUPANG\n✦\nApple 에어팟 4세대 일반형\n199,000원\n대체 상품\nCOUPANG\n✦\n에어팟 프로 2세대\n209,000원\n대체 상품",
+      "regular": 0,
+      "alternatives": 2,
+      "sections": 1,
+      "altTop": 0,
+      "top": 0,
+      "contextCount": 0,
+      "prevTop": "",
+      "prevRef": "",
+      "altLabel": "대체 상품 · 요청하신 모델·옵션과 일치하지 않아요",
+      "alert": false,
+      "screenshot": "02-alternatives.png"
+    },
+    {
+      "mode": "empty",
+      "text": "서사\n조건에 맞는 상품을 찾지 못했어요.",
+      "regular": 0,
+      "alternatives": 0,
+      "sections": 0,
+      "altTop": 0,
+      "top": 0,
+      "contextCount": 0,
+      "prevTop": "",
+      "prevRef": "",
+      "altLabel": "",
+      "alert": false,
+      "screenshot": "03-empty.png"
+    }
+  ],
+  "mixed": {
+    "text": "서사\n조건을 확인해 주세요.\n\n제휴 안내\n이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.\n\nCOUPANG\n🎧\nApple AirPods 5 일반형 블루투스 이어폰\n399,000원\n대체 상품 · 요청하신 모델·옵션과 일치하지 않아요\nCOUPANG\n✦\nApple 에어팟 4세대 일반형\n199,000원\n대체 상품",
+    "regular": 1,
+    "alternatives": 1,
+    "sections": 1,
+    "altTop": 0,
+    "top": 0,
+    "contextCount": 1,
+    "prevTop": "",
+    "prevRef": "",
+    "altLabel": "대체 상품 · 요청하신 모델·옵션과 일치하지 않아요",
+    "alert": false
+  },
+  "mobileWeb": {
+    "text": "서사\n「에어팟 5세대 일반형」 상품은 찾지 못했어요.\n\n아래 카드는 요청 모델·옵션과 정확히 일치하는 상품이 아닙니다. 대체 상품입니다.\n대신 이런 상품이 있어요.\n· Apple 에어팟 4세대 일반형 — 199,000원 · 다른 모델이에요\n· 에어팟 프로 2세대 — 209,000원 · 다른 모델이에요\n\n제휴 안내\n이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 SEOSA가 일정 수수료를 제공받습니다.\n\n대체 상품 · 요청하신 모델·옵션과 일치하지 않아요\nCOUPANG\n✦\nApple 에어팟 4세대 일반형\n199,000원\n대체 상품\nCOUPANG\n✦\n에어팟 프로 2세대\n209,000원\n대체 상품",
+    "regular": 0,
+    "alternatives": 2,
+    "sections": 1,
+    "altTop": 0,
+    "top": 0,
+    "contextCount": 0,
+    "prevTop": "",
+    "prevRef": "",
+    "altLabel": "대체 상품 · 요청하신 모델·옵션과 일치하지 않아요",
+    "alert": false
+  }
+}

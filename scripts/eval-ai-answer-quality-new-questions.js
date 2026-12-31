@@ -7,6 +7,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+// These fixtures exercise the legacy classifier and answer contract. Lite has its own structured suite.
+process.env.AI_LITE_ENABLED = '0';
 const H = require('./_ai-chat-harness');
 const CAT = require('./_ai-eval-catalog');
 

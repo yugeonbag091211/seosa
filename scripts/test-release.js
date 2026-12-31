@@ -374,7 +374,7 @@ async function runO7() {
  *  LLM — 실패 처리와 무제한 정책 (실제 호출 0회)
  * ================================================================== */
 async function runAI() {
-  suite('AI', 'LLM 실패 처리 — 제품 질문 quota 없음');
+  suite('AI', '기존 엔진 LLM 실패 처리 — 제품 질문 quota 없음');
 
   const EMAIL = 'ai@example.com';
   const token = auth.issueToken(EMAIL);
@@ -385,7 +385,7 @@ async function runAI() {
       method: 'POST',
       headers: { authorization: 'Bearer ' + token },
       query: {},
-      body: { question },
+      body: { question, engine: 'legacy' },
       socket: { remoteAddress: '10.9.' + Math.floor(Math.random() * 250) + '.' + Math.floor(Math.random() * 250) }
     };
   }
@@ -398,7 +398,8 @@ async function runAI() {
     resetDb(); resetExt();
     ext.aiMode = mode;
     const res = mkRes();
-    await aiHandler(aiReq(question || '안녕하세요'), res);
+    // «안녕하세요» 에는 이제 LLM 을 부르지 않고 바로 답한다 (_ai-about.js) — LLM 이 필요한 말로 묻는다.
+    await aiHandler(aiReq(question || '코덱 차이가 뭐야?'), res);
     return res;
   }
 
@@ -464,7 +465,7 @@ async function runAI() {
     resetDb(); resetExt();
     db.ai_usage.push({ email: EMAIL, usage_date: today, used: 999999 });
     const res = mkRes();
-    await aiHandler(aiReq('안녕'), res);
+    await aiHandler(aiReq('코덱 차이가 뭐야?'), res);
     check(res.code === 200, '과거 ai_usage 값과 무관하게 정상 응답', String(res.code));
     check(ext.aiCalls === 1, '정상 요청은 무료 LLM을 호출한다 ★', `${ext.aiCalls}회`);
     check(!res.payload.upgradeRequired, 'AI 횟수 때문에 PRO 업그레이드를 요구하지 않는다');
@@ -479,7 +480,7 @@ async function runAI() {
   {
     resetDb(); resetExt();
     const res = mkRes();
-    await aiHandler({ method: 'POST', headers: {}, query: {}, body: { question: '안녕' }, socket: { remoteAddress: '10.9.1.1' } }, res);
+    await aiHandler({ method: 'POST', headers: {}, query: {}, body: { question: '코덱 차이가 뭐야?', engine: 'legacy' }, socket: { remoteAddress: '10.9.1.1' } }, res);
     check(res.code === 200, '토큰 없음 → 200 게스트 응답', String(res.code));
     check(res.payload && res.payload.guest === true, '응답에 guest:true 가 실린다');
     check(ext.aiCalls >= 1, '게스트도 무료 LLM을 호출한다 ★', `${ext.aiCalls}회`);
@@ -520,6 +521,47 @@ async function runAI() {
  *
  *  각 항목이 답하는 질문은 하나다 — 못 하는 것과 틀리게 하는 것을 구분하는가.
  * ================================================================== */
+async function runLite() {
+  suite('LITE', '기본 Lite 엔진 — 실제 호출 없이 장애 시 안전·게스트·쿼터 확인');
+  const saved = process.env.AI_LITE_ENABLED;
+  process.env.AI_LITE_ENABLED = '1';
+  try {
+    const token = auth.issueToken('lite@example.com');
+    const request = async (mode, question, headers = {}, extra = {}) => {
+      resetDb(); resetExt(); ext.aiMode = mode;
+      const res = mkRes();
+      await aiHandler({ method: 'POST', headers, query: {}, body: { question, ...extra },
+        socket: { remoteAddress: '10.8.' + Math.floor(Math.random()*250) + '.' + Math.floor(Math.random()*250) } }, res);
+      return res;
+    };
+    for (const mode of ['402', '429', '500', 'timeout', 'malformed']) {
+      const res = await request(mode, '코덱 차이가 뭐야?', { authorization: 'Bearer ' + token });
+      const out = res.payload || {}, blob = JSON.stringify(out);
+      check(res.code === 200 && out.engine === 'lite' && out.degraded === true && !out.items.length &&
+        /지금은 답하기 어려워요.*잠시 뒤 다시 물어봐 주세요/.test(out.text || ''),
+        'Lite ' + mode + ' — 확인되지 않은 답·상품 대신 재시도 안내', JSON.stringify({ code: res.code, text: out.text, degraded: out.degraded }));
+      check(!/Insufficient credits|OpenRouter|Rate limit exceeded|Internal Server Error/.test(blob), '상위 공급자 오류가 노출되지 않는다 — ' + mode);
+      check(!db.ai_usage.length && !Object.hasOwn(out, 'usage'), '사용량을 차감하거나 공개하지 않는다 — ' + mode);
+    }
+    const guest = await request('ok', '코덱 차이가 뭐야?');
+    check(guest.code === 200 && guest.payload.engine === 'lite' && guest.payload.guest === true, '기본 Lite 비로그인 응답에 guest:true');
+    const greeting = await request('timeout', '안녕하세요');
+    check(greeting.code === 200 && greeting.payload.guest === true && greeting.payload.degraded !== true && ext.aiCalls === 0, '의도적으로 모델을 부르지 않는 인사는 장애가 아니다');
+    const AC = require('../api/_aicontext');
+    const ref = AC.createRecommendationRef({productId:'7001',vendorItemId:'V-BLACK',mallId:'쿠팡'});
+    const remembered = await request('timeout', '고마워', {}, {prevTopRef:ref});
+    check(!!ref && remembered.payload.topRecommendationRef === ref && !remembered.payload.items.length,
+      '새 상품 카드가 없는 답에서도 유효한 이전 상품 참조를 그대로 유지한다');
+    const forged = await request('timeout', '고마워', {}, {prevTopRef:ref + 'forged'});
+    check(!forged.payload.topRecommendationRef, '서명이 틀린 이전 상품 참조는 응답에 복사하지 않는다');
+    const invalid = await request('ok', '코덱 차이가 뭐야?', {authorization:'Bearer v1.bad.token'});
+    check(invalid.code === 401 && ext.aiCalls === 0, '잘못된 서명 토큰은 Lite에서도 모델 호출 전에 거부한다');
+  } finally {
+    if (saved === undefined) delete process.env.AI_LITE_ENABLED;
+    else process.env.AI_LITE_ENABLED = saved;
+  }
+}
+
 async function runMIG() {
   suite('MIG', '마이그레이션 미적용 구간 — 못 하더라도 틀리지는 않는다');
 
@@ -713,10 +755,11 @@ async function runSAFE() {
 (async () => {
   await runO7();
   await runAI();
+  await runLite();
   await runMIG();
   await runSAFE();
 
-  const order = ['O7', 'AI', 'MIG', 'SAFE'];
+  const order = ['O7', 'AI', 'LITE', 'MIG', 'SAFE'];
   let pass = 0, fail = 0;
   console.log('\n' + '='.repeat(66));
   console.log('출시 전 안정화 테스트 요약');

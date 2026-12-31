@@ -16,7 +16,9 @@
  */
 
 const C = require('./_ai-conditions');
-const { traitsOf } = require('./_ai-traits');
+const { modelMatch } = require('./_ai-model-match');
+const { otherGoods } = require('./_ai-goods');
+const { traitsOf, wearOf, isWear } = require('./_ai-traits');
 
 const nfkc = s => String(s == null ? '' : s).normalize('NFKC');
 const flat = s => nfkc(s).toLowerCase().replace(/\s+/g, '');
@@ -72,6 +74,9 @@ const EARBUD = /에어팟|airpods|버즈|buds|이어폰|이어버드|earbuds?/i;
 const ONE_EAR = /(?:left|right)\s*(?:ear|side|bud)|낱개|한\s*(?:쪽|짝)(?!\s*(?:만|씩|귀|사용|착용|모드))|(?:왼|오른)\s*쪽(?!\s*(?:개별|모두|동시|귀))|[좌우]\s*측|이어버드\s*단품|유닛\s*(?:단품|본체|낱개|한쪽)|(?:본체|한쪽|왼쪽|오른쪽)\s*유닛/i;
 const isPart = title => EARBUD.test(nfkc(title)) && ONE_EAR.test(nfkc(title));
 const asksPart = q => /한\s*(?:쪽|짝)|낱개|(?:왼|오른)\s*쪽|유닛|부품/.test(nfkc(q));
+/** 이어폰 한쪽을 찾는 말 («에어팟 프로3 한쪽만 살 수 있어?»). 한쪽만 끼워도 되는 이어폰을 찾는 말(«한쪽만 써도 되는» · «한쪽 귀에»)은 아니다. */
+const WANTS_EAR = /(?:한\s*(?:쪽|짝)|(?:왼|오른)\s*쪽)(?!\s*(?:만|씩|은|이|에|에만|으로|으로만)?\s*(?:귀|끼|껴|꽂|써|쓰|쓸|사용|착용|들리|들려|안\s*들|안\s*나|소리|모드|번갈))|낱개|(?<![가-힣])유닛/;
+const EAR_SIDE = /(?:한\s*(?:쪽|짝)|(?:왼|오른)\s*쪽|낱개|(?<![가-힣])유닛)(?:만|씩|으로|로)?|(?:본체\s*)?충전\s*케이스|본체\s*(?:충전기|케이스)?|단품|철가루\s*스티커\s*(?:포함|증정)?/g;
 
 /** 본품에 끼우거나 갈아 끼우는 물건. «호환» 과 함께 적혀 있을 때만 본다 («다이슨 V15 호환 물걸레 헤드»). */
 const SPARE = /헤드(?!\s*[폰셋]|라이트|레스)|필터|먼지\s*봉투|더스트백|브러[시쉬]|면도날|날망|칫솔모|소모품|부품|키트|스틱\s*캡|커버|케이스|스킨|필름|스트랩|(?<!(?:미|스마트|고무)\s?)밴드(?!\s*(?:형|기저귀))|거치대|리모컨|걸레|이어\s*(?:패드|쿠션|팁)|빨대|뚜껑|리필|충전기|케이블|어댑터|악세(?:서|사)리|액세서리|하우징|삼각대|셀카봉/;
@@ -92,7 +97,7 @@ const BESIDE = [
   [/노트북|태블릿|아이패드|갤럭시\s*탭|휴대폰|스마트폰|아이폰/, /(?:마우스|허브|(?:도킹|도크)\s*스테이션|도크|리더기|젠더|컨버터|동글|리시버|이어폰|이어셋|헤드셋|(?<!쿼드\s?|듀얼\s?|스테레오\s?|내장\s?)스피커|장갑|터치\s*펜|스타일러스(?:\s*펜)?|방수팩|삼각대|공책|플래시\s*드라이브|충전\s*패드|모니터|범퍼|메신저\s*백|\d+\s*매(?:입)?)$/],
   [/^(?:tv|모니터)$/m, /(?:리모컨|tv\s*독|스피커|사운드바|셋톱\s*박스|허브|안테나|거실장)$/i],
   [/카메라/, /(?:삼각대|모터|스트랩|메모리\s*카드|가방)$/],
-  [/냉장고|세탁기|건조기|정수기|청정기|청소기|에어컨|제습기|가습기|세척기|밥솥|커피\s*머신|프라이어|전자레인지|인덕션|비데/, /(?:호스|파이프|스쿱|세제|시트|망|먼지통|물통|정리함|받침대|선반|종이\s*호일|노즐|바퀴|손잡이|패킹|자석|청소기\s*배터리)$/]
+  [/냉장고|세탁기|건조기|정수기|청정기|청소기|에어컨|제습기|가습기|세척기|밥솥|커피\s*머신|프라이어|전자레인지|인덕션|비데/, /(?:호스|파이프|스쿱|세제|시트|망|먼지통|물통|정리함|정리대|(?:정리|수납)\s*용기|수납(?:함|통|박스)?|트레이|양념통|받침대|선반|종이\s*호일|노즐|바퀴|손잡이|패킹|자석|청소기\s*배터리)$/]
 ];
 /** 집에 놓는 큰 기기는 «호환» 이라고 적지 않는다 — 적혀 있으면 거기에 맞는 물건이다. 앱이나 스피커와 이어진다는 말은 뺀다. */
 const FITS_HOME = title => madeToFit(nfkc(title).replace(/(?:앱|어플|구글\s*(?:홈|어시스턴트)?|알렉사|시리|스마트\s*싱스|홈\s*킷|와이파이|wi-?fi|블루투스)[\s·,/]*호환\S*/gi, ' '));
@@ -130,7 +135,9 @@ function besideOf(title, kinds, name) {
   const m = BESIDE[row][1].exec(tailOf(front));
   return !!m && !C.kindsOf(m[0]).some(k => kinds.includes(k));
 }
-const isSpare = (title, name) => MADE_FOR.test(title) || (UPGRADE.test(title.replace(/[([]\s*\+[^)\]]*[)\]]/g, ' ')) && !UPGRADE.test(name || '')) || madeToFit(title) && (SPARE.test(title) || /호환\s*용?\s*(?:$|[,\])])/.test(nfkc(title).trim()));
+/** 옵션 자리에 적힌 부속 («코드제로 A9S, 배터리 단품» · «비스포크 제트, 먼지봉투 10매»). «배터리 2개» 는 본품에 딸려 오는 것일 수 있다. */
+const OPTION_SPARE = /^[^,+]*,\s*(?:(?!포함|증정)[^\s,]+\s+){0,2}(?:배터리|먼지\s*(?:봉투|주머니)|더스트\s*백|필터|리모컨|충전기|어댑터|아답터|(?:물\s*)?걸레|브러[시쉬]|칫솔모|면도날)\s*(?:단품|리필|(?:\d+\s*(?:매입?|장|p|개입)))(?=\s*(?:,|$))/i;
+const isSpare = (title, name) => MADE_FOR.test(title) || OPTION_SPARE.test(title) || (UPGRADE.test(title.replace(/[([]\s*\+[^)\]]*[)\]]/g, ' ')) && !UPGRADE.test(name || '')) || madeToFit(title) && (SPARE.test(title) || /호환\s*용?\s*(?:$|[,\])])/.test(nfkc(title).trim()));
 
 /* 액세서리를 찾는 질문 («아이폰 17 케이스» · «다이슨 필터») — 그때는 그것이 본품이고, 어느 기기 것인지를 본다. */
 /**
@@ -249,7 +256,7 @@ function onlyFor(noun, title) {
   const hits = flat(title).replace(/모니터암거치대/g, '모니터암').split(flat(noun)).slice(1);
   // «네스프레소 캡슐 커피 호환» 은 네스프레소에 맞는 캡슐 커피다 — 커피가 아닌 것이 아니다.
   const supply = /^(?:커피|캡슐|잉크|토너)$/.test(noun);
-  return hits.length > 0 && hits.every(rest => !(supply && /^호환/.test(rest)) && /^(?:프로|맥스|미니|에어|울트라|플러스|\d세대)*(?:용(?!량|기|품)|전용|호환|(?:사용|세탁)가능|(?:시트(?!러스)|자석(?!축|스위치|식|내장)|필터(?!교체|내장|알림|청소|수명|관리|프리)|세탁망|망(?:미니|소형|대형|세트|\d|$)|호스|세제|공책|메모리|장갑|방수팩|먼지통|파우치|케이스|커버|거치대|보관함|수납함|받침대|리모컨|브라[켓킷]|거실장|다이(?![가-힣]))(?!포함|증정|세트|일체|형(?![광상태])))/.test(rest));
+  return hits.length > 0 && hits.every(rest => !(supply && /^호환/.test(rest)) && /^(?:프로|맥스|미니|에어|울트라|플러스|\d세대)*(?:용(?!량|기|품)|전용|호환|(?:사용|세탁)가능|(?:시트(?!러스)|자석(?!축|스위치|식|내장)|필터(?!교체|내장|알림|청소|수명|관리|프리)|세탁망|망(?:미니|소형|대형|세트|\d|$)|호스|세제|세척(?:제|솔|액|티슈|포)|세정(?:제|액)|클리너(?!기)|공책|메모리|장갑|방수팩|먼지통|파우치|케이스|커버|거치대|보관함|수납함|받침대|리모컨|브라[켓킷]|거실장|다이(?![가-힣]))(?!포함|증정|세트|일체|형(?![광상태])))/.test(rest));
 }
 
 /** 사전에 없는 물건 — 줄이 다르면 다른 물건이다 («로션» 을 찾는데 크림). */
@@ -318,6 +325,12 @@ const asksSpare = q => spareKindsOf(C.compound(C.sameName(C.coreQuery(C.plain(q)
 /** 물어본 기능이 없다고 적은 글 («노이즈캔슬링 미지원 헤드셋» · «방수 불가»). */
 const feature = s => nfkc(s).toLowerCase().replace(/노이즈\s*캔슬링?|노캔|(?<![a-z])anc(?![a-z])|noise[\s-]*cancel[a-z]*/g, '노이즈캔슬링');
 const without = w => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(?:기능\\s*)?(?:은|는|이|가)?\\s*(미\\s*지원|비\\s*지원|지원\\s*(?:안|불가|x)|안\\s*(?:됨|되는)|불가|없음|없는|미\\s*포함|미\\s*탑재)');
+/**
+ * 없을수록 좋은 것 — «전기장판 전자파 적은거» 에 «전자파 없는 전기장판» 을 «전자파 없는 상품이에요» 라며 뒤로 보냈다 (실제 GPT 시험 2026-12-29).
+ * 사전에 없는 것도 «냄새 덜 나는» · «소음 걱정 없는» 처럼 물었으면 그렇게 읽는다.
+ */
+const UNWANTED = /^(?:전자파|소음|잡음|진동|(?:미세)?먼지|냄새|잡내|누린내|비린내|악취|기름|설탕|당|당분|당류|보풀|자극|통증|곰팡이|세균|벌레|모기|진드기|땀|연기|그을음|유해\S*|환경호르몬|형광\S*|방부제|첨가물|나트륨|중금속|농약|정전기|끈적임|번짐|얼룩|물때|누수|발열|이물감|부작용|알레르기|알러지|눌어붙\S*|털빠짐|주름|층간소음|스트레스|부담|걱정)$/;
+const lessOf = (w, text) => UNWANTED.test(w) || new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(?:이|가|은|는|을|를|도|나는|나)?\\s*(?:적|낮|덜|안\\s|없|걱정|차단|방지|제거|안심|줄여|줄이|예방|최소|빠지지)').test(text);
 /** 에어팟 4 는 노이즈캔슬링이 되는 것과 안 되는 것(일반형)을 따로 팔고, 값도 다르다. */
 const PODS4 = /(?:에어팟|airpods)\s*4/i;
 const BASIC = /일반\s*(?:형|버전|모델)|기본\s*(?:형|버전|모델)/;
@@ -343,7 +356,7 @@ const CHIP = /(?<![a-z0-9])(?:m[1-9]|a[12]\d)(?![a-z0-9])/i;
 
 /* ── 말끝 ──────────────────────────────────────────────────────── */
 
-const closed = w => { const c = String(w).slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 > 0 : /\dk?g$/i.test(w); };
+const closed = w => { const c = String(w).slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 > 0 : /\d(?:[km]?g|pa)$|0$/i.test(w); };
 /** «실버예요» · «블랙이에요» · «128GB예요» · «24cm예요» · «3kg이에요». */
 const be = word => String(word || '').trim() + (closed(String(word || '').trim()) ? '이에요' : '예요');
 const subject = word => word + (closed(word) ? '이' : '가');
@@ -367,19 +380,71 @@ const LEVELS = ['same', 'maybe', 'near', 'other'];
 function calledBy(text, label, searched) {
   const words = C.coreQuery(text).split(/\s+/).filter(Boolean), q = flat(searched), own = flat(label);
   const kept = q ? words.filter(w => q.includes(flat(w)) || own.includes(flat(w))) : words, s = kept.join(' ');
-  return kept.length <= (q ? 7 : 4) && s.length <= 36 && flat(s).length > own.length ? s : label;
+  return (kept.length <= (q ? 7 : 4) && s.length <= 36 && flat(s).length > own.length ? s : label).replace(/(\d)\s?(gb|tb)(?![a-z])/gi, (m, n, unit) => n + unit.toUpperCase());
+}
+
+/*
+ * «네스프레소 호환 캡슐 커피머신» — «호환» 이 적혀 있어도 찾는 것은 머신이다. 호환 부품으로 읽어 캡슐만 권했다 (실제 GPT 시험 2026-12-29).
+ * 어느 캡슐에 맞는지는 떼어 놓고 «캡슐 커피머신» 으로 견준 다음, 맞는 캡슐인지 따로 본다.
+ */
+const POD_SYSTEMS = [['네스프레소', /네스프레소|nespresso/i], ['돌체구스토', /돌체\s*구스토|dolce\s*gusto/i], ['일리', /(?<![가-힣])일리(?![가-힣])|(?<![a-z])illy(?![a-z])/i]];
+const podSystem = (...said) => { const t = nfkc(said.filter(Boolean).join(' ')); return /호환.{0,12}머신/.test(t) && (POD_SYSTEMS.find(([, re]) => re.test(t)) || null); };
+function podMatcher([system, is], target, titles, o) {
+  const bare = t => nfkc(t).replace(/(?:(?:네스프레소|돌체\s*구스토|일리)\s*)?(?:캡슐\s*)?호환\s*용?(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+  const says = C.coreQuery(C.plain((o && o.name) || target)), M = matcher(bare(target), (titles || []).map(bare), Object.assign({}, o, { want: null, name: bare((o && o.name) || target), searched: '' }));
+  const memo = new Map(), look = title => {
+    const r = M.of(bare(title)), theirs = POD_SYSTEMS.filter(([, re]) => re.test(nfkc(title))).map(x => x[0]);
+    // 캡슐만 적고 머신이라고 적지 않은 것은 캡슐이다 (색까지 말하면 물건 이름이 끝에 오지 않아 놓쳤다).
+    const only = /캡슐/.test(title) && !/머신|메이커|브루어|machine/i.test(title);
+    const more = only ? { kind: 'thing', level: 3, say: '다른 물건이에요' } : !is.test(nfkc(title)) && (theirs.length ? { kind: 'kind', level: 2, say: `${theirs[0]} 캡슐용이에요` } : { kind: 'trait?', level: 1, say: `${system} 호환` });
+    if (!more) return r;
+    const why = r.why.concat(more), rank = Math.max(r.rank, more.level);
+    return { rank, level: LEVELS[rank], why, sure: r.sure, has: k => why.some(w => w.kind === k) };
+  };
+  return Object.assign({}, M, {
+    label: says, called: says, akin: title => M.akin(bare(title)), read: w => is.test(w) || /^(?:캡슐|호환)/.test(w) || M.read(w),
+    of: title => { const k = String(title || ''); if (!memo.has(k)) memo.set(k, look(k)); return memo.get(k); }
+  });
+}
+
+/*
+ * «에어팟 프로3 한쪽만 살수있어?» — 한쪽만 파는 115,000원짜리가 있었는데 «다른 물건» 으로 보고 못 찾았다고 했다 (실제 GPT 시험 2026-12-29).
+ * 한쪽이라는 말을 떼어 놓고 어느 이어폰인지 견준 다음, 한쪽만 파는 글인지 따로 본다. 양쪽이 든 상품은 가까운 것으로만 남긴다.
+ */
+const wantsEar = (...said) => { const t = C.positiveOf(nfkc(said.filter(Boolean).join(' '))); return EARBUD.test(t) && WANTS_EAR.test(t); };
+function earMatcher(target, titles, o) {
+  const bare = t => nfkc(t).replace(EAR_SIDE, ' ').replace(/\s+/g, ' ').trim(), said = nfkc(`${(o && o.name) || ''} ${target}`);
+  const side = /왼\s*쪽/.test(said) === /오른\s*쪽/.test(said) ? '' : /왼\s*쪽/.test(said) ? '왼쪽' : '오른쪽', word = side || '한쪽';
+  const rest = Object.assign({}, o, { name: bare((o && o.name) || target), searched: bare((o && o.searched) || '') });
+  delete rest.want;
+  const M = matcher(bare(target), (titles || []).map(bare), rest);
+  const memo = new Map(), look = title => {
+    const r = M.of(bare(title)), t = nfkc(title), left = /왼\s*쪽|좌\s*측|left/i.test(t), right = /오른\s*쪽|우\s*측|right/i.test(t);
+    const more = !isPart(t) ? { kind: 'count', level: 2, say: '양쪽이 함께 든 상품이에요' }
+      : side && left !== right && (side === '왼쪽') !== left ? { kind: 'count', level: 2, say: `${left ? '왼쪽' : '오른쪽'}이에요` } : side && !left && !right ? { kind: 'count?', level: 1 } : null;
+    if (!more) return r;
+    const why = r.why.concat(more), rank = Math.max(r.rank, more.level);
+    return { rank, level: LEVELS[rank], why, sure: r.sure, has: k => why.some(w => w.kind === k) };
+  };
+  return Object.assign({}, M, {
+    label: `${M.label} ${word}`, called: `${M.called} ${word}`, count: word, akin: title => M.akin(bare(title)), read: w => /^(?:한쪽|한짝|왼쪽|오른쪽|낱개|유닛|단품)/.test(w) || M.read(w),
+    of: title => { const k = String(title || ''); if (!memo.has(k)) memo.set(k, look(k)); return memo.get(k); }
+  });
 }
 
 /**
  * 물어본 것 하나를 읽어, 상품마다 맞는지 보는 함수를 돌려준다.
  * @param {string} target  물어본 상품 (옵션만 바꿔 물었으면 앞에서 이야기한 이름까지 이은 것)
  * @param {string[]} titles  이번에 찾은 상품 이름들
- * @param {{want?:object|null, used?:boolean, name?:string, other?:boolean, searched?:string}} o  searched = 모델이 고른 검색어(계획을 받았을 때만), want = C.wanted 결과(이미 읽었으면), used = 중고도 괜찮은가, name = 말이 길 때 상품 이름만 (C.aim),
+ * @param {{want?:object|null, used?:boolean, name?:string, other?:boolean, searched?:string, heard?:string}} o  searched = 모델이 고른 검색어(계획을 받았을 때만), heard = 손님이 한 말 그대로 («100kg까지 견디는» 은 target 에서 빠질 수 있다), want = C.wanted 결과(이미 읽었으면), used = 중고도 괜찮은가, name = 말이 길 때 상품 이름만 (C.aim),
  *   other = 앞 상품과 다른 것을 찾는 말이라 물건의 종류만 본다 («비슷한 거»)
  * @returns {{named:boolean, model:boolean, label:string, of:(title:string)=>{level:string, rank:number, why:Array<{kind:string, level:number, say?:string}>, has:(kind:string)=>boolean}}}
  *   named = 브랜드나 모델을 말했다, model = 상품 하나를 콕 집었다 («갤럭시 S25» · «에어팟 프로»)
  */
 function matcher(target, titles, o) {
+  const system = podSystem(target, o && o.name);
+  if (system) return podMatcher(system, target, titles, o);
+  if (!(o && o.other) && wantsEar(target, o && o.name)) return earMatcher(target, titles, o);
   const AIID = require('./_aiidentity');
   const { colorLabel } = require('./_identitycore');
   const list = (titles || []).map(t => String(t || ''));
@@ -403,7 +468,11 @@ function matcher(target, titles, o) {
   const model = !!(want && want.model) || graded;
   const colours = other ? [] : [...C.coloursOf(name)];
   const region = other || REGIONS_COMPARED.test(says) ? '' : regionOf(says);
-  const sizes = other || RANGE.test(text) ? [] : C.sizesIn(name);
+  // «27인치 이상» 은 아래만, «1kg 이하» 는 위만 정한 말이다. 글자로는 하나로 정한 크기 같아도 뜻을 못 읽은 말(«보다» · «~»)이면 맞춰 보지 않는다.
+  const limits = other ? [] : C.limitsIn(text);
+  // 옷과 신발의 치수 («운동화 260» · «XL 패딩»). «260mm» 는 신발의 길이가 아니라 치수다.
+  const wear = other ? null : wearOf(asked, list), worn = w => !!wear && isWear(w, `${wear.kind} ${asked}`);
+  const sizes = (other || (!limits.length && RANGE.test(text)) ? [] : limits.map(l => [l.kind, l.v]).concat(C.sizesIn(name).filter(([k]) => !limits.some(l => l.kind === k)))).filter(([k]) => !wear || k !== '길이');
   const kinds = C.kindsOf(name);
   // «아이폰 17 케이스» · «공기청정기 필터» 를 찾는 말이면 그것이 본품이다.
   const wantsSpare = !!(contract && contract.wantsAccessory) || SPARE.test(core) || /호환|부품/.test(says);
@@ -413,13 +482,13 @@ function matcher(target, titles, o) {
   // «맥세이프 케이스» · «기계식 키보드» — 상품 이름에 없으면 적혀 있지 않다고 밝히고, 다른 종류가 적혀 있으면(두부 모래에 벤토나이트) 다른 것으로 본다.
   const traits = other ? [] : traitsOf(wantsSpare ? SPARE_KINDS.reduce((s, k) => s.replace(new RegExp(k.asks.source, 'g'), ' '), core) : asked, list, {
     spare: wantsSpare, small: !device && !(want && want.model),
-    skip: w => devicesIn(w).length > 0 || C.isName(w) || (!!want && [want.by, want.line].some(x => x && flat(x).includes(flat(w)))) || C.coloursOf(w).size > 0 || (region && regionOf(w) === region), kind: w => C.kindsOf(w).length > 0,
-    searched: (o && o.searched) || ''
+    skip: w => worn(w) || devicesIn(w).length > 0 || C.isName(w) || (!!want && [want.by, want.line].some(x => x && flat(x).includes(flat(w)))) || C.coloursOf(w).size > 0 || (region && regionOf(w) === region), kind: w => C.kindsOf(w).length > 0,
+    searched: (o && o.searched) || '', whole: core, said: text, heard: o && o.heard
   });
   // «브라운 시리즈 9» 를 찾으면 «시리즈 9 PRO+» 도 그 상품이다. 전자기기의 프로·울트라는 다른 모델이다.
   const loose = whole || (!device && /시리즈\s*\d/.test(name));
   const okContract = ASKS_CONTRACT.test(says), okRental = ASKS_RENTAL.test(says);
-  const features = [...new Set(feature(`${name} ${C.coreQuery(C.plain(says))}`).split(/\s+/))].filter(w => w.length > 1 && !/^\d/.test(w) && !without(w).test(feature(text)));
+  const features = [...new Set(feature(`${name} ${C.coreQuery(C.plain(says))}`).split(/\s+/))].filter(w => w.length > 1 && !/^\d/.test(w) && !without(w).test(feature(text)) && !lessOf(w, feature(text)));
   const pods = PODS4.test(name) ? (ASKS_BASIC.test(text) ? 'basic' : /노이즈캔슬링/.test(feature(says)) ? 'anc' : '') : '';
   // 그 이름이 다른 상품에는 적혀 있으면, 안 적힌 것은 다른 제품이다. 아무 데도 없으면 모른다고만 한다.
   const line = (want && want.line) || '';
@@ -450,7 +519,8 @@ function matcher(target, titles, o) {
   const memo = new Map();
 
   const look = title => {
-    const t = nfkc(title), p = same(title);
+    // «1,180ml» 의 쉼표에서 이름을 자르지 않는다.
+    const t = C.plainNumber(nfkc(title)), p = same(t);
     const why = [];
     const add = (kind, level, say) => why.push({ kind, level, say });
 
@@ -467,6 +537,11 @@ function matcher(target, titles, o) {
     const gift = front !== t && strange(reasons) && (!want || want.is(front)) && !strange(kindOf(same(front)));
     // 기존 사전은 «컨투어 베개» 를 «투어» 로, 뒤에 «헤드폰» 도 적은 이어폰을 헤드폰으로 본다 — 이름 끝이 찾는 물건이면 그 물건이다.
     if (gift || (!wantsSpare && ((reasons.includes('type') && endsWithBody(last || core.split(/\s+/).pop(), p)) || (strange(reasons) && isBody(last || body2, t))))) reasons = reasons.filter(k => k !== 'type' && k !== 'product-type');
+    // 쉼표로 길게 이어 적은 설명과 «LED 조명» 은 파는 물건의 이름이 아니다 — 유리 전기 주전자 셋을 조명과 부속으로 보고 뺐다 (실제 GPT 시험 2026-12-29).
+    if (!wantsSpare && kinds.length && strange(reasons)) {
+      const bits = t.split(/\s*,\s+/), long = bits.length > 3 && !bits.slice(1).some(b => /이어\s*(?:팁|캡|패드)|케이스|커버|필름|스트랩|충전기|거치대|배터리|칫솔모|면도날|봉투|필터(?!링)/.test(b)), bare = same((long ? bits[0] : t).replace(/(?:led|rgb)\s*(?:백\s*라이트\s*)?조명/gi, ' '));
+      if (C.kindsOf(bare).some(k => kinds.includes(k)) && !strange(kindOf(bare))) reasons = reasons.filter(k => k !== 'type' && k !== 'product-type');
+    }
     const mine = !want || want.is(title);
     // «농심 신라면» 을 «신라면 120g» 으로만 적은 글. 앞에 다른 말이 있으면 다른 회사 것이다 («아이프리 미니 모자 스타일러»).
     const byLine = !mine && !want.model && !!line && flat(t.replace(/^\s*(?:[[(][^\])]*[\])]\s*)+/, '')).startsWith(flat(line)) && !C.madeFor([line], t);
@@ -479,19 +554,25 @@ function matcher(target, titles, o) {
     // «강화유리 필름 2P + 카메라 필름 세트» — 찾는 물건 이름이 덤으로 붙은 것에만 적혀 있다.
     const early = t.split('+')[0], lateNoun = !wantsSpare && !!noun && early !== t && !flat(early).includes(flat(noun)) && flat(t).includes(flat(noun)) && ENDS_PART.test(tailOf(early));
     const aside = !wantsSpare && besideOf(body, kinds, name), rent = RENTAL.test(t);
+    // «제일 싼 자전거» 에 자전거 헬멧, «킥보드» 에 아이 옷 (진짜 검색 결과로 돌린 시험 2026-12-30).
+    const goods = wantsSpare ? '' : otherGoods(asked, t, `${text} ${(o && o.heard) || ''}`);
     const thing = wantsSpare && spareKinds.length ? !spareKinds.some(k => k.has.test(spoken) && !turnsInto(k, spoken)) || (spareKinds.length === 1 && /필름/.test(core) && !ELSEWHERE.test(text) && !/카메라|렌즈|스킨|외부/.test(text) && filmElsewhere(spoken)) : (!also && (reasons.includes('type') || reasons.includes('product-type') || apart))
-      || (wantsSpare && last && onlyFor(last, p)) || (!wantsSpare && (isSpare(body, name) || ((kinds.length > 0 || (want && want.solo)) && endsSpare(body, name)) || aside || onlyFor(noun, p) || otherSort(name, t) || lateNoun))
+      || (wantsSpare && last && onlyFor(last, p)) || (!wantsSpare && (isSpare(body, name) || ((kinds.length > 0 || (want && want.solo)) && endsSpare(body, name)) || aside || onlyFor(noun, p) || otherSort(name, t) || lateNoun || !!goods))
       // 이름도 종류도 겹치지 않으면(아이폰을 찾는데 면봉) 대신 보여 줄 만한 것도 아니다.
       || (!mine && model && !wantsSpare && (kinds.length > 0 || device) && reasons.includes('family'));
     // 이름에 적힌 대로 딸린 물건이면 짐작이 아니다. 사전만 아니라고 한 것은 본품일 수 있다.
-    const told = !!thing && !wantsSpare && (aside || isSpare(body, name) || endsSpare(body, name) || onlyFor(noun, p) || lateNoun || endsPart(t));
-    if (thing && !part) add('thing', 3, '다른 물건이에요');
+    // «가습기 필터» 를 찾는데 필터라는 말도 없는 가습기는 본품이다 — 필터가 하나도 안 나오자 가습기를 권했다 (GPT 없이 돌린 시험 2026-12-29).
+    const told = !!thing && (wantsSpare ? spareKinds.length > 0 && kinds.some(k => own.includes(k)) && !C.hasPart(spoken) && !SPARE_KINDS.some(k => k.has.test(spoken))
+      : aside || isSpare(body, name) || endsSpare(body, name) || onlyFor(noun, p) || lateNoun || !!goods || endsPart(t));
+    if (thing && !part) add('thing', 3, goods === 'pet' ? '반려동물용이에요' : '다른 물건이에요');
     else if (also) add('kind?', 1);
     if (mine && want && want.fitted && want.fitted(title)) add('fits', 1);
     const upgrade = !loose && model && C.extraGrade(name, p);
     if (mine && line && !lineSeen) add('line?', 1);
     // «에어랩» 은 이름만으로 다이슨 것이지만, «캡슐 보관함» 은 네스프레소에 맞는지 모른다.
-    if (byLine || (byName && !C.knownLine(line))) add('maker?', 1, `「${want.by}」${closed(want.by) ? '이' : '가'} 적혀 있지 않아요`);
+    // 처음 보는 회사(«오로라 땅콩»)는 상품 이름을 보고 짐작한 것이라 by 가 없다 — 「undefined」가 적혀 있지 않다고 했다 (고장 시험 2026-12-30).
+    const company = want ? want.by || want.who || want.label : '';
+    if (byLine || (byName && !C.knownLine(line))) add('maker?', 1, `「${company}」${closed(company) ? '이' : '가'} 적혀 있지 않아요`);
     // «김치냉장고» 를 찾다가 «49만원 이하로는?» 이라고만 하면 앞에서 이은 이름(name)에 김치가 있다.
     if (last === '냉장고' && !wantsSpare && KIMCHI.test(t) !== KIMCHI.test(`${says} ${name}`)) add('kind', 2, KIMCHI.test(t) ? '김치냉장고예요' : '일반 냉장고예요');
     if (!device && !ASKS_MIXED.test(text) && (named ? MIXED.test(t) || (count && WITH_MORE.test(t)) : count && WITH_OTHER_SIZE.test(t))) add('mixed', 2, '여러 상품이 섞인 세트예요');
@@ -520,16 +601,22 @@ function matcher(target, titles, o) {
     else if ((upgrade || (graded && reasons.includes('variant')) || (model && !whole && reasons.includes('model-compatibility'))) && !(wantsSpare && listsModel(name, t))) add('model', 3, '다른 모델이에요');
 
     if (sizes.length) {
-      const gap = C.optionGap(name, p);
+      const gap = C.optionGap(name, p, limits);
       const has = C.sizesIn(p);
       if (gap === 2) {
         const kind = (sizes.find(([k]) => has.some(x => x[0] === k)) || sizes[0])[0];
         add('size', 2, `${subject(SIZE_NAME[kind] || '크기')} ${be(C.sizeText(p, kind))}`);
       } else if (gap === 1) add('size?', 1);
     }
+    if (wear) {
+      const told = wear.of(p);
+      // 66 은 육, M 은 엠으로 읽는다.
+      if (told) add('size', 2, `사이즈가 ${told}${/[013678lm]$/i.test(told) ? '이에요' : '예요'}`);
+      else if (told === null) add('wear?', 0);
+    }
     if (count) {
       const gap = C.countGap(name, p);
-      if (gap) add(gap === 2 ? 'count' : 'count?', gap, gap === 2 ? be(C.countText(p).text) : undefined);
+      if (gap) add(gap === 2 ? 'count' : 'count?', gap, gap === 2 ? be(C.countText(p, count).text) : undefined);
     }
     if (colours.length) {
       const has = [...C.coloursOf(p)];
@@ -560,12 +647,14 @@ function matcher(target, titles, o) {
   return {
     named, model, akin, region, line: (want && want.line) || '', label: want ? want.label : name, called: want ? calledBy((o && o.name) || says, want.label, o && o.searched) : name, want, spare: wantsSpare,
     // 이 검사가 이미 맞춰 본 말인가 — 꾸미는 말(«맥세이프»), 개수, 부속을 부르는 말(«PS5 컨트롤러 충전기»). 상품 이름에 없으면 «적혀 있지 않다» 고 따로 밝힌다.
-    read: w => w.length > 1 && (traits.some(x => flat(x.word).includes(w) || w.includes(flat(x.word))) || (!!count && flat(count.text).includes(w)) || (wantsSpare && (spareKinds.some(k => k.asks.test(w)) || flat(core).includes(w)))),
+    read: w => w.length > 1 && (worn(w) || traits.some(x => flat(x.word).includes(w) || w.includes(flat(x.word))) || (!!count && flat(count.text).includes(w)) || (wantsSpare && (spareKinds.some(k => k.asks.test(w)) || flat(core).includes(w)))),
     chip: chip.toUpperCase(),
     device: devices.length ? ((DEVICE_NAME.exec(name) || [''])[0] || devices[0].name).trim() : '',
-    size: sizes.length ? { name: SIZE_NAME[sizes[0][0]] || '크기', label: C.sizeText(name, sizes[0][0]) } : null,
-    count: count ? count.text : '',
+    size: sizes.length ? { name: SIZE_NAME[sizes[0][0]] || '크기', label: [C.sizeText(limits.length ? text : name, sizes[0][0]), (limits.find(l => l.kind === sizes[0][0]) || {}).say].filter(Boolean).join(' ') } : null,
+    count: count ? count.text : '', wear: wear ? wear.say : '',
     colour: colours.length ? colorLabel(colours[0]) : '',
+    // 물어본 종류와 함께일 수 없는 종류가 적혀 있으면, 물어본 그 말.
+    lacks: title => { const x = traits.find(y => y.rival(String(title || ''))); return x ? x.label || x.word : ''; },
     of: title => { const k = String(title || ''); if (!memo.has(k)) memo.set(k, look(k)); return memo.get(k); }
   };
 }
@@ -631,6 +720,16 @@ function sift(items, M, o) {
   const fits = (o && o.fits) || (() => true);
   const price = (o && o.price) || (() => 0);
   let rows = (items || []).filter(Boolean).map(it => ({ it, m: M.of(it.title), p: price(it) }));
+  const identity = o && o.identity;
+  const unsuitable = r => r.m.has('thing') || r.m.has('part') || r.m.has('contract');
+  // Hard model constraints are independent of relevance scores. Keep rejected
+  // listings separately, never as ordinary candidates or a fallback pool.
+  let alternatives = identity && !identity.exclusive ? rows.filter(r => !unsuitable(r) && fits(r.it) && r.p > 0
+    && identity.sameFamily(r.it.title) && (!identity.matches(r.it.title) || r.m.rank >= 2))
+    .sort((a,b) => Number(!identity.sameModel(a.it.title))-Number(!identity.sameModel(b.it.title)) || a.m.rank-b.m.rank)
+    .map(r=>r.it) : [];
+  if (identity && alternatives.some(it => identity.sameModel(it.title))) alternatives = alternatives.filter(it => identity.sameModel(it.title));
+  if (identity) rows = rows.filter(r => identity.matches(r.it.title));
   // 같은 모델인데 값이 다른 것들의 3분의 1도 안 되면 이름에 안 적힌 부속이거나 약정이다 («Mac mini M4 SSD 512GB» 는 갈아 끼우는 SSD 다).
   if (M.model && !M.spare) {
     const worth = rows.filter(r => r.m.rank < 2 && r.p > 0).map(r => r.p);
@@ -652,10 +751,10 @@ function sift(items, M, o) {
   // 상품 하나를 콕 집었으면 그 상품만, 종류로 물었으면 고를 수 있게 셋은 있어야 한다.
   const found = same.length >= (M.spare ? 3 : M.model ? 1 : M.line ? 2 : 3) ? same : same.concat(maybe);
   const beyond = at(0, false).concat(at(1, false)), far = at(2, false);
-  if (found.length) return { state: 'found', items: found, beyond, far, near: false };
+  if (found.length) return { state: 'found', items: found, beyond, far, near: false, alternatives };
   const near = at(2, true), other = at(3, true).map(it => [M.akin(it.title), it]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   const state = beyond.length && M.named ? 'over' : near.length ? 'near' : other.length ? 'other' : 'none';
-  return { state, items: near.length ? near : other, beyond, far, near: near.length > 0 };
+  return { state, items: near.length ? near : identity ? [] : other, beyond, far, near: near.length > 0, alternatives };
 }
 
 /* ── 먼저 밝힐 말 ──────────────────────────────────────────────── */
@@ -675,6 +774,8 @@ function notice(M, title) {
   if (r.has('grade?')) { const more = r.why.find(w => w.kind === 'grade?').say; out.push(`상품 이름에 「${more}」${closed(more) ? '이' : '가'} 더 붙어 있어요. 찾으시는 모델인지 확인하고 사세요.`); }
   if (r.has('model?')) out.push(`상품 이름에 기종이 적혀 있지 않아요. ${M.device}용이 있는지 확인하고 사세요.`);
   if (r.has('used?')) out.push('새 제품인지 적혀 있지 않아요. 중고일 수 있으니 확인하고 사세요.');
+  // 치수는 상품 이름에 거의 적지 않는다. 없다고 하지 않고, 남은 것이 있는지 보라고만 한다.
+  if (r.has('wear?')) out.push(`${M.wear} 사이즈가 있는지 확인하고 사세요.`);
   return out.join('\n');
 }
 
@@ -688,6 +789,12 @@ function unclear(M, title) {
   const trait = r.has('trait?') && r.why.find(w => w.kind === 'trait?').say;
   if (trait) return `「${trait}」${closed(trait) ? '이' : '가'} 적혀 있지 않아요`;
   return r.has('line?') ? `「${M.line}」${closed(M.line) ? '이' : '가'} 적혀 있지 않아요` : r.has('grade?') ? `「${r.why.find(w => w.kind === 'grade?').say}」 모델이에요` : r.has('model?') ? '기종이 적혀 있지 않아요' : r.has('used?') ? '새 제품인지 적혀 있지 않아요' : '';
+}
+
+/** 이름을 부른 말 가운데 상품 이름에 없는 것 («「먼지비움」이 적혀 있지 않아요»). 색과 용량은 unclear 가 말한다. 없으면 ''. */
+function silent(called, title) {
+  const gone = C.untold(String(called || ''), title).filter(w => !C.sizesIn(w).length && !C.countsIn(w).length && !C.coloursOf(w).size).slice(0, 2);
+  return gone.length ? `「${gone.join(' ')}」${closed(gone[gone.length - 1]) ? '이' : '가'} 적혀 있지 않아요` : '';
 }
 
 /** 이 상품이 물어본 것과 어떻게 다른지 («색이 실버예요 · 중고로 보여요»). 같으면 ''. */
@@ -705,6 +812,9 @@ function lacking(M, items) {
   const only = kind => rows.length > 0 && rows.every(r => r.rank === 2 && r.why.filter(w => w.level === 2).every(w => w.kind === kind));
   if (only('rent')) return M.named ? `사서 쓰는 「${M.called}」` : '사서 쓰는 상품';
   if (only('used')) return M.named ? `「${M.called}」 새 제품` : '새 제품';
+  // «기저귀 4단계 팬티형» 에 밴드형뿐이면 없는 것은 팬티형이다. «4단계 상품은 찾지 못했어요» 라고 했다.
+  const kinds = [...new Set((items || []).map(it => (M.lacks ? M.lacks(it.title) : '')))];
+  if (!M.named && kinds.length === 1 && kinds[0]) return `「${kinds[0]}」 상품`;
   if (M.named || !(M.size || M.count || M.colour)) return `「${M.called}」 상품`;
   return `${[only('colour') ? '' : M.size && M.size.label, only('colour') ? '' : M.count, only('size') || only('count') ? '' : M.colour].filter(Boolean).join(' ')} 상품`;
 }
@@ -787,7 +897,7 @@ function denials(text) {
       for (const hit of clause.matchAll(DENIES)) {
         const end = hit.index + hit[0].length;
         const before = clause.slice(from, hit.index);
-        if (!NOT_SAID.test(clause.slice(end))) out.push({ before: from ? before.replace(/^[가-힣]+/, '') : before, how: Object.keys(hit.groups).find(k => hit.groups[k]), verb: hit[0], names });
+        if (!NOT_SAID.test(clause.slice(end))) out.push({ before: from ? before.replace(/^[가-힣]+/, '') : before, how: Object.keys(hit.groups).find(k => hit.groups[k]), verb: hit[0], names, follows: from > 0 });
         from = end;
       }
     });
@@ -828,6 +938,8 @@ const likely = (M, title) => { const r = M.of(title); return r.rank < 2 && !['li
  *   M = 물어본 것(matcher), title = 답으로 보여 줄 상품, name = 답에서 부르는 이름, recorded = 판정할 만큼 기록이 있나, fits = 말한 예산 안인가
  * @returns {'thing'|'price'|'record'|''}
  */
+/** «전자파가 적은지는 확인된 정보가 없어요» — 상품이 없다는 말이 아니라 그 성질을 모른다는 말이다. 이 말이 든 글을 통째로 지웠다 (실제 GPT 시험 2026-12-29). */
+const UNSURE = /(?:[가-힣A-Za-z0-9]+(?:이|가|은|는|도)?\s+)?(?!(?:얼마|있|맞|같|파|판매|구매)[가-힣]*지)[가-힣]+[는은인을울될할일]지(?:는|도|를|가|에\s*대한|에\s*대해[가-힣]*)?\s+(?:[가-힣]{2,6}\s+){0,2}(?:정보|내용|표기|표시|설명|언급|자료)[가-힣]{0,2}\s*$/;
 function denied(text, o) {
   const said = denials(text);
   if (!said.length) return '';
@@ -878,11 +990,18 @@ function denied(text, o) {
     return kinds;
   };
 
-  for (const { before, how, verb, names } of said) {
+  let vague = false;
+  for (const { before, how, verb, names, follows } of said) {
     // 그 문장이 다른 상품을 두고 한 말이면 맞는 말일 수 있다.
     const ours = names.filter(n => n === flat(o.name) || !!asked && [n, flat(C.plain(n))].some(x => asked.includes(x) || x.includes(asked)) || (!o.name && title.includes(n)));
     if (names.length > ours.length) continue;
+    // 상품 이름에 없는 성질을 모른다고 한 말은 맞는 말이다. «지금 얼마에 팔리는지 정보가 없어요» 는 값을 모른다는 말이라 아니다.
+    const unsure = how === 'other' || /얼마(?!나)/.test(before) ? null : UNSURE.exec(before);
+    if (unsure && !C.plain(unsure[0]).split(/\s+/).flatMap(stems).some(w => w.length > 1 && title.includes(w))) continue;
     const kinds = read(before);
+    // «연결 단자는 목록에 없어 확인된다고 말하기 어려워요» — 한 마디에서 이어 말한 둘째 부정은 첫째와 같은 것(단자)을 두고 한 말이다. 이 글을 통째로 버렸다 (실제 GPT 시험 2026-12-29).
+    if (follows && vague && !(kinds && kinds.length)) continue;
+    vague = !kinds;
     if (!kinds || former(before)) continue;
     const has = k => kinds.includes(k), named = ours.length > 0 || has('name') || has('blank'), thing = has('thing') || has('it');
     if (how === 'other') {
@@ -969,7 +1088,8 @@ function unfounded(s, about, M) {
   if (region && region !== regionOf(title)) return 'UNVERIFIED_REGION';
   if (SAYS_NEW_TALK.test(said) && usedMark(title)) return 'UNVERIFIED_NEW';
   if (M && M.of(title).rank > 0 && FITS_ASK.test(said)) return 'UNVERIFIED_FIT';
-  const claimed = [...C.coloursOf(C.plain(said))];
+  // «브라운 제품을 원하셔서 BRAUN 면도기를 골랐어요» 의 브라운은 회사다.
+  const claimed = [...C.coloursOf(C.plain(C.asBrand(said, title)))];
   if (claimed.length) {
     const has = C.coloursOf(C.plain(title));
     if (!claimed.some(x => has.has(x))) return 'UNVERIFIED_COLOUR';
@@ -985,6 +1105,6 @@ const withoutPopular = q => nfkc(q).replace(/(?:(?:제일|가장|많이|잘)\s*)
 const repeatsUnranked = s => /판매(?:량|\s*순위)|인기|많이\s*팔|잘\s*팔/.test(s) && NEGATES.test(s);
 
 module.exports = {
-  asksSpare, isBody, bodyNoun, isRental, isAbroad, abroadTag, median, matcher, unrelated, touches, sift, asksUsed, usedMark, isPart, notice, unclear, differs, tells, lacking, likely, denied, demands, unfounded, asksPopular, withoutPopular, repeatsUnranked, be,
+  modelMatch, asksSpare, wantsEar, silent, isBody, bodyNoun, isRental, isAbroad, abroadTag, median, matcher, unrelated, touches, sift, asksUsed, usedMark, isPart, notice, unclear, differs, tells, lacking, likely, denied, demands, unfounded, asksPopular, withoutPopular, repeatsUnranked, be,
   _internal: { isContract, isSpare, onlyFor, RANGE }
 };

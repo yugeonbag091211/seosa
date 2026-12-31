@@ -18,9 +18,12 @@
  *
  *   node scripts/eval-ai-lite-db.js
  *   node scripts/eval-ai-lite-db.js --base https://<preview>.vercel.app --limit 20
+ *   --evidence <json>: independent, complete catalog evidence keyed by question.
+ *   No-match wording alone is never proof that no exact result exists.
  */
 const fs = require('fs');
 const path = require('path');
+const { judgeModelQuality, cardsOf, loadEvidenceMap } = require('./_ai-model-eval');
 
 /*
  * 150 문항 — 카테고리별로 나눈다.
@@ -221,7 +224,7 @@ async function ask(question) {
     return {
       status: res.status, ms,
       text: String(j.text || j.error || ''),
-      cards: (Array.isArray(j.items) ? j.items : []).map(c => ({ title: c.title, price: c.lprice })),
+      cards: cardsOf(j).map(c => ({ ...c, price: c.lprice ?? c.price })),
       engine: j.engine || (j.lite ? 'lite' : 'legacy'),
       llm: j.lite ? j.lite.llm : undefined,
       gate: j.lite ? j.lite.gate : undefined,
@@ -233,7 +236,7 @@ async function ask(question) {
   }
 }
 
-function judge(q, r) {
+function judge(q, r, evidence = q.evidence) {
   const reasons = [];
   // 1) HTTP 200
   if (r.status !== 200) reasons.push(`HTTP ${r.status}`);
@@ -248,12 +251,24 @@ function judge(q, r) {
   // 6) fact-gate 에 걸렸으면 기록
   if (r.gate && r.gate.length) reasons.push(`gate: ${r.gate.join(',')}`);
 
-  return { ok: reasons.length === 0, reasons };
+  // Keep the former score for comparison, but never accept a no-match
+  // phrase by itself. Independent evidence is required for a missing product.
+  const oldReasons = reasons.slice();
+  const oldOk = oldReasons.length === 0;
+  const model = judgeModelQuality({ question: q.q, needCards: q.needCards, evidence }, r);
+  if (model.ok && model.absence && evidence?.complete === true && evidence.exactIds.length === 0) {
+    // Verified true absence can use any recognized honest wording, not only "찾지 못".
+    const at = reasons.indexOf('카드 없음');
+    if (at >= 0) reasons.splice(at,1);
+  }
+  reasons.push(...model.reasons);
+  return { ok: reasons.length === 0, reasons, oldOk, oldReasons, model };
 }
 
 const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
 
-(async () => {
+async function run() {
+  const evidence = loadEvidenceMap(arg('--evidence', null));
   const qs = QUESTIONS.slice(0, LIMIT);
   console.log(`대상: ${BASE} · 질문 ${qs.length}개 · 성공/실패 판정`);
   const rows = [];
@@ -261,7 +276,7 @@ const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
 
   for (const [i, q] of qs.entries()) {
     const r = await ask(q.q);
-    const j = judge(q, r);
+    const j = judge(q, r, evidence[q.q]);
     rows.push({ ...q, result: r, judgment: j });
     const mark = j.ok ? '✓' : '✗';
     const info = j.ok ? '' : ` [${j.reasons.join(', ')}]`;
@@ -282,6 +297,10 @@ const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
     at: new Date().toISOString(),
     questions: qs.length,
     pass, fail,
+    oldPass: rows.filter(r => r.judgment.oldOk).length,
+    modelAssessed: rows.filter(r => r.judgment.model.assessed).length,
+    identityAssessed: rows.filter(r => r.judgment.model.identityTargets > 0).length,
+    modelFailed: rows.filter(r => r.judgment.model.assessed && !r.judgment.model.ok).length,
     passRate: `${Math.round(pass / qs.length * 100)}%`,
     categories,
     avgMs: Math.round(rows.reduce((s, r) => s + r.result.ms, 0) / rows.length),
@@ -306,6 +325,8 @@ const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
     `|---|---|`,
     `| 성공 | ${pass} (${summary.passRate}) |`,
     `| 실패 | ${fail} |`,
+    `| 기존 채점 통과 | ${summary.oldPass} |`,
+    `| 새 규칙 평가 / 실패 | ${summary.modelAssessed} / ${summary.modelFailed} |`,
     `| 평균 응답 시간 | ${summary.avgMs}ms |`,
     `| 핫딜 연동 작동 | ${summary.hotdealTriggered}회 |`,
     `| 상품 카드 나온 질문 | ${summary.withCards} |`,
@@ -345,4 +366,7 @@ const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
   console.log(`════════════════════════════════════`);
   console.log(`저장: ${path.relative(process.cwd(), base)}.md / .json`);
   console.log(JSON.stringify(summary, null, 2));
-})().catch(e => { console.error(e); process.exit(1); });
+  if (fail) process.exitCode = 1;
+}
+module.exports = { judge, QUESTIONS };
+if (require.main === module) run().catch(e => { console.error(e); process.exitCode = 1; });
