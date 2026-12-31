@@ -73,6 +73,7 @@ export function parseProduct(value: unknown): Product | null {
     // 서버가 정확한 모델이 아니라고 판정한 근접 후보 카드에 붙이는 라벨 (api/_aiidentity.js, CO-04).
     // 정확한 후보가 하나라도 있으면 서버가 아예 카드에서 빼므로 이 값은 비어 있다.
     identityNote: decodeHtmlEntities(str(value.identityNote).trim()),
+    ...(value.alternative === true ? { alternative: true } : {}),
   };
 }
 
@@ -192,25 +193,41 @@ export function parseDeal(value: unknown): Deal | null {
   };
 }
 
+// Keep the wire items for compatibility, but render and reference them in
+// distinct groups. A legacy identityNote also means the requested option differs.
+export function splitAiCards(answer: Pick<AiAnswer, 'items' | 'itemRole' | 'modelMissing'>) {
+  const alternatives = answer.items.filter(p => answer.itemRole === 'alternatives' || p.alternative === true || !!p.identityNote);
+  const regular = answer.modelMissing ? [] : answer.items.filter(p => !alternatives.includes(p));
+  return { regular, alternatives };
+}
+
 export function parseAiAnswer(value: unknown): AiAnswer | null {
   if (!isObj(value)) return null;
   const normalized = typeof value.answer === 'string'
     ? { ...value, text: value.answer, items: Array.isArray(value.cards) ? value.cards.filter(isObj).map(c => ({ ...c, lprice: c.price, collectedAt: c.priceObservedAt })) : [] }
     : value;
   if (typeof normalized.text !== 'string') return null;
-  const change = isObj(normalized.recommendationChange) && normalized.recommendationChange.changed === true
+  const items = parseProducts(normalized.items);
+  const itemRole = normalized.itemRole === 'alternatives' ? 'alternatives' as const : null;
+  const hasRegular = items.some(p => itemRole !== 'alternatives' && p.alternative !== true && !p.identityNote);
+  const modelMissing = normalized.modelStatus === 'missing' || itemRole === 'alternatives'
+    || (!hasRegular && (items.length > 0 || (isObj(normalized.lite) && normalized.lite.absent === 'none')));
+  const top = str(normalized.topProductId);
+  const groups = splitAiCards({ items, itemRole, modelMissing });
+  const alternativeTop = groups.alternatives.length > 0 && !!top && !groups.regular.some(p => p.productId === top);
+  const change = !modelMissing && !alternativeTop && isObj(normalized.recommendationChange) && normalized.recommendationChange.changed === true
     ? str(normalized.recommendationChange.cause)
     : null;
   return {
     text: normalized.text,
-    items: parseProducts(normalized.items),
+    items, itemRole, modelMissing,
     // Plain strings, as the web renders them (public/index.html Chat.renderFollowups).
-    followups: Array.isArray(normalized.followups)
+    followups: !modelMissing && Array.isArray(normalized.followups)
       ? normalized.followups.map(f => str(f).slice(0, 60)).filter(Boolean).slice(0, 4)
       : [],
     guest: normalized.guest === true,
-    topProductId: str(normalized.topProductId),
-    topRecommendationRef: str(normalized.topRecommendationRef),
+    topProductId: modelMissing || alternativeTop ? '' : top,
+    topRecommendationRef: modelMissing || alternativeTop ? '' : str(normalized.topRecommendationRef),
     turnSig: str(normalized.turnSig),
     convState: str(normalized.convState),
     v3State: isObj(normalized.state) ? str(normalized.state.token) : str(normalized.state),

@@ -55,6 +55,29 @@ const FILLER = [
   /^(?:친구|친구야|애|애야|애니|놈이야|녀석|녀석이야|존재|존재야|로봇이야|사람이야|사람)$/, /^(?:무료야|공짜야)$/, /^(?:시작|처음|처음인데|처음왔는데|왔는데|와봤는데)$/, /^(?:으로|로|만든|기반|기반이야|모델|모델이야|모델이니|모델이냐|모델이에요|모델인가요?|모델인데|모델이|모델은)$/
 ];
 
+/*
+ * «너네는 뭐로 돈벌어?» · «이거 광고야?» · «무료야?» — 숨길 일이 아닌데 모델이 «확인할 수 있는 정보가 없어요» 라고 했다 (실제 GPT 시험 2026-12-29).
+ * 이용약관 5항과 화면의 «제휴 안내» 에 적어 둔 그대로 답한다. 아래 낱말로만 된 질문일 때만 — «돈 버는 책» · «광고 없는 거» 는 건드리지 않는다.
+ */
+const IS = '(?:이?야|이?니|이?냐|이?지|이?죠|이?예요|이에요|인가요?|인지|인데|인거야|임|맞아|맞지|아니야|아니지|아니에요|아닌가|아냐|아님)?';
+const MONEY_WORDS = [
+  new RegExp('^(?:돈|수익|수입|매출|수수료|커미션|리베이트|뒷돈|광고비|협찬비?|대가|제휴|제휴사|제휴링크|파트너스|쿠팡파트너스|이용료|사용료|이용비|무료|공짜|유료|광고|뒷광고|추천링크|링크|얼마)(?:은|는|이|가|을|를|도|로|만)?' + IS + '$'),
+  /^(?:돈)?(?:벌[어고지려]|버[는니냐나]|법니까|번다)[가-힣]{0,4}$/, /^(?:돈)?(?:받|먹|떼|챙|남[아는기]|나[와오가]|들어|드[는나니]|내[야는고나니]?)[가-힣]{0,4}$/, /^(?:살아|사니|사냐|사나|살지|사는데)요?$/,
+  /^(?:사면|사도|살때마다|구매하면|구매해도|누르면|눌러서|클릭하면|들어가면|팔면|팔아서|팔리면|추천(?:하|해)[가-힣]{0,8})$/,
+  /^(?:쿠팡|쇼핑몰|업체|회사|판매자|판매처|광고주|네이버|브랜드)(?:한테서?|에서|에게서?|에|이랑|랑|하고|로부터|쪽에서|이|가)?$/, /^(?:이거|이게|이건|이것도?|전부|많이|조금|안|따로|여기서|이걸로|이거로|회원가입|가입)$/
+];
+const EARNS = /돈\s*(?:은|을|도)?\s*(?:벌|버[는니냐나]|법니|받|먹|챙|남)|수익|수수료|커미션|리베이트|뒷돈|광고비|뒷광고|협찬|제휴|파트너스|(?:^|\s)광고(?!\s*(?:말고|없|빼|추천))|먹고\s*(?:살아|사니|사냐|사나|살지|사는데)|(?:어떻게|뭐로|뭘로|얼마나?|많이)\s*(?:벌어|버[는니냐나])/;
+const COSTS = /무료|공짜|유료|이용료|사용료|이용비|돈\s*(?:은|을|도)?\s*(?:안\s*)?(?:내|들|드|나가)/;
+/** 자기가 돈을 벌고 싶다는 말. */
+const OWN_MONEY = /(?:^|\s)하면\s*돈|먹고\s*[사살]|(?:법|방법|방식)|알려|가르쳐|(?:^|\s)(?:나|난|내가|나는|제가|저는|저|우리)(?:\s|$)/;
+function money(text, alone) {
+  const words = text.split(' '), self = words.some(w => SELF.some(re => re.test(w)) || PLACE.test(w) || PLACE_IS.test(w) || /^이(?:사이트|앱|서비스)/.test(w));
+  if (!EARNS.test(text) && !COSTS.test(text)) return null;
+  if (words.some(w => !SELF.some(re => re.test(w)) && !(/^이./.test(w) && PLACE.test(w.slice(1))) && !PLACE.test(w) && !PLACE_IS.test(w) && !MONEY_WORDS.some(re => re.test(w)) && !FILLER.some(re => re.test(w)))) return null;
+  if (EARNS.test(text)) return !self && OWN_MONEY.test(text) ? null : { kind: 'money', rival: '' };
+  return (self || alone) && !/받/.test(text) ? { kind: 'free', rival: '' } : null;
+}
+
 const plain = q => String(q || '').normalize('NFKC').toLowerCase().replace(/[?!.,~·…"'“”‘’()[\]<>«»「」^*]+/g, ' ')
   .replace(/챗\s+(?=gpt|지피티)/g, '챗').replace(/(^|\s)이\s+(사이트|앱|어플|서비스|챗봇|봇|ai)/g, '$1이$2').replace(/(서사|seosa)\s+ai/g, '$1ai').replace(/\s+/g, ' ').trim();
 
@@ -62,11 +85,16 @@ const plain = q => String(q || '').normalize('NFKC').toLowerCase().replace(/[?!.
  * 서사 자신을 묻는 말인가.
  * @param {string} question
  * @param {boolean} alone  화면에 상품이 없나 — «사용법 알려줘» · «뭐 할 수 있어?» 는 상품을 보고 있으면 그 상품을 묻는 말이다
- * @returns {{kind:'intro'|'trust'|'model', rival:string}|null}
+ * @returns {{kind:'intro'|'trust'|'model'|'money'|'free', rival:string}|null}
  */
 function asked(question, alone) {
   const text = plain(question);
   if (!text || text.length > 60) return null;
+  const paid = money(text, alone);
+  if (paid) return paid;
+  // «안녕» 에 그림책 «안녕» 을 권했다 (GPT 없이 돌린 시험 2026-12-29).
+  if (/^(?:(?:정말|진짜|너무|완전|역시|그래|응|네|오케이|오)\s*)*(?:고마워|고맙|감사(?!패|장|카드)|땡큐|ㄱㅅ|thanks?|thank\s*you)\S*(?:\s+(?:잘\s*(?:샀|살게|쓸게|볼게)\S*|덕분에\S*|서사\S*|도움\S*|(?:많이\s*)?됐어\S*|정말|진짜|[ㅎㅋ]+))*$/.test(text)) return { kind: 'thanks', rival: '' };
+  if (/^(?:서사(?:야)?\s*)?(?:안녕(?:하세요|하십니까|하신가요)?|하이|헬로|반가워요?|반갑습니다|hi|hello|ㅎㅇ)(?:\s*서사(?:야)?)?$/.test(text)) return { kind: 'hello', rival: '' };
   const words = text.split(' ');
   const rivals = [], own = [], ours = w => SELF.some(re => re.test(w)) || (/^이./.test(w) && PLACE.test(w.slice(1)));
   let self = 0, is = false, places = 0;
@@ -105,14 +133,45 @@ function asked(question, alone) {
   return alone && words.length > 1 && about !== 'differs' && !/좋/.test(text) && (about === 'how' || /할\s*수\s*있|[해와]\s*줄\s*수|기능/.test(text)) ? { kind: 'intro', rival } : null;
 }
 
+/**
+ * 쇼핑몰에서 파는 물건이 아닌 것 — «알뜰폰 요금제 추천해줘» 에 유심을 요금제처럼 권했다 (실제 GPT 시험 2026-12-29).
+ * 끝말이 그것일 때만 본다 («신용카드 지갑» · «코인 티슈» 는 물건이다). [끝말, 부르는 이름, 대신 할 수 있는 것]
+ */
+const NOT_SOLD = [
+  [/요금제$/, '요금제는', '유심이나 자급제 휴대폰은 찾아 드릴 수 있어요.'], [/보험(?:\s*상품)?$/, '보험은'], [/(?:대출|적금|예금)(?:\s*상품)?$/, '대출과 예금은'], [/신용\s*카드$/, '신용카드는'], [/체크\s*카드$/, '체크카드는'],
+  [/(?:^|\s)(?:주식|펀드|etf|코인|비트코인|이더리움|가상화폐|암호화폐)(?:\s*종목)?$/i, '주식과 코인은'], [/(?:^|\s)인터넷\s*(?:가입|설치|약정)$/, '인터넷 가입은'],
+  [/^(?:중고차|자동차|전기차|신차|경차|suv|승용차|하이브리드\s*(?:차|자동차))$/i, '자동차는', '자동차 용품은 찾아 드릴 수 있어요.']
+];
+const PET_FOOD = /고양이|강아지|반려|애견|애묘|습식|건식|캔|파우치/;
+/**
+ * @param {string} core  질문에서 부탁하는 말을 뺀 것 (_ai-conditions.coreQuery)
+ * @param {string} question
+ * @param {boolean} shown  화면에 상품이 있나 — 그때는 찾아 달라는 말일 때만 («이거 요금제는?» 은 그 상품 이야기다)
+ */
+function notSold(core, question, shown) {
+  const c = String(core || '').trim(), hit = c && c.length <= 24 && !/링크|유심|책|장난감/.test(c) && NOT_SOLD.find(([re]) => re.test(c));
+  if (!hit || (/주식/.test(c) && PET_FOOD.test(c)) || (shown && !/추천|찾아|골라|알려|보여|비교|싼|저렴/.test(String(question || '')))) return null;
+  return { text: `**${hit[1]} 서사가 견줘 드리지 못해요.**\n쇼핑몰에서 파는 상품만 찾아 드려요.${hit[2] ? ' ' + hit[2] : ''}`, followups: TRY };
+}
+
 /** 위에서 알아듣지 못한 말은 모델이 답한다. 그때도 같은 사실을 말하게 한다. */
-const FACTS = '서사는 매일 모은 가격 기록으로 «지금 사도 되는지, 기다려야 하는지» 를 말해 준다. 상품 수백 개의 가격 기록으로 채점한 결과와 틀린 예를 화면 맨 아래 「판정 성적표」에 공개한다. 대화에서 한 답을 모두 채점하는 것은 아니다. 글은 OpenAI 모델로 쓴다.';
+const FACTS = '서사는 매일 모은 가격 기록으로 «지금 사도 되는지, 기다려야 하는지» 를 말해 준다. 상품 수백 개의 가격 기록으로 채점한 결과와 틀린 예를 화면 맨 아래 「판정 성적표」에 공개한다. 대화에서 한 답을 모두 채점하는 것은 아니다. 글은 OpenAI 모델로 쓴다. 쓰는 데 돈은 들지 않는다. 상품 링크로 사면 서사가 쇼핑몰에서 수수료를 받고, 사는 사람이 내는 값은 그대로다.';
 const SCORE = '상품 수백 개로 채점한 결과와 틀린 예를 화면 맨 아래 「판정 성적표」에 올려 뒀어요.';
 
 const TRY = ['지금 살 만한 거 추천해줘', '에어팟 프로 지금 사도 돼?'];
 
 /** @returns {{text:string, followups:string[]}} */
 function reply(a) {
+  if (a.kind === 'money') {
+    return { text: '**상품 링크로 사시면 서사가 쇼핑몰에서 수수료를 받아요. 내시는 값은 그대로예요.**\n지금 사도 되는지는 가격 기록만 보고 정해요.', followups: TRY };
+  }
+  if (a.kind === 'thanks') return { text: '**도움이 됐다니 다행이에요.**\n사고 싶은 게 생기면 또 물어봐 주세요.', followups: TRY };
+  if (a.kind === 'hello') {
+    return { text: '**안녕하세요. 사고 싶은 상품을 말해 주세요.**\n지금 사도 되는지, 기다려야 하는지 가격 기록을 보고 말해 드려요.', followups: TRY };
+  }
+  if (a.kind === 'free') {
+    return { text: '**무료예요.**\n상품 링크로 사시면 서사가 쇼핑몰에서 수수료를 받아요. 내시는 값은 그대로예요.', followups: TRY };
+  }
   if (a.kind === 'trust') {
     return { text: `**가격 기록을 보고 말하지만, 틀릴 때도 있어요.**\n${SCORE}\n기록이 모자라면 모른다고 말해요.`, followups: TRY };
   }
@@ -123,4 +182,4 @@ function reply(a) {
   return { text: `**가격 기록을 보고, 지금 사도 되는지 기다려야 하는지 말해 드려요.**\n가격은 매일 모으고 있어요. ${SCORE}${other}\n사고 싶은 상품 이름을 적거나, 쿠팡 링크를 붙여 넣어 보세요.`, followups: TRY };
 }
 
-module.exports = { asked, reply, FACTS };
+module.exports = { asked, reply, notSold, FACTS };

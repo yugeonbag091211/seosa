@@ -2,6 +2,8 @@
 
 // Answer-quality regressions are deliberately separate from card/function checks.
 const assert = require('node:assert/strict');
+// These fixtures exercise the legacy classifier and answer contract. Lite has its own structured suite.
+process.env.AI_LITE_ENABLED = '0';
 const H = require('./_ai-chat-harness');
 const CAT = require('./_ai-eval-catalog');
 const COMP = require('../api/_ai-comparison');

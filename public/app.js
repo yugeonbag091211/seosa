@@ -5010,9 +5010,9 @@ var Chat = {
   topCardIndex: function(res) {
     var t = res && res.topRecommendation;
     var list = res && res.items;
-    if (!t || !t.productId || !list || !list.length) return -1;
+    if (!t || !t.productId || !list || !list.length || res.modelStatus === 'missing') return -1;
     var same = function(it) {
-      return !!it && String(it.productId || '') === String(t.productId)
+      return !!it && !Chat.isAlternative(res, it) && String(it.productId || '') === String(t.productId)
         && String(it.vendorItemId || '') === String(t.vendorItemId || '')
         && String(it.mall || '') === String(t.mall || '');
     };
@@ -5093,16 +5093,42 @@ var Chat = {
       + '<path d="M100 ' + y(pts[pts.length - 1]) + 'h.01' + pen + '7"/></svg>';
   },
 
+  // Read explicit server flags, not the wording of an AI answer.
+  // identityNote is the legacy server's model/option mismatch marker.
+  isAlternative: function(res, it) {
+    return !!it && (res.itemRole === 'alternatives' || it.alternative === true || !!it.identityNote);
+  },
+
+  cardGroups: function(res) {
+    var all = Array.isArray(res.items) ? res.items.filter(Boolean) : [];
+    var alternatives = all.filter(function(it) { return Chat.isAlternative(res, it); });
+    var regular = all.filter(function(it) { return !Chat.isAlternative(res, it); });
+    var missing = res.modelStatus === 'missing' || res.itemRole === 'alternatives'
+      || (!regular.length && (alternatives.length > 0 || (res.lite && res.lite.absent === 'none')));
+    return { regular: missing ? [] : regular, alternatives: alternatives, missing: !!missing };
+  },
+
+  // Never put a substitute in the ordinary recommendation grid.
+  alternativeGrid: function(res, groups) {
+    var html = groups.regular.length ? Chat.miniGrid(Object.assign({}, res, { items: groups.regular })) : '';
+    if (!groups.alternatives.length) return html;
+    return html + '<section class="mini-alternatives" aria-label="대체 상품: 요청 모델 또는 옵션과 불일치">'
+      + '<div class="mini-alternative-title">대체 상품 · 요청하신 모델·옵션과 일치하지 않아요</div>'
+      + Chat.miniGrid({ items: groups.alternatives, itemRole: 'alternatives' }) + '</section>';
+  },
+
   /** 답변 아래 카드 묶음. 추천 1위 카드 하나만 .is-top 으로 그린다. */
   miniGrid: function(res) {
     var top = Chat.topCardIndex(res);
     return '<div class="mini-grid">' + res.items.map(function(it, i) {
-      return Chat.miniCard(it, i === top);
+      return Chat.miniCard(it, i === top, Chat.isAlternative(res, it));
     }).join('') + '</div>';
   },
 
-  miniCard: function(it, isTop) {
+  miniCard: function(it, isTop, isAlternative) {
     if (!it) return '';
+    isAlternative = isAlternative === true || it.alternative === true || !!it.identityNote;
+    if (isAlternative) isTop = false;
     var m = Fmt.mall(it);
     var src = Fmt.safeUrl(it.image);
     // loading="lazy" — 대화가 길어지면 위로 밀려난 카드의 썸네일까지 받지 않는다.
@@ -5121,7 +5147,7 @@ var Chat = {
     var purchase = it;
     var purchaseUrl = Fmt.buyUrl(purchase.link, purchase);
     // 지금 살지 기다릴지 (서버 card.call — 답변 첫 줄·상품 창과 같은 판정).
-    var note = (it.call && it.call.head
+    var note = (!isAlternative && it.call && it.call.head
       ? '<div class="mcall is-' + Fmt.esc(it.call.call) + '">' + Fmt.esc(it.call.head) + '</div>' : '')
       + (it.note ? '<div class="mnote">' + Fmt.esc(it.note) + '</div>' : '');
     /*
@@ -5129,8 +5155,8 @@ var Chat = {
      * 서버 api/_aiidentity.js partition 이 판정하고, 정확한 후보가 하나라도 있으면 아예 카드에서 빠진다.
      * 이 라벨은 정확한 후보가 없을 때(NEAR 상태)의 근접 후보에만 나온다.
      */
-    var idNote = it.identityNote
-      ? '<div class="mnote mnote-id">' + Fmt.esc(it.identityNote) + '</div>'
+    var idNote = it.identityNote || isAlternative
+      ? '<div class="mnote mnote-id">' + Fmt.esc(it.identityNote || '대체 상품') + '</div>'
       : '';
 
     return '<div class="mini' + (isTop === true ? ' is-top' : '') + '" data-act="mini-go" data-link="' + Fmt.esc(purchaseUrl) + '"'
@@ -5333,32 +5359,44 @@ var Chat = {
          *   (api/ai.js recommendationChange). 매번 띄우면 배지가 늘 떠
          *   있어서 아무 뜻도 없어진다.
          */
+        var groups = Chat.cardGroups(res);
         var html = '';
-        if (res.recommendationChange && res.recommendationChange.changed) {
+        if (!groups.missing && res.recommendationChange && res.recommendationChange.changed) {
           html += '<div class="rec-change">추천이 바뀌었어요'
             + (res.recommendationChange.cause
                 ? ' <span>' + Fmt.esc(res.recommendationChange.cause) + '</span>'
                 : '')
             + '</div>';
         }
-        html += Chat.fmtText(res.text || '');
+        html += Chat.fmtText(res.text || (groups.missing ? '요청하신 모델을 찾지 못했어요.' : ''));
         /*
          * 카드 — 바로 앞에 그린 묶음과 똑같으면 다시 그리지 않는다 (Chat.lastCards 주석).
          * res.reusePreviousCard 는 서버의 힌트일 뿐이다. 화면에 그 카드가 실제로 있을 때만 생략한다.
          */
         var drewCards = false;
-        if (res.items && res.items.length) {
-          AppState.chatCards = res.items.slice(0, CONST.LIMIT.AI_CTX_ITEMS);
-          // The follow-up server response contains only the chosen option:
-          // render it again instead of recalling a previous multi-card grid.
-          if (res.items.some(function(it) { return it && Fmt.buyUrl(it.link, it); })) html += AFF_NOTE_HTML;
-          html += Chat.miniGrid(res);
+        var visibleCards = groups.regular.concat(groups.alternatives);
+        // Only ordinary results become implicit recommendation context.
+        // On a miss, don't carry the old top card or alert into this answer.
+        if (visibleCards.length || groups.missing) {
+          AppState.chatCards = groups.regular.slice(0, CONST.LIMIT.AI_CTX_ITEMS);
+          AppState.chatAlert = null;
+          Chat.lastCards = null;
+        }
+        if (visibleCards.length) {
+          if (!groups.alternatives.length) {
+            if (res.items.some(function(it) { return it && Fmt.buyUrl(it.link, it); })) html += AFF_NOTE_HTML;
+            html += Chat.miniGrid(res);
+          } else {
+            if (visibleCards.some(function(it) { return it && Fmt.buyUrl(it.link, it); })) html += AFF_NOTE_HTML;
+            html += Chat.alternativeGrid(res, groups);
+          }
           drewCards = true;
         }
         var aiBubble = Chat.bubble(html, 'ai');
-        if (drewCards && aiBubble) {
+        if (groups.regular.length && aiBubble) {
           var grid = aiBubble.querySelector('.mini-grid');
-          if (grid) Chat.lastCards = { keys: Chat.cardKeys(res), top: Chat.topCardKey(res), el: grid };
+          var normalRes = Object.assign({}, res, { items: groups.regular });
+          if (grid) Chat.lastCards = { keys: Chat.cardKeys(normalRes), top: Chat.topCardKey(normalRes), el: grid };
         }
 
         /*
@@ -5368,11 +5406,18 @@ var Chat = {
          * 위해서). "추천이 왜 바뀌었어?"에 답할 수 있는 유일한 연결고리가
          * 이 값이다. 탭을 닫으면 함께 사라진다 — 그거면 충분하다.
          */
-        if (res.topProductId) AppState.lastTopProductId = String(res.topProductId);
-        // 추천과 무관한 답변 하나에 상품 기억이 사라지지 않도록 서명 참조를 보존한다.
-        // 새로운 추천에 서명이 없다면 이전 상품으로 오해하지 않도록 비운다.
-        if (res.topRecommendationRef) AppState.lastTopRecommendationRef = String(res.topRecommendationRef);
-        else if (res.topProductId && res.items && res.items.length) AppState.lastTopRecommendationRef = '';
+        var alternativeTop = groups.alternatives.length && (res.topRecommendation
+          ? Chat.topCardIndex(res) < 0
+          : res.topProductId && !groups.regular.some(function(it) { return String(it.productId) === String(res.topProductId); }));
+        if (groups.missing || alternativeTop) {
+          AppState.lastTopProductId = '';
+          AppState.lastTopRecommendationRef = '';
+        } else {
+          if (res.topProductId) AppState.lastTopProductId = String(res.topProductId);
+          // 추천과 무관한 답변 하나에 상품 기억이 사라지지 않도록 서명 참조를 보존한다.
+          if (res.topRecommendationRef) AppState.lastTopRecommendationRef = String(res.topRecommendationRef);
+          else if (res.topProductId && res.items && res.items.length) AppState.lastTopRecommendationRef = '';
+        }
         /*
          * 서버가 이번 질문까지 접은 대화 상태 (api/_convstate.js). 없는 응답(옛 서버)이면 가지고 있던
          * 것을 그대로 둔다 — 서버는 그 상태 뒤의 아직 안 접힌 질문을 기록에서 다시 읽는다.
@@ -5405,7 +5450,10 @@ var Chat = {
          * 후속 질문으로 잇는다. 서버가 준 것이 없으면 칩은 그대로 둔다
          * (잡담·지식 질문에는 이어 갈 쇼핑 맥락이 없다).
          */
-        Chat.renderFollowups(res.followups, res.alert, drewCards);
+        var alertItem = res.alert && Array.isArray(res.items) ? res.items[res.alert.index] : null;
+        var alertIndex = groups.regular.indexOf(alertItem);
+        var alert = alertIndex >= 0 ? Object.assign({}, res.alert, { index: alertIndex }) : null;
+        Chat.renderFollowups(groups.missing ? [] : res.followups, alert, drewCards || groups.missing);
 
         // 대화 지우기 버튼 없으면 추가
         var box = $('chatSuggest');

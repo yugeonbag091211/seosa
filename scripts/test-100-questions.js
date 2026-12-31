@@ -1,8 +1,11 @@
 // SEOSA AI v3 100-question automated test
 // 브라우저 콘솔에서 실행하거나 Node.js로 실행
 // Usage: node scripts/test-100-questions.js https://seosa.ai.kr
+// Optional --evidence <json>: independently verified question -> {complete:true,exactIds:[...]}.
+// No-match without independent evidence is ABSENCE_UNVERIFIED, not a Pass.
 
-const BASE = process.argv[2] || 'https://seosa.ai.kr';
+const { judgeModelQuality, cardsOf, loadEvidenceMap } = require('./_ai-model-eval');
+const BASE = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'https://seosa.ai.kr';
 const ENDPOINT = `${BASE}/api/ai`;
 
 const questions = [
@@ -121,7 +124,19 @@ const questions = [
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function testOne(q, i) {
+// Preserve the original transport check separately. The additional model
+// check sees the complete answer and actual items (not an 80-character excerpt).
+function judgeResponse(q, i, status, data, evidence) {
+  const text = String(data.text || data.answer || '');
+  const oldOk = status === 200 && !!text.trim();
+  const n = i + 1;
+  // Existing shopping/price and brand-specific groups; independent follow-up,
+  // knowledge, or greeting questions are not required to have cards.
+  const needCards = (n >= 1 && n <= 35) || (n >= 86 && n <= 92) || (n >= 94 && n <= 99);
+  const modelJudgment = judgeModelQuality({ question: q, needCards, evidence }, data);
+  return { oldOk, ok: oldOk && modelJudgment.ok, modelJudgment };
+}
+async function testOne(q, i, evidence) {
   const start = Date.now();
   try {
     const res = await fetch(ENDPOINT, {
@@ -134,23 +149,26 @@ async function testOne(q, i) {
     const version = res.headers.get('x-ai-version') || 'unknown';
     const answerText = data.text || data.answer || '';
     const hasAnswer = !!(answerText && answerText.trim());
-    const hasCards = Array.isArray(data.cards) && data.cards.length > 0;
-    const ok = res.status === 200 && hasAnswer;
-    return { i: i + 1, q, ok, status: res.status, version, hasAnswer, hasCards, cardCount: hasCards ? data.cards.length : 0, elapsed, answer: answerText.slice(0, 80), error: data.error || null };
+    const cards = cardsOf(data);
+    const hasCards = cards.length > 0;
+    const grading = judgeResponse(q, i, res.status, data, evidence);
+    return { i: i + 1, q, ...grading, status: res.status, version, hasAnswer, hasCards, cardCount: cards.length, cardDetails: cards.map(c => ({productId:c.productId,vendorItemId:c.vendorItemId,title:c.title || c.name,price:c.lprice ?? c.price})), elapsed, answer: answerText, error: data.error || null };
   } catch (e) {
-    return { i: i + 1, q, ok: false, status: 0, version: 'error', hasAnswer: false, hasCards: false, cardCount: 0, elapsed: Date.now() - start, answer: '', error: e.message };
+    return { i: i + 1, q, ok: false, oldOk: false, status: 0, version: 'error', hasAnswer: false, hasCards: false, cardCount: 0, elapsed: Date.now() - start, answer: '', error: e.message };
   }
 }
 
 async function run() {
   console.log(`\n🧪 SEOSA AI 100-Question Test — ${BASE}\n`);
+  const idx = process.argv.indexOf('--evidence');
+  const evidence = loadEvidenceMap(idx === -1 ? null : process.argv[idx+1]);
   const results = [];
   for (let i = 0; i < questions.length; i++) {
-    const r = await testOne(questions[i], i);
+    const r = await testOne(questions[i], i, evidence[questions[i]]);
     const icon = r.ok ? '✅' : '❌';
     const cards = r.hasCards ? ` 📦${r.cardCount}` : '';
     console.log(`${icon} #${String(r.i).padStart(3)} [${r.version}] ${r.elapsed}ms${cards} — ${r.q}`);
-    if (!r.ok) console.log(`     ↳ ${r.error || r.answer || `HTTP ${r.status}`}`);
+    if (!r.ok) console.log(`     ↳ ${r.error || r.modelJudgment?.reasons.join(', ') || r.answer || `HTTP ${r.status}`}`);
     results.push(r);
     // Rate limit: 300ms between requests
     if (i < questions.length - 1) await sleep(300);
@@ -158,6 +176,11 @@ async function run() {
 
   const success = results.filter(r => r.ok);
   const fail = results.filter(r => !r.ok);
+  const oldSuccess = results.filter(r => r.oldOk).length;
+  const modelAssessed = results.filter(r => r.modelJudgment?.assessed).length;
+  const identityAssessed = results.filter(r => r.modelJudgment?.identityTargets > 0).length;
+  const modelFailed = results.filter(r => r.modelJudgment?.assessed && !r.modelJudgment.ok).length;
+  console.log('Original HTTP/text pass: '+oldSuccess+'/'+results.length+'; model rule assessed: '+modelAssessed+'; failed: '+modelFailed);
   const v3Count = results.filter(r => r.version === 'v3').length;
   const legacyCount = results.filter(r => r.version === 'legacy').length;
   const avgTime = Math.round(results.reduce((s, r) => s + r.elapsed, 0) / results.length);
@@ -174,7 +197,7 @@ async function run() {
     console.log(`\n❌ 실패 목록:`);
     fail.forEach(r => {
       console.log(`  #${r.i} — ${r.q}`);
-      console.log(`     ${r.error || r.answer || `HTTP ${r.status}`}`);
+      console.log(`     ${r.error || r.modelJudgment?.reasons.join(', ') || r.answer || `HTTP ${r.status}`}`);
     });
   }
 
@@ -186,12 +209,14 @@ async function run() {
   const report = {
     timestamp: new Date().toISOString(),
     base: BASE,
-    summary: { total: results.length, success: success.length, fail: fail.length, v3: v3Count, legacy: legacyCount, avgTime },
-    results: results.map(r => ({ i: r.i, q: r.q, ok: r.ok, version: r.version, elapsed: r.elapsed, cards: r.cardCount, answer: r.answer, error: r.error })),
+    summary: { total: results.length, success: success.length, fail: fail.length, oldSuccess, modelAssessed, identityAssessed, modelFailed, v3: v3Count, legacy: legacyCount, avgTime },
+    results: results.map(r => ({ i: r.i, q: r.q, ok: r.ok, oldOk: r.oldOk, modelJudgment: r.modelJudgment, version: r.version, elapsed: r.elapsed, cards: r.cardCount, cardDetails: r.cardDetails, answer: r.answer, error: r.error })),
   };
   const filename = `test-results-${new Date().toISOString().slice(0,16).replace(/:/g,'-')}.json`;
   fs.writeFileSync(filename, JSON.stringify(report, null, 2), 'utf8');
   console.log(`\n💾 결과 저장: ${filename}`);
+  if (fail.length) process.exitCode = 1;
 }
 
-run().catch(console.error);
+module.exports = { judgeResponse, questions };
+if (require.main === module) run().catch(err => { console.error(err); process.exitCode = 1; });

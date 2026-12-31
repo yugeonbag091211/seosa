@@ -314,6 +314,22 @@ const first = text => String(text).split('\n')[0];
       check(seenInputs[2].contextProducts.length === 1 && seenInputs[2].contextProducts[0].productId === a.body.topRecommendation.productId, '화면 상품이 없으면 서명된 직전 추천이 «이거» 다', seenInputs[2].contextProducts);
       check(/^\*\*지금 사도 좋아요/.test(c.body.text), '새로고침하거나 앱에서 물어도 이어서 답한다', c.body.text);
       check(!c.body.topRecommendation && !!c.body.topRecommendationRef, '물어본 상품에 «추천 상품» 표시를 붙이지 않되, 다음 «이거» 로는 이어진다', Object.keys(c.body));
+
+      // «10만원 넘는 건 빼줘» 는 10만원까지라는 말이다. 이번 질문이든 앞 대화에 적힌 말이든 같게 읽어 잇는다.
+      const said = [{ role: 'user', text: '무선 이어폰 추천해줘' }, { role: 'assistant', text: '「소니 WF-1000XM5 무선 이어폰」 추천해요.' }];
+      const budgetOf = i => { const n = seenInputs[i].memory.next.constraints; return [n.budgetMax || 0, n.budgetMin || 0].join(); };
+      turn(deps({ answer: { picks: ['P1'] } }));
+      const over = await call({ question: '10만원 넘는 건 빼줘', chatHistory: said, contextProducts: [] });
+      check(budgetOf(3) === '100000,0' && over.body.items.length > 0 && over.body.items.every(x => x.lprice <= 100000), '«○○ 넘는 건 빼줘» 를 그 값까지로 기억한다', [budgetOf(3), over.body.items.map(x => x.lprice)]);
+      turn(deps({ answer: { picks: ['P1'] } }));
+      await call({ question: '다른 것도 보여줘', chatHistory: [{ role: 'user', text: '무선 이어폰 추천해줘 10만원 넘는 건 빼고' }, said[1]], contextProducts: [] });
+      check(budgetOf(4) === '100000,0', '앞 대화에 적힌 말도 같은 뜻으로 읽는다', budgetOf(4));
+      // 배송비나 전해 들은 값은 예산이 아니다 — 기억하면 다음 질문에서도 그 값 밑의 것만 찾는다.
+      for (const [i, question] of ['배송비 3000원이야?', '아까는 39,000원이라며'].entries()) {
+        turn(deps({ answer: { picks: ['P1'] } }));
+        await call({ question, chatHistory: said, contextProducts: [] });
+        check(budgetOf(5 + i) === '0,0', `다음 질문까지 예산으로 기억하지 않는다 — «${question}»`, budgetOf(5 + i));
+      }
     } finally { Lite.answer = real; }
   }
 
@@ -581,6 +597,10 @@ const first = text => String(text).split('\n')[0];
     check(V.check('「소니 이어폰」은 지금 사도 좋아요.', lines, null, '추천').text === '「소니 이어폰」은 지금 사도 좋아요.', '기록과 맞는 말은 남긴다');
     ['다음 달에 더 떨어질 거예요.', '곧 더 싸질 겁니다.', '며칠 뒤 가격이 내려갈 예정이에요.'].forEach(t => check(V.check(t, lines, null, '').text === '', `앞일을 아는 것처럼 말하지 않는다 — ${t}`));
     check(V.check('신제품이 나오면 이전 모델 값이 내려가는 편이에요.', [], null, '').text !== '', '일반적인 설명은 남긴다');
+    // 기록이 모자라다는 되풀이는 말끝을 다듬는 규칙에 맡기지 않고 이 검사가 스스로 뺀다.
+    const THIN_ONE = { ref: 'P9', name: '보아스 무선 이어폰', title: '보아스 무선 이어폰 T1', price: 19900, priceText: '19,900원', timing: { call: 'unknown', head: '', why: '가격 기록이 하루뿐이에요.' } }, thinOf = t => V.check(t, [THIN_ONE], THIN_ONE, '무선 이어폰 추천해줘').text;
+    check(thinOf('소리가 맑아요. 가격 기록이 하루뿐이라 구매 시점은 판단하기 어려워요.') === '소리가 맑아요.', '기록이 모자라다는 말을 되풀이하지 않는다', thinOf('소리가 맑아요. 가격 기록이 하루뿐이라 구매 시점은 판단하기 어려워요.'));
+    check(thinOf('가격 기록이 아직 적어 가격 흐름은 판단하기 어렵고, 구매 전 방수 등급은 확인해 보세요.') === '구매 전 방수 등급은 확인해 보세요.', '앞 마디만 되풀이면 뒤의 말만 남긴다 — 검사 하나로도', thinOf('가격 기록이 아직 적어 가격 흐름은 판단하기 어렵고, 구매 전 방수 등급은 확인해 보세요.'));
   }
 
   console.log(`\n결과: ${pass} PASS / ${fail} FAIL\n`);

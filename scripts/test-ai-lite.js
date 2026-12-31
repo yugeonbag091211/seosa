@@ -217,7 +217,7 @@ function makeDeps(o = {}) {
     check(!/249/.test(r.text) && r.lite.gate.includes('UNVERIFIED_PRICE'), '원 없이 쓴 지어낸 금액도 막는다', r.text);
     const d2 = makeDeps({ answer: { ok: true, finish: 'stop', text: '{"text":"「소니 WF-1000XM5」는 289000입니다.","picks":["P1"]}' } });
     const r2 = await Lite.answer({ question: '소니 얼마' }, d2);
-    check(/289,000원입니다/.test(r2.text), 'AI 답의 데이터 금액은 쉼표·원 붙여 나간다', r2.text);
+    check(/289,000원이에요/.test(r2.text), 'AI 답의 데이터 금액은 쉼표·원 붙여 나간다', r2.text);
   }
 
   section('14. eval 2026-12-13 — 상품 이름이 잘리지 않는다');

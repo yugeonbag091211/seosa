@@ -4590,7 +4590,9 @@ module.exports = async function handler(req, res) {
       let prior = null, conv = null;
       try {
         prior = AC.verifyConversationState(body && body.convState, now);
-        conv = CS.resolve(prior, turns, q, { window: MAX_HISTORY_MSGS, textLimit: MAX_HISTORY_LEN });
+        // «10만원 넘는 건 빼줘» 를 «10만원부터» 로 이어 가지 않게, 예산은 고쳐 읽은 말로 센다.
+        const { askedMoney, tidyAsk } = require('./_ai-conditions'), sense = text => askedMoney(tidyAsk(text));
+        conv = CS.resolve(prior, turns.map(h => (h.role === 'assistant' ? h : { ...h, text: sense(h.text || h.content) })), sense(q), { window: MAX_HISTORY_MSGS, textLimit: MAX_HISTORY_LEN });
       } catch (e) {
         console.warn(`[ai-lite] 대화 상태 해석 실패(상태 없이 진행): ${e.message}`);
       }
@@ -4615,8 +4617,11 @@ module.exports = async function handler(req, res) {
         conv.next.constraints.avoid = ((remember && remember.avoid) || []).join(',');
         state = AC.createConversationState(conv.next, now);
       }
+      // Lite 엔진도 기존 API 응답 계약을 지킨다. 모델을 의도적으로 건너뛴 답은 장애가 아니다.
+      if (guest) out.guest = true;
+      if (out.lite && ['failed', 'truncated'].includes(out.lite.llm)) out.degraded = true;
       res.setHeader('x-ai-engine', 'lite');
-      return res.json(withConvState(withTurnSig(out), state));
+      return res.json(withConvState(withTurnSig(keepPrevRef(out)), state));
     } catch (e) {
       console.warn(`[ai-lite] 실패 — 기존 엔진으로 진행: ${e.message}`);
     }

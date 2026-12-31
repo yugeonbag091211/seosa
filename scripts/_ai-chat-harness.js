@@ -71,6 +71,16 @@ global.fetch = async (url, opts) => {
     throw new Error(`오프라인 하네스에서 예상 밖 외부 호출: ${url}`);
   }
   const body = JSON.parse(opts.body);
+  // Structured requests must be separated by schema, not token count.
+  if (body.schemaName === 'search_plan' || body.schemaName === 'shopping_answer') {
+    const plan = body.schemaName === 'search_plan';
+    if (plan) { counters.llmOther++; } else { counters.llmMain++; lastMain = body; }
+    const fixture = plan ? llmStub.litePlan : llmStub.liteAnswer;
+    const value = typeof fixture === 'function' ? fixture(body.messages) : fixture;
+    if (value == null) return { ok: false, status: 503, json: async () => ({ error: { message: 'offline fixture unavailable' } }), text: async () => 'offline fixture unavailable' };
+    const content = typeof value === 'string' ? value : JSON.stringify(value);
+    return { ok: true, status: 200, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content } }] }) };
+  }
   if (body.max_tokens >= 700) {
     counters.llmMain++;
     lastMain = body;
@@ -168,6 +178,8 @@ function priceHistoryEvidenceForCards(cards) {
 async function ask(body, opts = {}) {
   try { llm._internal._reset(); } catch (e) { /* 없으면 그만 */ }
   lastMain = null;
+  llmStub.litePlan = opts.litePlan;
+  llmStub.liteAnswer = opts.liteAnswer;
   if (opts.classify !== undefined) llmStub.classify = opts.classify;
   if (opts.resolve !== undefined) llmStub.resolve = opts.resolve;
   llmStub.answer = opts.answer !== undefined ? opts.answer : '확인했습니다.';
