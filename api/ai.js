@@ -4543,7 +4543,7 @@ module.exports = async function handler(req, res) {
    * 그대로 되돌려 줄 뿐 새로 서명하지 않는다(만료 시각도 그대로다).
    */
   const keepPrevRef = payload => {
-    if (previousRecommendation && payload && !payload.topRecommendationRef
+    if (previousRecommendation && payload && payload.modelStatus !== 'missing' && !payload.topRecommendationRef
         && !(Array.isArray(payload.items) && payload.items.length)) {
       payload.topRecommendationRef = String(body.prevTopRef);
     }
@@ -4596,19 +4596,113 @@ module.exports = async function handler(req, res) {
       } catch (e) {
         console.warn(`[ai-lite] 대화 상태 해석 실패(상태 없이 진행): ${e.message}`);
       }
-      // 화면 상품이 없으면(앱·새로고침한 웹) 서명된 직전 추천이 «이거» 다.
-      const useRef = previousRecommendation && !AC.selectorsFrom(contextProducts).length;
+      // Explicit questions about a prior recommendation are bound to the signed
+      // offer, never to a different visible card, the history text or a new search.
+      const priorIntent = require('./_intent').classify(q, turns);
+      // Carry only a deterministically parsed shopping purpose. A new product
+      // category must not inherit the last category's purpose.
+      if (conv && conv.next && conv.next.constraints) {
+        const cons = conv.next.constraints;
+        if (prior && priorIntent.ownQuery && CS.productKindChanged(prior.product, priorIntent.query)) cons.useCase = '';
+        const use = priorIntent.extra && priorIntent.extra.useCase;
+        if (use && (priorIntent.conditionFollowup || (priorIntent.ownQuery && ['C', 'D', 'E'].includes(priorIntent.intent)))) cons.useCase = use;
+      }
+      const strictPrior = priorIntent.requiresRecommendationIdentity;
+      const verdict = require('./_ai-verdict');
+      const PC = require('./_ai-price-continuity');
+      const applyConflict = (out, conflict, title) => {
+        out.text = PC.conflictMessage(conflict, AIID.displayTitle(title));
+        out.degraded = true;
+        out.priceConflict = { earlierSearchPrice: conflict.searchedPrice, storedPrice: conflict.storedPrice, storedCheckedAt: conflict.checkedAt };
+        delete out.alert;
+        delete out.topRecommendation;
+        out.followups = [];
+        for (const card of out.items || []) {
+          delete card.call;
+          card.note = '저장된 가격 · 실제 결제 가격 미확인';
+        }
+        return out;
+      };
+      if (strictPrior) {
+        const CG = require('./_concierge');
+        let out = { items: [], followups: [], engine: 'lite', lite: { fast: 'prior-reference', searched: false, llm: 'skip', gate: [] } };
+        let verified = null;
+        if (previousRecommendation) {
+          const checked = await settleWithin(resolveContext([previousRecommendation]), 2 * AI_ENRICH_TIMEOUT_MS);
+          if (!checked.timedOut && checked.value) verified = checked.value.verified.find(it => productIdentityMatches(it, previousRecommendation)) || null;
+        }
+        if (!previousRecommendation) out.text = CG.REASON_REF_MISSING;
+        else if (!verified) out.text = CG.REASON_PRICE_UNVERIFIED;
+        else if (priorIntent.priorNoun) {
+          const SP = require('./_specs');
+          const want = SP.detectCategory(priorIntent.priorNoun), have = SP.detectCategory(verified.title);
+          if (want && have && want !== have && !String(verified.title).replace(/\s+/g, '').includes(String(priorIntent.priorNoun).replace(/\s+/g, ''))) {
+            out.text = `직전에 추천한 상품은 ${have}(${AIID.displayTitle(verified.title).slice(0, 40)})라서 말씀하신 「${safeText(priorIntent.priorNoun, 12)}」와는 달라요. 어떤 상품인지 이름을 알려 주세요.`;
+          }
+        }
+        if (!out.text && verified && (priorIntent.recommendationReason || verdict.asksTiming(q))) {
+          const top = normItem(fromSearchResult(verified));
+          const conflict = PC.priceConflict(previousRecommendation, { ...top, checkedAt: String(verified.collectedAt || '').slice(0, 10) });
+          if (conflict) {
+            out.items = [toCard(verified, top.hist)];
+            out.topProductId = verified.productId;
+            out.topRecommendationRef = AC.createRecommendationRef(verified, now, { previous: previousRecommendation });
+            if (verdict.asksTiming(q)) out.intent = 'PRODUCT_DECISION';
+            applyConflict(out, conflict, verified.title);
+            out.lite.gate.push('PRICE_CONTINUITY');
+          }
+        }
+        if (!out.text && priorIntent.recommendationReason) {
+          const top = normItem(fromSearchResult(verified));
+          attachSpecs([top], collectWantedFeatures(q, turns));
+          const reason = CG.recommendationReason({ top, deal: require('./_deal').dealOf(top.hist, top.price, require('./_price').kstToday()), constraints: conv && conv.next && conv.next.constraints });
+          out.text = reason.text;
+          if (top.price > 0 && !out.text.includes(`${won(top.price)}원`)) out.text += `\n확인된 현재 가격은 ${won(top.price)}원이에요.`;
+          out.items = [toCard(verified, top.hist)];
+          // Same verified offer; clients may suppress a duplicate only after comparing its displayed price.
+          out.reusePreviousCard = true;
+          out.topProductId = verified.productId;
+          out.topRecommendation = { productId: verified.productId, vendorItemId: verified.vendorItemId || '', mall: verified.mall, index: 0 };
+          out.topRecommendationRef = AC.createRecommendationRef(out.topRecommendation, now, { previous: previousRecommendation });
+        }
+        if (out.text) {
+          // Never extend a missing, expired or unverified reference; do not let
+          // this explanatory turn overwrite the last known shopping constraints.
+          if (guest) out.guest = true;
+          res.setHeader('x-ai-engine', 'lite');
+          const next = conv && conv.next;
+          if (next && prior && prior.product) next.product = prior.product;
+          return res.json(withConvState(withTurnSig(out), next ? AC.createConversationState(next, now) : ''));
+        }
+      }
+      // An explicit prior reference wins over visible cards. Otherwise keep the
+      // existing screen/ordinal semantics (e.g. "2번" or a price modal).
+      const useRef = previousRecommendation && (strictPrior || !AC.selectorsFrom(contextProducts).length);
       const { remember, ...out } = await Lite.answer({
         question: q, history: turns.slice(-MAX_PROMPT_HISTORY_MSGS).map(h => historyMessage(h, 1200)).filter(Boolean),
         contextProducts: useRef ? [previousRecommendation] : contextProducts, view: useRef ? { source: 'chat' } : view,
         memory: conv, lastProduct: prior ? prior.product : ''
       });
       // 다음 질문의 «이거» — 권한 상품이든 물어본 상품이든 방금 이야기한 그 상품이다.
-      const subject = out.topRecommendation || (remember && remember.about);
+      const subject = (remember && remember.about) || out.topRecommendation;
+      // Preserve the original signed observation on catalogue-only follow-ups.
+      // Fresh observations are internal Lite metadata, never taken from the request.
       if (subject) {
-        const ref = AC.createRecommendationRef(subject, now);
+        const ref = AC.createRecommendationRef(subject, now, { fromSearch: subject.fromSearch === true, previous: previousRecommendation });
         if (ref) out.topRecommendationRef = ref;
       }
+      if (previousRecommendation && out.lite && !out.lite.searched && out.items && out.items.length === 1
+          && !out.items[0].alternative && !out.items[0].identityNote
+          && (verdict.asksTiming(q) || priorIntent.recommendationReason)) {
+        const card = out.items[0];
+        const conflict = PC.priceConflict(previousRecommendation, { ...card, price: card.lprice });
+        if (conflict) {
+          applyConflict(out, conflict, card.title);
+          out.lite.gate.push('PRICE_CONTINUITY');
+          out.topRecommendationRef = AC.createRecommendationRef(card, now, { previous: previousRecommendation });
+        }
+      }
+      if (out.items && out.items.length === 1 && verdict.asksTiming(q) && out.lite && !out.lite.searched) out.intent = 'PRODUCT_DECISION';
       let state = '';
       if (conv && conv.next) {
         // 찾던 상품은 이번에 실제로 검색한 말로 적는다 — 정규식은 «둘 중 뭐가 나아?» 에서 «나아» 를 상품으로 읽었다.
